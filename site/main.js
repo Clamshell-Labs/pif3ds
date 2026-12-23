@@ -45,7 +45,9 @@ function draw() {
   if (!seen || !w || !h) return;
   v.s = Math.min(w / 660, h / 740, 1.2);
   view.size(canvas.clientWidth, h, devicePixelRatio);
-  view.draw(v);
+  view.draw(v, calm.matches ? .3 : performance.now() / 1000);
+  // Draw every screen refresh while the splicer is turning.
+  if (!calm.matches && v.on > 0 && v.title < 1) tick();
 }
 // svh, so a phone's address bar sliding away doesn't resize the 3DS mid-scroll.
 const probe = document.body.appendChild(document.createElement('div'));
