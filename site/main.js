@@ -15,19 +15,22 @@ for (const tile of tiles) {
 // The 3DS. `v` is how far each part of the story has come, 0 to 1.
 const track = $('.track'), stage = $('.stage'), device = $('.device'), canvas = $('.device canvas'), still = $('.still');
 const caps = document.querySelectorAll('.cap');
+const phone = Math.min(screen.width, screen.height) < 600 && matchMedia('(pointer: coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 860px)');
-let view = null, frame = 0;
+let view = null, frame = 0, tall = 0;
 
 function draw() {
   frame = 0;
   const height = Math.max(420, stageHeight());
-  stage.style.height = height + 'px';
+  if (height !== tall) stage.style.height = height + 'px';
   // Reduced motion: no scrolling story, just the open console.
-  track.style.height = (calm.matches ? height : height * 6) + 'px';
+  if (height !== tall) track.style.height = (calm.matches ? height : height * 6) + 'px';
+  tall = height;
   const p = Math.min(1, Math.max(0, (64 - track.getBoundingClientRect().top) / (track.offsetHeight - height || 1)));
   const f = (a, b) => { const x = Math.min(1, Math.max(0, (p - a) / (b - a))); return x * x * (3 - 2 * x); };
   const v = calm.matches ? {open: 1, on: 1, press: 0, title: 1, game: 0, navy: 0, c0: 1, c1: 0, c2: 0, c3: 0} : {
-    open: f(.05, .3), on: f(.27, .32), press: f(.48, .505) - f(.51, .53),
+    open: f(.05, .3), on: phone ? f(.3, .34) : f(.27, .32),  // the phone's pictures show the screens on only once it's open
+    press: f(.48, .505) - f(.51, .53),
     title: f(.525, .56), game: f(.74, .77), navy: f(.525, .57) - f(.74, .78),
     c0: 1 - f(.05, .11), c1: f(.27, .32) - f(.49, .525), c2: f(.55, .59) - f(.705, .74), c3: f(.77, .81),
   };
@@ -57,9 +60,10 @@ const tick = () => { frame ||= requestAnimationFrame(draw); };
 
 addEventListener('scroll', tick, {passive: true});
 addEventListener('resize', tick);
-calm.addEventListener('change', tick);
+calm.addEventListener('change', () => { tall = 0; tick(); });
 draw();
-import('./viewer.js').then((m) => m.create(canvas)).then((made) => {
+addEventListener('loaded', tick);
+import(phone ? './phone.js' : './viewer.js').then((m) => m.create(canvas)).then((made) => {
   view = made;
   draw();
   stage.dataset.real = '';
