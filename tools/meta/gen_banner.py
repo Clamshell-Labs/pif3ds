@@ -1,35 +1,44 @@
 #!/usr/bin/env python3
-"""Build the animated 3D HOME Menu banner: the Infinite Fusion logo on top and
-The DNA Splicer model (meta/splicer_model.gltf) turning underneath.
+"""Build the 3D HOME Menu banner: the Infinite Fusion logo on top and the
+DNA Splicer model (meta/splicer_model.gltf) underneath.
 
 Usage: python3 tools/meta/gen_banner.py <logo.png> <out.cgfx> [--gltf <scene.gltf>]
+       python3 tools/meta/gen_banner.py --sound <in.wav> <out.wav>
 
 The splicer is held at the angle of the SteamGridDB splicer icon (tip to the
-lower left, crystal to the upper right, top leaning towards the viewer) and
-turns slowly about the vertical, like on a turntable. The logo sits on a quad
-at z = 0, where the HOME Menu camera (pycgfx's banner-camera.gltf: eye
-(0, 1, 44.786), 30 degree FOV, 400x240) maps one unit to 10 screen pixels.
+lower left, crystal to the upper right, top leaning towards the viewer), with
+its middle on the vertical axis through the origin. The HOME Menu itself turns
+every 3D banner about that axis, one turn per 10 seconds (pokeplatinum-3ds,
+tested on a New 3DS XL), so the banner does not add a turn of its own. The
+logo sits on a quad at z = 0, where the HOME Menu camera (pycgfx's
+banner-camera.gltf: eye (0, 1, 44.786), 30 degree FOV, 400x240) maps one unit
+to 10 screen pixels.
 
 The scene goes to glTF, then through the vendored pycgfx (MIT,
-tools/meta/third_party/pycgfx) to CGFX. pycgfx's output as it is crashes the
-real HOME Menu (our first try, PR 25: data abort in "menu", FAR 0x8). The
-fixes below are the ones other homebrew found on hardware (CBC for YANBF by
-daaaaavia, MIT, used the same way by 3dsDL and pokeplatinum-3ds):
+tools/meta/third_party/pycgfx) to CGFX. pycgfx's output as it is breaks the
+real HOME Menu. What this follows, from other homebrew's hardware tests
+(CBC for YANBF by daaaaavia, MIT; 3dsDL's resources/banner/README.md and
+docs/HARDWARE.md; pokeplatinum-3ds's tools/banner3d/README.md; 3ds-d2):
 
-  1. every mesh names the bone it hangs from (mesh_node_name);
-  2. the bone dictionary's lookup tree is rebuilt after pycgfx moves the bones
-     of BLEND materials to the end (else a lookup by name lands on the wrong
-     entry and the HOME Menu reads through a null pointer);
-  3. BLEND materials are marked translucent;
-  4. mesh and shape names are unique;
-  5. no empty holder bones, and only a bone that carries a mesh is animated
-     (3ds-d2's finding): the splicer's tilt, scale and pivot are baked into its
-     vertices and its parts merged into one mesh on one bone, the one that turns.
-
-Every dictionary is then walked the way the console looks names up, and the
-build stops if any lookup would fail. pycgfx turns quaternions into Euler
-angles with an asin for Y (+-90 degrees only), so the turn's keys are rewritten
-as a plain Y angle after conversion.
+  1. every mesh names the bone it hangs from (mesh_node_name), and mesh and
+     shape names are unique (blank names crashed 3dsDL's first build);
+  2. every name lookup resolves: the bone tree is rebuilt, and every
+     dictionary is walked the way the console looks names up (a stale bone
+     tree crashed 3dsDL's second build and our first, data abort in "menu");
+  3. no blended transparency: the logo is an alpha cut-out (MASK). A blended
+     wordmark drew one frame and then froze the HOME Menu for 3dsDL, as it
+     did for us (2026-12-23); pokeplatinum-3ds froze it with a big
+     see-through card;
+  4. the logo is a Y-axis billboard, so it faces the viewer as the HOME Menu
+     turns the model;
+  5. no empty holder bones; the splicer's tilt, scale and pivot are baked
+     into one merged mesh on one bone. That bone keeps a still animation
+     (rotation held at 0), the animated layout the working banners use;
+  6. at most 2,000 triangles, textures at most 256 px, under 512 KiB, and
+     everything stays in the safe area (1.5 units in from the left, right and
+     bottom, below y = 11) at every angle of the HOME Menu's turn;
+  7. banner sound is stereo, 44.1 kHz, at most 3 seconds (`--sound` converts
+     meta/banner.wav).
 
 `make banner-3d` runs this; the output holds the logo, so it stays in build/.
 Requires Pillow and gltflib.
@@ -59,15 +68,19 @@ MAX_CGFX = 0x80000
 
 # --- layout (world units; 10 px per unit at z = 0; screen centre is y = 1)
 LOGO_TEX = (256, 128)          # texture size; the logo is fitted inside at 1 texel = 1 px
-LOGO_FIT = (200, 118)
-LOGO_TOP_Y = 12.4              # 6 px below the top of the screen
-SPLICER_POS = (0.0, -5.6, 0.0)
-SPLICER_SCALE = 13.0           # model units -> world units (the model is ~1.2 tall)
-PIVOT_Y = 0.6                  # model-space point on the long (Y) axis kept on the turn's pole
+LOGO_FIT = (176, 100)
+LOGO_TOP_Y = 10.8              # just under the HOME Menu status bar (y = 11)
+SPLICER_POS = (0.0, -3.9, 0.0)
+SPLICER_SCALE = 11.0           # model units -> world units (the model is ~1.2 tall)
+PIVOT_Y = 0.6                  # model-space point on the long (Y) axis kept on the turning axis
 TILT_Z = -45.0                 # degrees: long axis from straight up to up-right
 TILT_X = 25.0                  # degrees: top of the splicer leans towards the viewer
-SPIN_SECONDS = 8.0             # one slow turn
-KEYS = 16
+HOLD_SECONDS = 10.0            # length of the still animation (one HOME Menu turn)
+MAX_TRIANGLES = 2000
+SAFE_X = 18.5                  # |x| at z = 0 (the screen is +-20)
+SAFE_BOTTOM = -9.5             # the screen's bottom is y = -11
+SAFE_TOP = 11.0                # the HOME Menu status bar starts here
+EYE = (0.0, 1.0, 44.786)
 
 LIGHT_DIR = (0.45, -0.55, -0.70)     # direction the light travels: from upper left, in front
 AMBIENT = (0.55, 0.55, 0.62)
@@ -160,9 +173,43 @@ def logo_texture(logo_path):
     return b.getvalue()
 
 
+def project(p):
+    """World point -> its place on the z = 0 plane as the banner camera sees it."""
+    k = EYE[2] / (EYE[2] - p[2])
+    return EYE[0] + (p[0] - EYE[0]) * k, EYE[1] + (p[1] - EYE[1]) * k
+
+
+def check_layout(pos, idx, logo_rows):
+    if len(idx) // 3 + 2 > MAX_TRIANGLES:
+        sys.exit(f"{len(idx) // 3 + 2} triangles; keep the banner under {MAX_TRIANGLES}")
+    lo_x = hi_x = 0.0
+    lo_y, hi_y = math.inf, -math.inf
+    for step in range(72):                     # the HOME Menu's turn, every 5 degrees
+        a = 2 * math.pi * step / 72
+        c, s = math.cos(a), math.sin(a)
+        for x, y, z in pos:
+            wx, wz = c * x + s * z, -s * x + c * z
+            sx, sy = project((wx + SPLICER_POS[0], y + SPLICER_POS[1], wz + SPLICER_POS[2]))
+            lo_x, hi_x = min(lo_x, sx), max(hi_x, sx)
+            lo_y, hi_y = min(lo_y, sy), max(hi_y, sy)
+    top, bottom = logo_rows
+    print(f"  splicer x {lo_x:.1f}..{hi_x:.1f}, y {lo_y:.1f}..{hi_y:.1f}; logo y {bottom:.1f}..{top:.1f}")
+    if lo_x < -SAFE_X or hi_x > SAFE_X or lo_y < SAFE_BOTTOM or max(hi_y, top) > SAFE_TOP:
+        sys.exit("part of the banner leaves the safe area while the HOME Menu turns it")
+
+
+def logo_rows(logo_png):
+    """World y of the logo's top and bottom visible rows."""
+    alpha = Image.open(io.BytesIO(logo_png)).getchannel("A")
+    box = alpha.point(lambda a: 255 if a >= 128 else 0).getbbox()
+    return LOGO_TOP_Y - box[1] / 10, LOGO_TOP_Y - box[3] / 10
+
+
 def build_scene(logo_path):
     src = json.loads(MODEL.read_text())
     pos, nrm, uv, idx = merged_splicer(src)
+    logo_png = logo_texture(logo_path)
+    check_layout(pos, idx, logo_rows(logo_png))
 
     data = bytearray()
     views, accs = [], []
@@ -199,9 +246,8 @@ def build_scene(logo_path):
             "TEXCOORD_0": add("<2f", [(0, 0), (1, 0), (1, 1), (0, 1)], 5126, "VEC2", 34962)}
     logo_idx = add("<H", [0, 2, 1, 0, 3, 2], 5123, "SCALAR", 34963)
 
-    times = [SPIN_SECONDS * k / KEYS for k in range(KEYS + 1)]
-    t_in = add("<f", times, 5126, "SCALAR", minmax=True)
-    q_out = add("<4f", [quat_y(2 * math.pi * k / KEYS) for k in range(KEYS + 1)], 5126, "VEC4")
+    t_in = add("<f", [0.0, HOLD_SECONDS], 5126, "SCALAR", minmax=True)
+    q_out = add("<4f", [quat_y(0.0), quat_y(0.0)], 5126, "VEC4")
 
     splicer_png = base64.b64decode(src["images"][0]["uri"].split(",", 1)[1])
     smp = (src.get("samplers") or [{}])[0]
@@ -215,7 +261,7 @@ def build_scene(logo_path):
                    {"name": "Splicer", "primitives": [{"attributes": splicer, "indices": splicer_idx,
                                                        "material": 1}]}],
         "materials": [
-            {"name": "LogoMat", "alphaMode": "BLEND",
+            {"name": "LogoMat", "alphaMode": "MASK", "alphaCutoff": 0.5,
              "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 1}},
             {"name": "SplicerMat", "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": True,
              "pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0, "roughnessFactor": 1}},
@@ -225,9 +271,9 @@ def build_scene(logo_path):
         "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071},
                      {"magFilter": smp.get("magFilter", 9728), "minFilter": smp.get("minFilter", 9728),
                       "wrapS": 33071, "wrapT": 33071}],
-        "images": [{"name": "logo", "uri": data_uri("image/png", logo_texture(logo_path))},
+        "images": [{"name": "logo", "uri": data_uri("image/png", logo_png)},
                    {"name": "splicer", "uri": data_uri("image/png", splicer_png)}],
-        "animations": [{"name": "Turn",
+        "animations": [{"name": "Hold",
                         "channels": [{"sampler": 0, "target": {"node": 1, "path": "rotation"}}],
                         "samplers": [{"input": t_in, "output": q_out, "interpolation": "LINEAR"}]}],
         "accessors": accs,
@@ -278,7 +324,6 @@ def convert(scene_json):
         mesh.name = shape.name = f"{bone}_{materials[mesh.material_index]}"
 
     logo = model.materials["LogoMat"]
-    logo.transluscency_kind = 1                                  # fix 3
     for i in (1, 2):   # unlit: texture colour straight through
         tc = logo.fragment_shader.texture_combiners[i]
         tc.src_rgb = 0x00F
@@ -290,15 +335,16 @@ def convert(scene_json):
     for name in cgfx.data.lights:
         cgfx.data.lights[name].position_or_direction = Vector3(*LIGHT_DIR)
 
-    # The turn as a plain Y angle.
-    turn = cgfx.data.skeletal_animations["COMMON"].member_animations_data["Splicer"]
-    for curve, value in ((turn.rot_x, lambda k: 0.0), (turn.rot_y, lambda k: 2 * math.pi * k / KEYS),
-                         (turn.rot_z, lambda k: 0.0)):
-        keys = curve.segments[0].keys
-        if len(keys) != KEYS + 1:
-            sys.exit(f"expected {KEYS + 1} rotation keys, found {len(keys)}")
-        for k, key in enumerate(keys):
-            key.value = value(k)
+    if any(model.materials[m].transluscency_kind for m in model.materials):
+        sys.exit("a material is translucent; banners must use opaque or MASK materials")
+    anim = cgfx.data.skeletal_animations["COMMON"]
+    anim.looping = True
+    if list(anim.member_animations_data) != ["Splicer"]:
+        sys.exit(f"expected only the splicer animated, got {list(anim.member_animations_data)}")
+    for name in cgfx.data.textures:
+        tex = cgfx.data.textures[name]
+        if max(tex.width, tex.height) > 256:
+            sys.exit(f"texture {name} is over 256 px")
 
     tables = {
         "models": cgfx.data.models, "textures": cgfx.data.textures, "luts": cgfx.data.lookup_tables,
@@ -318,7 +364,36 @@ def convert(scene_json):
     return pycgfx.write(cgfx)
 
 
+def stereo_sound(src, dst, rate=44100, max_seconds=3.0):
+    """The banner sound as 16-bit stereo at 44.1 kHz (linear resampling)."""
+    import wave
+    with wave.open(str(src)) as w:
+        ch, width, in_rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+        raw = w.readframes(w.getnframes())
+    if width != 2 or ch not in (1, 2):
+        sys.exit("banner sound: expected 16-bit mono or stereo")
+    samples = struct.unpack(f"<{len(raw) // 2}h", raw)
+    frames = [samples[i:i + ch] * (2 // ch) for i in range(0, len(samples), ch)]
+    n_out = min(int(len(frames) * rate / in_rate), int(max_seconds * rate))
+    out = bytearray()
+    for i in range(n_out):
+        t = i * in_rate / rate
+        a = int(t)
+        b, f = min(a + 1, len(frames) - 1), t - a
+        for c in range(2):
+            out += struct.pack("<h", round(frames[a][c] * (1 - f) + frames[b][c] * f))
+    with wave.open(str(dst), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(out))
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == "--sound":
+        stereo_sound(argv[2], argv[3])
+        print(f"wrote {argv[3]}")
+        return 0
     if len(argv) < 3:
         sys.exit(__doc__)
     scene = build_scene(argv[1])

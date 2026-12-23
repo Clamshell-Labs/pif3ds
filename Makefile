@@ -306,18 +306,22 @@ $(OUTPUT).3dsx: $(OUTPUT).elf $(OUTPUT).smdh
 	@echo "built $@ ($(GIT_VERSION))"
 
 # Banner: the Infinite Fusion logo (BANNER_PNG above).
-# The animated 3D banner (`make banner-3d`) is opt-in with BANNER_3D=1: the first
-# one crashed the HOME Menu on hardware (data abort in "menu", 2026-12-21). The
-# rebuilt one (gen_banner.py, with the fixes from working homebrew banners) still
-# needs a hardware test before it becomes the default.
+# The 3D banner (`make banner-3d`) is opt-in with BANNER_3D=1 and must never go
+# into a normal build until it has passed on a real console: the first crashed
+# the HOME Menu (data abort in "menu", 2026-12-21), the second drew one frame and
+# froze it (2026-12-23). Test builds install under their own title ID, e.g.
+#   make cia BANNER_3D=1 APP_UNIQUE_ID=0xF1F3E APP_TITLE="PIF banner test"
+# so the real app is untouched and FBI can delete the test on its own.
+APP_UNIQUE_ID ?= 0xF1F3D
 BANNER_CGFX :=
 ifeq ($(BANNER_3D),1)
 BANNER_CGFX := $(wildcard $(BUILD_DIR)/meta/banner.cgfx)
+BANNER_SOUND_3D := $(BUILD_DIR)/meta/banner_sound.wav
 endif
 ifneq ($(BANNER_CGFX),)
-$(OUT_DIR)/banner.bnr: $(BANNER_CGFX) $(BANNER_WAV)
+$(OUT_DIR)/banner.bnr: $(BANNER_CGFX) $(BANNER_SOUND_3D) .FORCE
 	@mkdir -p $(OUT_DIR)
-	bannertool makebanner -ci $(BANNER_CGFX) -a $(BANNER_WAV) -o $@
+	bannertool makebanner -ci $(BANNER_CGFX) -a $(BANNER_SOUND_3D) -o $@
 else
 $(OUT_DIR)/banner.bnr: $(BANNER_PNG) $(BANNER_WAV) .FORCE
 	@mkdir -p $(OUT_DIR)
@@ -333,7 +337,7 @@ cia: $(OUTPUT).cia
 $(OUTPUT).cia: $(OUTPUT).elf $(OUT_DIR)/banner.bnr $(OUT_DIR)/icon.icn $(RSF)
 	makerom -f cia -o $@ -elf $(OUTPUT).elf -rsf $(RSF) -target t -exefslogo \
 	        -icon $(OUT_DIR)/icon.icn -banner $(OUT_DIR)/banner.bnr \
-	        -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="CTR-H-PIF3" -DAPP_UNIQUE_ID="0xF1F3D"
+	        -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="CTR-H-PIF3" -DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)"
 	@echo "built $@ ($(GIT_VERSION))"
 
 # Plug-and-play CIA: the exported packs embedded in the RomFS (D-050).
@@ -351,7 +355,7 @@ $(BUNDLED_CIA): $(OUTPUT).elf $(OUT_DIR)/banner.bnr $(OUT_DIR)/icon.icn $(RSF) $
 	cp $(PACKS)/*.pak $(ROMFS_DIR)/packs/
 	makerom -f cia -o $@ -elf $(OUTPUT).elf -rsf $(RSF) -target t -exefslogo \
 	        -icon $(OUT_DIR)/icon.icn -banner $(OUT_DIR)/banner.bnr \
-	        -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="CTR-H-PIF3" -DAPP_UNIQUE_ID="0xF1F3D" \
+	        -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="CTR-H-PIF3" -DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)" \
 	        -DAPP_ROMFS="$(ROMFS_DIR)"
 	@echo "built $@ ($(GIT_VERSION), packs from $(PACKS))"
 
@@ -386,7 +390,8 @@ logo-banner: logo-src
 launch-logo: logo-src
 	python3 tools/meta/launch_logo.py $(BUILD_DIR)/meta/logo_src.png $(LAUNCH_LOGO)
 
-# Animated 3D banner: IF logo + the DNA Splicer model (meta/splicer_model.gltf),
+# 3D banner: IF logo + the DNA Splicer model (meta/splicer_model.gltf),
 # converted with the vendored pycgfx. Needs gltflib (pip install gltflib).
 banner-3d: logo-banner
 	python3 tools/meta/gen_banner.py $(BUILD_DIR)/meta/logo_src.png $(BUILD_DIR)/meta/banner.cgfx
+	python3 tools/meta/gen_banner.py --sound meta/banner.wav $(BUILD_DIR)/meta/banner_sound.wav
