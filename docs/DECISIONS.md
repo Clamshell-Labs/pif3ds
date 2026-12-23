@@ -771,3 +771,9 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **Decision:** `GameState::register_owned` enters them as seen and owned, as `pbNicknameAndStore` does on the PC.
 - **Old saves:** loading a save enters every Pokémon in the party, the PC boxes and the Day Care. Eggs and Battle Factory rentals don't count.
 - **Wild Pokémon** counted as seen only once caught. They now do as the battle starts, as in `pbSetUpSides`, with or without the Pokédex in the bag. Saves never recorded the earlier encounters, so those have to be met again.
+
+## D-111 The HOME Menu banner is 3D
+- **Decision (2026-12-23):** the HOME Menu banner is the DNA Splicer model under the Infinite Fusion logo (`make home-menu-art` builds it with `tools/meta/gen_banner.py`). It passed on a real New 3DS. `BANNER_3D=0` builds the flat logo banner.
+- **What it took:** the first try crashed the HOME Menu (blank mesh node names, a stale bone lookup tree) and the second drew one frame and froze it (a blended logo, mono 22 kHz sound), as other homebrew banners did before (3dsDL, pokeplatinum-3ds, CBC for YANBF). The rules are in `gen_banner.py`, and the build checks them.
+- **The turn:** the HOME Menu turns 3D banners by itself, so the banner adds no turn of its own.
+- **Testing changes:** build with another `APP_UNIQUE_ID` and `APP_TITLE`, so a bad banner can be deleted in FBI without touching the app.

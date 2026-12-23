@@ -27,7 +27,7 @@ Behind a TLS-intercepting proxy, pass its CA when building the image:
 ### Local devkitPro install
 
 Install devkitPro with the `3ds-dev` group ([instructions](https://devkitpro.org/wiki/Getting_Started)),
-then `make home-menu-art` once (fetches the icon and logo; needs curl and Pillow) and `make` / `make cia` (needs `makerom` and `bannertool` on `PATH`) / `make test`.
+then `make home-menu-art` once (fetches the icon and logo and builds the 3D banner; needs curl, Pillow and gltflib) and `make` / `make cia` (needs `makerom` and `bannertool` on `PATH`) / `make test`.
 Host tests need only a C++17 compiler: `make test`.
 
 ### Windows converter

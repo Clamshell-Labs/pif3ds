@@ -6,7 +6,7 @@
 #   make run        push the .3dsx to a console with 3dslink (3DS_IP=... optional)
 #   make win-converter  build/win/PIF-3DS-Converter.exe (needs mingw-w64; tools/winconvert/build.mk)
 #   make test       build and run host unit tests (any C++17 compiler)
-#   make home-menu-art  fetch the icon and logo the app is built with (needed once before make / make cia)
+#   make home-menu-art  fetch the icon and logo, build the 3D banner (needed once before make / make cia)
 #   make docker     run `make all cia test` inside the pinned toolchain image
 #   make clean
 #
@@ -305,18 +305,24 @@ $(OUTPUT).3dsx: $(OUTPUT).elf $(OUTPUT).smdh
 	3dsxtool $< $@ --smdh=$(OUTPUT).smdh
 	@echo "built $@ ($(GIT_VERSION))"
 
-# Banner: the Infinite Fusion logo (BANNER_PNG above).
-# The 3D banner (`make banner-3d`) is opt-in with BANNER_3D=1 and must never go
-# into a normal build until it has passed on a real console: the first crashed
-# the HOME Menu (data abort in "menu", 2026-12-21), the second drew one frame and
-# froze it (2026-12-23). Test builds install under their own title ID, e.g.
-#   make cia BANNER_3D=1 APP_UNIQUE_ID=0xF1F3E APP_TITLE="PIF banner test"
+# Banner: the 3D banner (the IF logo over the DNA Splicer model, from
+# `make home-menu-art`), which passed on a real New 3DS on 2026-12-23. Its rules
+# are in tools/meta/gen_banner.py: a bad 3D banner crashes or freezes the HOME
+# Menu, so test any change on a console first, under its own title ID, e.g.
+#   make cia APP_UNIQUE_ID=0xF1F3E APP_TITLE="PIF banner test"
 # so the real app is untouched and FBI can delete the test on its own.
+# BANNER_3D=0 (and PLACEHOLDER_ART=1) build the flat banner (BANNER_PNG) instead.
 APP_UNIQUE_ID ?= 0xF1F3D
+BANNER_3D ?= 1
+ifeq ($(PLACEHOLDER_ART),1)
+BANNER_3D := 0
+endif
 BANNER_CGFX :=
 ifeq ($(BANNER_3D),1)
-BANNER_CGFX := $(wildcard $(BUILD_DIR)/meta/banner.cgfx)
+BANNER_CGFX := $(BUILD_DIR)/meta/banner.cgfx
 BANNER_SOUND_3D := $(BUILD_DIR)/meta/banner_sound.wav
+$(BANNER_CGFX) $(BANNER_SOUND_3D):
+	@echo "$@ is missing: run 'make home-menu-art' first (or pass BANNER_3D=0)." && false
 endif
 ifneq ($(BANNER_CGFX),)
 $(OUT_DIR)/banner.bnr: $(BANNER_CGFX) $(BANNER_SOUND_3D) .FORCE
@@ -371,9 +377,9 @@ all cia run:
 
 endif
 
-# HOME Menu art (see ICON and the banner rule). Host tools only: curl + Pillow.
+# HOME Menu art (see ICON and the banner rule). Host tools only: curl, Pillow, gltflib.
 
-home-menu-art: logo-banner launch-logo icon-art
+home-menu-art: logo-banner launch-logo icon-art banner-3d
 
 icon-art:
 	@mkdir -p $(BUILD_DIR)/meta

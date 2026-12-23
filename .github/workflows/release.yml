@@ -53,9 +53,9 @@ jobs:
           tag="${TAG}"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-      - name: HOME Menu art (Infinite Fusion logo and DNA Splicer icon from SteamGridDB)
+      - name: HOME Menu art (logo and icon from SteamGridDB, 3D banner)
         run: |
-          python3 -m pip install --quiet pillow qrcode
+          python3 -m pip install --quiet pillow qrcode gltflib
           make home-menu-art
       - name: Build toolchain image (devkitARM + makerom + bannertool)
         run: scripts/docker-build-image.sh pif3ds-toolchain:1
