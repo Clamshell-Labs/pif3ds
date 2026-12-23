@@ -69,6 +69,7 @@ class BattleSession : public Scene {
     int fx_hit = 0;            // Anim::Move: which hit
     int fx_user = -1, fx_target = -1;  // battlers, -1 = nobody
     uint32_t ball = 0;         // Anim::Throw
+    bool critical = false;     // Anim::Throw: a critical capture
     const Pokemon* pokemon = nullptr;  // ForgetMove, DexEntry
     int new_move = -1;                 // ForgetMove
     const char* species = nullptr;     // Name

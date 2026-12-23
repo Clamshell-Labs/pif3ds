@@ -94,6 +94,11 @@ std::vector<std::pair<std::string, std::string>> card_pictures(Game& game) {
   }
   std::sort(names.begin(), names.end());
   for (const std::string& n : names) add(n, "Characters/player/balls/" + n + ".png");  // by the item's own symbol
+  // The same balls as they are thrown in battle (screens/battle.cpp).
+  for (const std::string& n : names) {
+    add(n + "/thrown", "Battle animations/ball_" + n + ".png");
+    add(n + "/open", "Battle animations/ball_" + n + "_open.png");
+  }
   return out;
 }
 

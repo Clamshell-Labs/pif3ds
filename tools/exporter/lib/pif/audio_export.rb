@@ -56,6 +56,8 @@ module PIF
              [:me, "SlotsBigWin"], [:se, "SlotsCoin"], [:se, "SlotsStop"], [:se, "Voltorb Flip Explosion"],
              [:se, "Voltorb Flip Level Dropped"], [:se, "Voltorb Flip Mark"], [:se, "Voltorb Flip Point"],
              [:se, "Voltorb Flip Tile"], [:se, "Battle ball shake"], [:se, "Battle recall"],
+             [:se, "Battle throw"], [:se, "Battle ball hit"], [:se, "Battle jump to ball"],
+             [:se, "Battle ball drop"], [:se, "Battle catch click"],
              [:se, "step_tall_grass"], [:se, "wooden_bridge"], [:se, "puddle"],
              [:se, "Cut"], [:se, "Rock Smash"],
              [:bgm, "Legendary Birds"],

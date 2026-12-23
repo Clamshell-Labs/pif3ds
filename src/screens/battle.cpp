@@ -23,6 +23,7 @@ namespace {
 constexpr int kW = 320, kH = 240, kTopW = 400;
 // Where the Pokémon stand: the middle of the ground under them.
 constexpr int kMineX = 96, kMineBase = 178, kFoeX = 304, kFoeBase = 98;
+constexpr int kBallGround = kFoeBase - 2;  // the middle of a ball lying there
 constexpr int kSpriteDrop = 10;  // FRONTSPRITE_POSITION_OFFSET, in our pixels
 constexpr const char* kCategory[3] = {"Physical", "Special", "Status"};
 
@@ -47,7 +48,6 @@ int anim_frames(const BattleSession::Request& r, int total_hp) {
     case Anim::Faint: return 24;
     case Anim::Splash: return 45;
     case Anim::Caught: return 30;
-    case Anim::Throw: return 30 + 28 * (r.shakes < 3 ? r.shakes : 3) + 10;
     case Anim::Hp: {
       // About 1 HP bar width per 64 frames, at least a quarter second.
       const int d = r.from_hp > r.to_hp ? r.from_hp - r.to_hp : r.to_hp - r.from_hp;
@@ -55,7 +55,7 @@ int anim_frames(const BattleSession::Request& r, int total_hp) {
       const int least = r.hit >= 0 ? kFlashFrames : 15;
       return f < least ? least : (f > 64 ? 64 : f);
     }
-    case Anim::Move: case Anim::Common: case Anim::None: break;
+    case Anim::Throw: case Anim::Move: case Anim::Common: case Anim::None: break;
   }
   return 1;
 }
@@ -90,6 +90,7 @@ void BattleScreen::open(BattleSession* session, const mon::MonData* data, ui::Sp
   line_n_ = 0;
   wrapped_[0] = 0;
   fx_.stop();
+  throw_.clear();
 }
 
 void BattleScreen::enter(ui::Ui& ui) { ui.focus(kContinueId); }
@@ -163,6 +164,12 @@ battle::FxPoint BattleScreen::stands_at(int idx) const {
 void BattleScreen::start_effect(const BattleSession::Request& r) {
   static constexpr const char* kHit[3] = {"se/battle damage normal", "se/battle damage weak", "se/battle damage super"};
   if (r.anim == Anim::Hp && r.hit >= 0 && r.hit < 3) s_->play_effect(symbol_hash(kHit[r.hit]), 80, 100);
+  if (r.anim == Anim::Throw) {
+    const battle::FxPoint at = stands_at(r.target);
+    throw_at_ = r.target;
+    throw_.start(r.ball, r.shakes, r.critical, {at.x, at.y - 48}, kBallGround);
+    throw_sound();
+  }
   if (r.anim != Anim::Move && r.anim != Anim::Common) return;
   fx_.stop();
   const battle::FxPack* pack = art_ ? art_->pack() : nullptr;
@@ -177,7 +184,13 @@ void BattleScreen::start_effect(const BattleSession::Request& r) {
   if (id != battle::kNoFx && fx_.start(*pack, id, r.fx_user, r.fx_target, swapped, places) && !art_->prepare(fx_.anim())) fx_.stop();
 }
 
+void BattleScreen::throw_sound() {
+  const BallThrow::Sound snd = throw_.sound(frame_);
+  if (snd.name) s_->play_effect(symbol_hash(snd.name), snd.volume, 100);
+}
+
 bool BattleScreen::anim_done(const BattleSession::Request& r) const {
+  if (r.anim == Anim::Throw) return frame_ >= throw_.frames();
   if (r.anim == Anim::Move || r.anim == Anim::Common) return !fx_.playing();
   const int total = r.target >= 0 && r.target < battle::kMaxBattlers ? s_->battle().battlers[r.target].totalhp : 1;
   return frame_ >= anim_frames(r, total);
@@ -232,6 +245,7 @@ ui::Result BattleScreen::answer(ui::Ui& ui) {
           if (snd.key) s_->play_effect(snd.key, snd.volume, snd.pitch);
           else s_->play_cry(fx_.cry());
         }
+      if (r.anim == Anim::Throw && frame_ > 0) throw_sound();
       if (anim_done(r)) s_->reply(0);
       return ui::Result::Stay;
     case Req::Message: {
@@ -679,6 +693,19 @@ void BattleScreen::draw_effect(ui::Painter&) {
   }
 }
 
+// The game's own picture of the ball (data.pak PICT): 16 x 32, eight side by
+// side as it turns. Packs from before converter version 34 lack it.
+void BattleScreen::draw_ball(ui::Painter& p, const BallThrow::Pose& pose) const {
+  constexpr float kDepth = 0.638f;
+  const float x = pose.x - 8, y = pose.y - 16;
+  const uint32_t closed = symbol_hash(throw_.ball(), "/thrown");
+  if (pose.open && p.still_part(symbol_hash(throw_.ball(), "/open"), x, y, 0, 0, 16, 32, kDepth)) return;
+  if (p.still_part(closed, x, y, 16 * pose.turn, 0, 16, 32, kDepth)) return;
+  constexpr uint64_t kPlain = 0xBA110001ull;
+  if (!p.has_pixmap(kPlain)) p.put_pixmap(kPlain, ui::px::plain_ball());
+  p.pixmap(kPlain, static_cast<float>(static_cast<int>(pose.x) - 7), static_cast<float>(static_cast<int>(pose.y) - 7), kDepth);
+}
+
 void BattleScreen::draw_top(ui::Painter& p) {
   if (!s_) return;
   battle::Battle& b = s_->battle();
@@ -697,6 +724,9 @@ void BattleScreen::draw_top(ui::Painter& p) {
 
   if (fx_.playing()) art_->plane(fx_.back());
   const bool anim = r.kind == Req::Anim;
+  // The thrown ball, which stays on the ground once it holds the Pokémon.
+  const bool thrown = throw_.ball() && ((anim && r.anim == Anim::Throw) || throw_.caught());
+  const BallThrow::Pose ball = thrown ? throw_.at(anim && r.anim == Anim::Throw ? frame_ : throw_.frames()) : BallThrow::Pose{};
   for (int idx = 0; idx < battle::kMaxBattlers; ++idx) {
     const battle::Battler& bt = b.battlers[idx];
     bool visible = v.visible[idx] && bt.pokemon;
@@ -710,7 +740,6 @@ void BattleScreen::draw_top(ui::Painter& p) {
         case Anim::SendOut: rows = static_cast<int>(96.0f * t + 0.5f); break;
         case Anim::Recall:
         case Anim::Faint: rows = static_cast<int>(96.0f * (1.0f - t) + 0.5f); break;
-        case Anim::Throw: if (frame_ >= 24) visible = false; break;  // inside the ball
         case Anim::Hp:
           if (r.hit >= 0 && frame_ < kFlashFrames && frame_ % 12 < 6) visible = false;
           break;
@@ -727,6 +756,19 @@ void BattleScreen::draw_top(ui::Painter& p) {
     const bool mine = idx != 1;
     const battle::FxPoint at = stands_at(idx);
     const float x = at.x - 48, base = at.y;
+    if (thrown && idx == throw_at_ && ball.window < 96) {
+      // Into the ball and out of it: a smaller and smaller circle of it shows,
+      // at 1x, in bands of two rows.
+      const int r = ball.window * 68 / 96;  // 68 reaches the corners
+      for (int y = 0; y < 96; y += 2) {
+        const int dy = y + 1 - 48;
+        int half = 0;
+        while (half < 48 && (half + 1) * (half + 1) + dy * dy <= r * r) ++half;
+        if (half > 0)
+          p.battler_part(h, x + static_cast<float>(48 - half), base - 96 + static_cast<float>(y), 48 - half, y, 2 * half, 2, mine, 0.55f);
+      }
+      continue;
+    }
     if (rows >= 96) p.battler(h, x, base - 96, 1.0f, mine, 0.55f);
     else p.battler_part(h, x, base - rows, 0, 0, 96, rows, mine, 0.55f);
   }
@@ -734,23 +776,9 @@ void BattleScreen::draw_top(ui::Painter& p) {
     draw_effect(p);
     art_->plane(fx_.front());
   }
-  // The thrown ball: arcs to the foe, then shakes.
-  if (anim && r.anim == Anim::Throw) {
-    float bx = 304, by = 84;
-    if (frame_ < 24) {
-      const float t = frame_ / 24.0f;
-      bx = 60 + (304 - 60) * t;
-      by = 170 - 150 * t + 160 * t * t;
-    } else if (frame_ >= 30) {
-      const int k = (frame_ - 30) % 28;
-      if (k < 8) bx += (k < 4 ? -4.0f : 4.0f);
-    }
-    p.rect(bx - 6, by - 6, 12, 6, 0xE03030FF, 0.58f);
-    p.rect(bx - 6, by, 12, 6, 0xF0F0F0FF, 0.58f);
-    p.rect(bx - 2, by - 2, 4, 4, 0x202020FF, 0.59f);
-  }
   if (v.visible[1] || (anim && r.target == 1)) hp_box(p, 1, 12, 14, false);
   if (v.visible[0] || (anim && r.target == 0)) hp_box(p, 0, 212, 120, true);
+  if (thrown && ball.ball) draw_ball(p, ball);  // it flies in front of the HP boxes
   // Ability banner.
   if (v.splash >= 0 && v.splash < battle::kMaxBattlers) {
     const battle::Battler& bt = b.battlers[v.splash];

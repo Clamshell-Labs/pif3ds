@@ -248,7 +248,8 @@ bool AudioExport::build(PackWriter* out) {
   add("bgm", "ultra_metropolis");  // where darkness has spread (world_darkness.cpp)
   for (const char* n : {"SlotsCoin", "SlotsStop", "Voltorb Flip Explosion", "Voltorb Flip Level Dropped",
                         "Voltorb Flip Mark", "Voltorb Flip Point", "Voltorb Flip Tile", "Battle ball shake",
-                        "Battle recall", "step_tall_grass", "wooden_bridge",
+                        "Battle recall", "Battle throw", "Battle ball hit", "Battle jump to ball",
+                        "Battle ball drop", "Battle catch click", "step_tall_grass", "wooden_bridge",
                         "puddle", "Cut", "Rock Smash"})
     add("se", n);
   for (const std::string& n : anim_sounds(game_)) add("se", n);

@@ -48,8 +48,12 @@ module PIF
       list << ["teamFlagFrame", "Pictures/teamFlagFrame.png"]
       list += cards(game).map { |id, *| [FOLDER + id, "Pictures/#{FOLDER}#{id}.png"] }
       # What the player on it holds; the player is drawn from wear.pak.
-      balls = Dir.glob("#{game.path("Graphics/#{PLAYER}balls")}/*.png").map { |f| File.basename(f, ".png") }
-      list += balls.sort_by(&:b).map { |n| [n, "#{PLAYER}balls/#{n}.png"] } # by the item's own symbol
+      balls = Dir.glob("#{game.path("Graphics/#{PLAYER}balls")}/*.png").map { |f| File.basename(f, ".png") }.sort_by(&:b)
+      list += balls.map { |n| [n, "#{PLAYER}balls/#{n}.png"] } # by the item's own symbol
+      # The same balls as they are thrown in battle (src/screens/battle.cpp).
+      list += balls.flat_map do |n|
+        [["#{n}/thrown", "Battle animations/ball_#{n}.png"], ["#{n}/open", "Battle animations/ball_#{n}_open.png"]]
+      end
       list.select { |_, f| File.file?(game.path("Graphics/#{f}")) }
     end
   end

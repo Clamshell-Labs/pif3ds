@@ -341,6 +341,20 @@ Image party_ball(int state, uint32_t edge, uint32_t empty) {
   return a;
 }
 
+Image plain_ball() {
+  static const char* const kHalf[7] = {".....KKKK.....", "...KKrrrrKK...", "..KrhhrrrrrK..", ".KrhhrrrrrrrK.",
+                                       ".KrrrrrrrrrrK.", "KrrrrrKKrrrrrK", "KKKKKKwwKKKKKK"};
+  Image a(14, 14);
+  for (int y = 0; y < 14; ++y)
+    for (int x = 0; x < 14; ++x) {
+      const char ch = kHalf[y < 7 ? y : 13 - y][x];
+      if (ch == '.') continue;
+      const bool low = y >= 7;
+      a.at(x, y) = ch == 'K' ? 0x303038FF : ch == 'w' ? 0xF8F8F8FF : low ? (y > 10 ? 0xC0C4CCFF : 0xF0F0F0FF) : ch == 'h' ? 0xF89080FF : 0xE83830FF;
+    }
+  return a;
+}
+
 Image oval(int w, int h, uint32_t fill) {
   Image im(w, h);
   const double a = w / 2.0, b = h / 2.0;

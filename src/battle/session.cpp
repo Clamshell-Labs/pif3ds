@@ -246,13 +246,14 @@ bool BattleSession::item_menu(Battle&, int idx, uint32_t* item, int* target) {
   return true;
 }
 
-void BattleSession::throw_ball(uint32_t ball, int shakes, bool, int target) {
+void BattleSession::throw_ball(uint32_t ball, int shakes, bool critical, int target) {
   Request r;
   r.kind = Req::Anim;
   r.anim = Anim::Throw;
   r.target = target;
   r.shakes = shakes;
   r.ball = ball;
+  r.critical = critical;
   ask(r);
 }
 

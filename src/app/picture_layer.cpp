@@ -74,7 +74,9 @@ bool PictureLayer::load(Entry& e, uint32_t name, float zoom) {
   int w, h;
   if (!file || !picture_size(file, size, &w, &h)) return false;
   // Pictures go up at half size, unless the event enlarges them.
-  const bool halve = w > 512 || h > 512 || zoom < 150;
+  // (The Dive Ball's sheet is the only one drawn at our size already.)
+  const bool small = name == symbol_hash("DIVEBALL/thrown") && h <= 32;
+  const bool halve = w > 512 || h > 512 || (zoom < 150 && !small);
   Picture pic;
   // The town map's blocks of 2x2 start one pixel in: averages would blur it.
   const bool blocks = name == symbol_hash("map/map") || name == symbol_hash("map/map_postgame");

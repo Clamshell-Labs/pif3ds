@@ -777,3 +777,10 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **What it took:** the first try crashed the HOME Menu (blank mesh node names, a stale bone lookup tree) and the second drew one frame and froze it (a blended logo, mono 22 kHz sound), as other homebrew banners did before (3dsDL, pokeplatinum-3ds, CBC for YANBF). The rules are in `gen_banner.py`, and the build checks them.
 - **The turn:** the HOME Menu turns 3D banners by itself, so the banner adds no turn of its own.
 - **Testing changes:** build with another `APP_UNIQUE_ID` and `APP_TITLE`, so a bad banner can be deleted in FBI without touching the app.
+
+## D-112 The thrown ball is the game's, and hits the Pokémon
+- **Problem:** the ball was three rectangles, and its arc ended below and right of the wild Pokémon, behind the player's HP box.
+- **Decision:** `screens/ball_throw` follows `PokeballThrowCaptureAnimation`: in from the player's corner to the middle of the Pokémon's picture, open, shut, a drop with three bounces, the shakes, and then it bursts open or stays on the ground. A caught Pokémon no longer shows again behind "Gotcha!".
+- **No scaling or turning of pixels:** the ball's own eight pictures make it spin. The Pokémon goes in and out as a shrinking or growing circle of its picture, at 1x.
+- **Packs:** `PICT` gets each ball's `/thrown` and `/open` pictures (about 100 KB) and `audio.pak` five more sounds. Packs from before still work: they show a plain red and white ball and lack those sounds.
+- `kConverterVersion` is 34. Only `data.pak`, `audio.pak` and `convert.stamp` differ.

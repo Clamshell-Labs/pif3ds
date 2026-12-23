@@ -4,6 +4,7 @@
 #include "battle/fx_player.h"
 #include "battle/session.h"
 #include "mon/mon_data.h"
+#include "screens/ball_throw.h"
 #include "screens/keyboard.h"
 #include "ui/screen.h"
 
@@ -73,6 +74,7 @@ class BattleScreen : public ui::Screen {
   void bag_panel(ui::Ui& ui);
   void confirm_panel(ui::Ui& ui);
   void forget_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
+  void throw_sound();
   bool anim_done(const battle::BattleSession::Request& r) const;
   int shown_hp(int idx) const;
   void hp_box(ui::Painter& p, int idx, float x, float y, bool player) const;
@@ -82,6 +84,7 @@ class BattleScreen : public ui::Screen {
   ui::Result answer(ui::Ui& ui);
   void start_effect(const battle::BattleSession::Request& r);
   void draw_effect(ui::Painter& p);
+  void draw_ball(ui::Painter& p, const BallThrow::Pose& pose) const;
   void wrap_message(ui::Painter& p, const char* text);
 
   battle::BattleSession* s_ = nullptr;
@@ -90,6 +93,8 @@ class BattleScreen : public ui::Screen {
   battle::Peer* peer_ = nullptr;
   BattleArt* art_ = nullptr;
   battle::FxPlayer fx_;
+  BallThrow throw_;  // stays once it holds the Pokémon
+  int throw_at_ = 0;  // the battler
   Panel panel_ = Panel::Wait;
   uint32_t serial_ = 0;
   int frame_ = 0;       // frames since the current request arrived

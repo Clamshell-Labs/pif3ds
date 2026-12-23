@@ -9,6 +9,7 @@
 #include "battle/session.h"
 #include "fixture_files.h"
 #include "mon/pokemon.h"
+#include "screens/ball_throw.h"
 #include "screens/battle.h"
 #include "screens/evolution.h"
 #include "screens/fusion.h"
@@ -38,8 +39,14 @@ class TextPainter : public Painter {
       if (t.find(s) != std::string::npos) return true;
     return false;
   }
+  bool still_part(uint32_t name, float x, float y, int, int, int, int, float) override {
+    still = name, still_x = x, still_y = y;
+    return true;
+  }
   std::vector<std::string> texts;
   int front = -1, back = -1;
+  uint32_t still = 0;
+  float still_x = 0, still_y = 0;
 };
 
 struct Sprites : SpriteSource {
@@ -279,6 +286,12 @@ PIF_TEST(battle_screen_quick_throw_catches) {
       dr.step(Act::Aux);  // Y: quick throw
       ++throws;
     } else if (scr.panel() == BattleScreen::Panel::Confirm) {
+      // The Pokémon is in the ball, which lies on the ground under it.
+      dr.p.front = -1, dr.p.still = 0;
+      scr.draw_top(dr.p);
+      PIF_EXPECT_EQ(dr.p.front, -1);
+      PIF_EXPECT_EQ(dr.p.still, symbol_hash("POKEBALL/thrown"));
+      PIF_EXPECT_EQ(dr.p.still_x > 270 && dr.p.still_x < 320 && dr.p.still_y == 80, true);
       dr.step(Act::Confirm);  // Yes, a nickname: the keyboard comes up
       dr.step();
       PIF_EXPECT_EQ(dr.stack.size(), 2);
@@ -295,6 +308,41 @@ PIF_TEST(battle_screen_quick_throw_catches) {
   PIF_EXPECT_EQ(party.count, 2);
   PIF_EXPECT_EQ(bag.balls, 50 - throws);
   PIF_EXPECT_EQ(std::strcmp(party.mons[1].nickname, "Ap"), 0);
+}
+
+PIF_TEST(thrown_ball_hits_the_pokemon_and_keeps_it) {
+  using screens::BallThrow;
+  BallThrow t;
+  PIF_EXPECT_EQ(t.ball(), 0u);
+  for (int shakes = 0; shakes <= 4; ++shakes) {
+    t.start("GREATBALL"_h, shakes, false, {300, 60}, 96);
+    PIF_EXPECT_EQ(t.caught(), shakes == 4);
+    PIF_EXPECT_EQ(t.at(0).x < 0, true);
+    int hit = 0, rocks = 0, drops = 0;
+    bool gone = false;
+    for (int f = 0; f <= t.frames(); ++f) {
+      const BallThrow::Pose p = t.at(f);
+      PIF_EXPECT_EQ(p.x <= 304 && p.y <= 150 && p.y >= 0, true);
+      PIF_EXPECT_EQ(p.window >= 0 && p.window <= 96 && p.turn >= 0 && p.turn < 8, true);
+      if (!hit && p.x == 300 && p.y == 60) hit = f;
+      if (!hit) PIF_EXPECT_EQ(p.window, 96);  // nothing happens to the Pokémon before
+      gone |= p.window == 0;
+      const BallThrow::Sound s = t.sound(f);
+      if (s.name && !std::strcmp(s.name, "se/battle ball shake")) ++rocks;
+      if (s.name && !std::strcmp(s.name, "se/battle ball drop")) ++drops;
+    }
+    PIF_EXPECT_EQ(hit > 0 && gone, true);
+    PIF_EXPECT_EQ(rocks, shakes < 3 ? shakes : 3);
+    PIF_EXPECT_EQ(drops, 4);
+    const BallThrow::Pose end = t.at(t.frames());
+    PIF_EXPECT_EQ(end.ball, shakes == 4);
+    PIF_EXPECT_EQ(end.window, shakes == 4 ? 0 : 96);
+    if (shakes == 4) PIF_EXPECT_EQ(end.x == 300 && end.y == 96 && !end.open, true);
+  }
+  t.start("GREATBALL"_h, 4, true, {300, 60}, 96);
+  const int critical = t.frames();
+  t.start("GREATBALL"_h, 4, false, {300, 60}, 96);
+  PIF_EXPECT_EQ(critical < t.frames(), true);  // one shake instead of three
 }
 
 namespace {
