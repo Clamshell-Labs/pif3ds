@@ -1,0 +1,68 @@
+/* The converter in the game's own look. One art pixel = 2 CSS pixels everywhere; fonts are 11 px, so 22 or 44. */
+@font-face{font-family:"PIF Sans";src:url(../fonts/pifsans.woff) format("woff")}
+@font-face{font-family:"PIF Label";src:url(../fonts/piflabel.woff) format("woff")}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#48c0c8 url(ui/pattern.png);background-size:48px;image-rendering:pixelated;color:#484850;font:22px/26px "PIF Sans",monospace;-webkit-font-smoothing:none;font-synthesis:none}
+h1,h2,p,ol,ul{margin:0;padding:0;font-weight:400;font-size:22px}
+ol,ul{list-style:none}
+b{font-weight:400;color:#c83030}
+a{color:#187f88}
+.key,h1,.big{font-family:"PIF Label","PIF Sans",monospace}
+header{background:#187f88;border-bottom:2px solid #0e5a60;box-shadow:inset 0 -2px #30a0a8;color:#fff}
+header div{max-width:960px;margin:0 auto;min-height:50px;padding:4px 28px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px}
+h1{text-transform:uppercase;text-shadow:2px 2px #0e5a60;margin-right:auto}
+header a,#credit{color:#e2f8f8;text-shadow:2px 2px #0e5a60}
+header a{line-height:44px}
+#credit:empty{display:none}
+main{max-width:960px;margin:0 auto;padding:16px 24px 24px;display:grid;grid-template-columns:428px minmax(0,1fr);gap:12px 16px;align-items:stretch}
+.card{position:relative;border:16px solid;border-image:url(ui/card.png) 8 fill/16px stretch;padding:2px 8px}
+.card h2{color:#187f88;text-shadow:2px 2px #d0d0c8;margin-bottom:10px}
+.left{display:grid;gap:12px;grid-template-rows:auto auto 1fr}
+.ball{position:absolute;right:4px;top:0;width:26px;height:26px;background:url(ui/ball_on.png) 0 0/100%}
+.line{display:flex;align-items:center;gap:6px}
+.field{flex:1;min-width:0;height:44px;border:12px solid;border-image:url(ui/field.png) 6 fill/12px stretch;padding:0 4px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#607478}
+.field.on{color:#484850}
+/* The art has 3 px of clear room around each key for the red "picked" ring. */
+.key{display:inline-grid;place-items:center;height:56px;margin:-6px;padding:0 26px 8px;border:0;border-image:url(ui/grey.png) 0 14 fill/0 28px stretch;background:none;color:#fff;font-size:22px;line-height:22px;text-decoration:none;text-shadow:2px 2px rgb(0 0 0/.45);cursor:pointer;white-space:nowrap}
+.key:not(.big){font-family:"PIF Sans",monospace}
+.key.blue,.tabs [aria-selected=true]{border-image-source:url(ui/blue.png)}
+.tabs [aria-selected=true]{border-image-source:url(ui/blue_on.png)}
+.key.red{border-image-source:url(ui/red.png)}
+.key.big{height:68px}
+.key.green{border-image-source:url(ui/green.png)}.key.yellow{border-image-source:url(ui/yellow.png)}
+.key:disabled{border-image-source:url(ui/off.png);cursor:default}
+.key:not(:disabled):hover{filter:brightness(1.08)}.key:not(:disabled):active{translate:0 2px}
+.key:focus-visible,a:focus-visible{outline:4px solid #f0b030;outline-offset:-2px}
+.act{display:flex;align-items:center;gap:8px;min-height:200px}
+.mon{flex:none;width:192px;display:grid;place-items:center}
+.mon canvas{width:192px;height:192px}
+.mon .big{width:96px;height:96px;background:url(ui/ball_big.png) 0 0/100%}
+.do{flex:1;min-width:0;text-align:center}
+.do>div{display:grid;gap:14px}
+.do .key{width:calc(100% + 12px);padding-inline:0}
+.ok{color:#208038}.no{color:#c83030}
+.nums:not(ol){display:flex;justify-content:space-between}
+#running p{text-align:left}#running{gap:6px}#running .key{margin-top:2px}
+.meter{height:28px;border:4px solid #202028;border-radius:12px;background:#484850;padding:6px}
+.meter i{display:block;height:8px;width:0;background:linear-gradient(#88e8a0 2px,#38b858 2px)}
+.right{display:grid;gap:12px;grid-template-rows:44px 1fr}
+.tabs{display:flex;gap:12px}
+.tabs .key{flex:1;padding-inline:0}
+.help{min-height:396px}
+.steps li{position:relative;padding:4px 4px 4px 42px;margin:0 -14px 4px;border-radius:8px}
+.steps li::before{content:"";position:absolute;left:8px;top:4px;width:26px;height:26px;background:url(ui/ball_off.png) 0 0/100%}
+.steps .past{color:#5a6870}.steps .past::before{background-image:url(ui/ball_on.png)}
+.steps .now{background:#d8f0f0}.steps .now::before{background-image:url(ui/ball_now.png)}
+.help>div>p{margin-top:14px}
+ol.nums{counter-reset:n}
+ol.nums li{position:relative;counter-increment:n;padding-left:44px;margin-bottom:12px}
+ol.nums li::before{content:counter(n);position:absolute;left:0;top:-2px;width:32px;height:28px;border-radius:10px;background:#7d50ad;color:#fff;text-align:center;line-height:28px}
+.tree ul{margin-left:10px;padding-left:22px;border-left:2px solid #90b8bc}
+.tree li{line-height:30px}.tree small{font-size:22px;color:#5a6870;margin-left:10px}
+.msg{grid-column:1/-1;min-height:84px;overflow-wrap:anywhere}
+.can-pick .zip,body:not(.can-pick) .pick{display:none}
+.drop .field:first-child{filter:brightness(1.05)}
+.drop main{outline:4px dashed #fff;outline-offset:-8px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);max-width:560px;padding:12px}header div{max-width:560px;padding:0 16px}.msg{order:-1}.help{min-height:0}}
+@media(max-width:460px){.act{flex-direction:column}.do{width:100%}.tabs{gap:8px}.line{flex-wrap:wrap}.field{flex:1 0 100%}.line .key{flex:1}.card{padding-inline:0}}

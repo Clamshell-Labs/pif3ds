@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may only load its own files, so it has nowhere to send yours. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<title>PIF-3DS web converter</title>
+<meta name="description" content="Convert your own copy of Pokémon Infinite Fusion for the PIF-3DS app. It all happens in your browser, and nothing is uploaded.">
+<link rel="icon" type="image/svg+xml" href="../clam.svg">
+<link rel="stylesheet" href="convert.css">
+</head>
+<body>
+<header><div><h1>Infinite Fusion</h1><a href="../">About the port</a><span id="credit"></span></div></header>
+<main>
+  <section class="left" aria-label="Convert">
+    <div class="card">
+      <h2>Your game</h2><i class="ball" id="gameBall" hidden></i>
+      <div class="line"><output class="field" id="gameName">Drop it here, or</output>
+        <button class="key blue" id="folderBtn">Folder</button><button class="key blue" id="zipBtn">Zip</button></div>
+      <!-- autocomplete=off: else Chromium stores every path in the tab's history -->
+      <input type="file" id="folder" webkitdirectory autocomplete="off" hidden>
+      <input type="file" id="zip" accept=".zip" autocomplete="off" hidden>
+    </div>
+    <div class="card">
+      <h2>Where it goes</h2><i class="ball" id="outBall" hidden></i>
+      <div class="line"><output class="field" id="outName">Pick your SD card</output><button class="key blue" id="outBtn">Pick</button></div>
+    </div>
+    <div class="card act">
+      <div class="mon"><canvas id="mon" width="96" height="96" hidden></canvas><i class="big" id="bigBall"></i></div>
+      <div class="do">
+        <div id="ready"><button class="key big green" id="go" disabled>CONVERT</button><p id="hint">Pick both first</p></div>
+        <div id="running" hidden><p id="stepName">Starting</p><p class="nums"><span id="time">0:00</span><span id="percent">0%</span></p>
+          <div class="meter" id="meter" role="progressbar" aria-label="Converting" aria-valuemin="0" aria-valuemax="100"><i></i></div><button class="key red" id="cancel">Cancel</button></div>
+        <div id="done" hidden><p class="big ok">ALL DONE</p><a class="key big green" id="app" href="__REPO__/releases">GET THE APP</a></div>
+        <div id="bad" hidden><p class="big no">STOPPED</p><p>See the message</p><button class="key big yellow" id="again">TRY AGAIN</button></div>
+      </div>
+    </div>
+  </section>
+  <section class="right" aria-label="Help">
+    <div class="tabs" role="tablist">
+      <button class="key" role="tab" id="t-steps" aria-controls="p-steps" aria-selected="true">Steps</button>
+      <button class="key" role="tab" id="t-files" aria-controls="p-files" aria-selected="false" tabindex="-1">Files</button>
+      <button class="key" role="tab" id="t-wifi" aria-controls="p-wifi" aria-selected="false" tabindex="-1">Wi-Fi</button>
+      <button class="key" role="tab" id="t-sound" aria-controls="p-sound" aria-selected="false" tabindex="-1">Sound</button>
+    </div>
+    <div class="card help">
+      <ol class="steps" role="tabpanel" id="p-steps" aria-labelledby="t-steps">
+        <li>Pick your game: the folder with <b>Data</b> and <b>Graphics</b> in it, or its zip. <a href="__REPO__/blob/main/docs/GETTING_GAME_FILES.md">Where to get it</a></li>
+        <li class="pick">Put the 3DS’s SD card in this computer and pick it.</li>
+        <li>Press <b>Convert</b>.</li>
+        <li class="zip">Unzip the download onto the SD card, so it has <b>3ds/pif3ds/packs</b>.</li>
+        <li>Copy <a href="__REPO__/releases"><b>pif3ds.cia</b></a> into the card’s <b>cias</b> folder.</li>
+        <li>Eject the card. Put it back in the 3DS.</li>
+        <li>In <b>FBI</b>: <b>SD</b>, <b>cias</b>, <b>pif3ds.cia</b>, then <b>Install and delete CIA</b>.</li>
+        <li>Press <b>HOME</b>, open the gift and play!</li>
+      </ol>
+      <div role="tabpanel" id="p-files" aria-labelledby="t-files" hidden>
+        <h2>What goes where on the SD card</h2>
+        <ul class="tree"><li>SD card<ul><li>cias<ul><li><b>pif3ds.cia</b> <small>the app</small></li></ul></li><li>3ds<ul><li>pif3ds<ul><li><b>packs</b> <small>all the converted files</small></li></ul></li></ul></li></ul></li></ul>
+        <p class="pick">The converter fills <b>packs</b> for you when you pick the SD card. You only add the app.</p>
+        <p>Copying it yourself? Put the files straight into <b>packs</b>, not in a folder inside it.</p>
+      </div>
+      <div role="tabpanel" id="p-wifi" aria-labelledby="t-wifi" hidden>
+        <h2>No card reader? Use Wi-Fi</h2>
+        <ol class="nums">
+          <li class="pick">Under Where it goes, pick any folder on this computer, then convert.</li>
+          <li class="zip">Convert, then unzip the download on this computer.</li>
+          <li>Open <b>ftpd</b> on the 3DS. It shows an address like 192.168.1.20:5000.</li>
+          <li>In <b>FileZilla</b>, <b>Host</b> is the part before the colon and <b>Port</b> is 5000. No name or password.</li>
+          <li>Set <b>Transfer type</b> to <b>Binary</b>.</li>
+          <li>Copy the files to the places on the <b>Files</b> page. Keep the lid open.</li>
+        </ol>
+      </div>
+      <div role="tabpanel" id="p-sound" aria-labelledby="t-sound" hidden>
+        <h2>No sound? Do this once per 3DS</h2>
+        <ol class="nums">
+          <li>On the HOME Menu, press <b>L</b>, <b>D-pad Down</b> and <b>SELECT</b> together.</li>
+          <li>Choose <b>Miscellaneous options</b>.</li>
+          <li>Choose <b>Dump DSP firmware</b>.</li>
+          <li>Press <b>B</b> until the menu closes, then open the game again.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+  <p class="card msg" id="msg" role="status">Hi! Pick your copy of Infinite Fusion to begin. Your files stay on this computer: nothing is uploaded.</p>
+</main>
+<noscript><p class="card msg">The converter needs JavaScript turned on.</p></noscript>
+<script src="convert.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# --- Build outputs -------------------------------------------------------
+/build/
+*.3dsx
+*.cia
+*.elf
+*.smdh
+*.lst
+*.map
+
+# --- Game data: NEVER commit -------------------------------------------
+# The exporter reads a user-supplied game copy and writes packs to build/.
+# Anything below is copyrighted material from Nintendo / Game Freak / the
+# Infinite Fusion team and community artists.
+/game/
+/gamedata/
+/extracted/
+/packs/
+*.rxdata
+*.rvdata
+*.dat
+*.pak
+*.ogg
+*.opus
+*.mp3
+*.wav
+!/meta/banner.wav
+Graphics/
+Audio/
+Data/
+
+# --- Editor / OS -----------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+compile_commands.json
+__pycache__/
+
+# --- Website: pictures show the game, so they stay out of git -----------
+/site/art/
+/site/node_modules/

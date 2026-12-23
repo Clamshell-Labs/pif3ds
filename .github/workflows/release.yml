@@ -1,0 +1,82 @@
+name: release
+
+# Push a tag vMAJOR.MINOR.MICRO (or create a release with a new tag in GitHub's
+# web UI) to publish: the public CIA (our code only, never game data), its
+# update.json for the in-app updater, the Windows converter, checksums and an install QR code.
+# docs/SELF_UPDATE.md §2.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-converter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy g++-mingw-w64-x86-64-posix libz-mingw-w64-dev binutils-mingw-w64-x86-64
+      - run: make -j4 win-converter APP_VERSION="${GITHUB_REF_NAME#v}"
+      - run: python3 tools/ci/check_exe.py build/win/PIF-3DS-Converter.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-converter
+          path: build/win/PIF-3DS-Converter.exe
+
+  release:
+    needs: windows-converter
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # git describe for the version string
+      - name: Version from the tag
+        id: v
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: HOME Menu art (Infinite Fusion logo and DNA Splicer icon from SteamGridDB)
+        run: |
+          python3 -m pip install --quiet pillow qrcode
+          make home-menu-art
+      - name: Build toolchain image (devkitARM + makerom + bannertool)
+        run: scripts/docker-build-image.sh pif3ds-toolchain:1
+      - name: Build the CIA and run host tests in the image
+        run: scripts/dkp.sh pif3ds-toolchain:1 make cia test APP_VERSION=${{ steps.v.outputs.version }}
+      - name: Check CIA exheader (New 3DS 124MB, 804MHz, L2)
+        run: python3 tools/ci/check_cia.py build/3ds/pif3ds.cia
+      - name: update.json, SHA256SUMS.txt and the QR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp build/3ds/pif3ds.cia dist/
+          gh release view "${{ steps.v.outputs.tag }}" --json body --jq .body > dist/notes.md 2>/dev/null || true
+          python3 tools/ci/make_update_json.py "${{ steps.v.outputs.version }}" dist/pif3ds.cia dist dist/notes.md
+          python3 -c "import qrcode,sys; qrcode.make(sys.argv[1]).save('dist/pif3ds-qr.png')" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.v.outputs.tag }}/pif3ds.cia"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-converter
+          path: dist
+      - name: Checksum of the Windows converter
+        run: cd dist && sha256sum PIF-3DS-Converter.exe >> SHA256SUMS.txt
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="dist/pif3ds.cia dist/PIF-3DS-Converter.exe dist/update.json dist/SHA256SUMS.txt dist/pif3ds-qr.png"
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            gh release upload "${{ steps.v.outputs.tag }}" $files --clobber
+          else
+            gh release create "${{ steps.v.outputs.tag }}" $files --title "PIF-3DS ${{ steps.v.outputs.version }}" \
+              --notes "Install pif3ds.cia (FBI or the QR code). Then convert your own copy of Infinite Fusion on a PC: see Convert and install in the README."
+          fi

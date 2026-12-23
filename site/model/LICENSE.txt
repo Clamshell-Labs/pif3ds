@@ -1,0 +1,9 @@
+3DS model (model.json, bits*, buttons*, inner.webp, outer.webp)
+  "New Nintendo 3DS XL" by João Martins
+  https://sketchfab.com/3d-models/new-nintendo-3ds-xl-6e8b4eba5956465da402a19af8162e04
+  License: CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/
+  Changes: recolored black, textures shrunk, geometry repacked.
+  Non-commercial use only. The license of the rest of this repository does not cover these files.
+
+DNA Splicer model (splicer.json, splicer.png)
+  By Clamshell Labs, made from meta/splicer_model.gltf.

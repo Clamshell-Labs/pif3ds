@@ -1,0 +1,76 @@
+name: windows-converter
+
+# Builds PIF-3DS-Converter.exe on Linux, attacks its parsers with broken game
+# files, then runs it on real Windows and attacks its sandbox from inside
+# (docs/PC_CONVERTER_SECURITY.md). Uses a made-up test game, never the real one.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Compiler and test font
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix libz-mingw-w64-dev binutils-mingw-w64-x86-64 zlib1g-dev fonts-dejavu-core ruby zip
+      - name: Build the .exe and the build that attacks its own sandbox
+        run: |
+          make -j4 win-converter win-converter-probe
+          x86_64-w64-mingw32-gcc-posix -shared -O2 -Wall -Werror tools/winconvert/test/planted.c -o build/win/planted.dll
+      - name: Check its protections and what it loads
+        run: python3 tools/ci/check_exe.py build/win/PIF-3DS-Converter.exe
+      - name: The test game, and the packs Linux makes of it
+        run: |
+          make -j4 build/host/pif_convert test-game
+          mkdir -p kit/expected
+          build/host/pif_convert data --game build/test-game --all --out kit/expected
+          cp -r build/test-game kit/game
+          (cd build/test-game && zip -qr ../../kit/game.zip .)
+          cp build/win/PIF-3DS-Converter.exe build/win/probe/PIF-3DS-Converter-probe.exe build/win/planted.dll kit/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-test-kit
+          path: kit
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: PIF-3DS-Converter-${{ github.sha }}
+          path: build/win/PIF-3DS-Converter.exe
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -qy zlib1g-dev fonts-dejavu-core ruby
+      - name: Attack the converter with broken game files
+        run: make -j4 fuzz SEED=${{ github.run_number }} ROUNDS=600
+
+  windows:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-test-kit
+          path: kit
+      - name: Attack the sandbox, convert the test game, open the window
+        shell: pwsh
+        run: tools/winconvert/test/run.ps1 kit

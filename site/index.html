@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PIF-3DS: Pokémon Infinite Fusion on the New Nintendo 3DS</title>
+<meta name="description" content="A free, unofficial, open source port of Pokémon Infinite Fusion for the New Nintendo 3DS. Bring your own copy of the game and convert it in your browser or on your PC.">
+<meta name="theme-color" content="#eef2f3">
+<meta property="og:title" content="PIF-3DS: Infinite Fusion, on your 3DS">
+<meta property="og:description" content="A free, unofficial, open source port. You bring the PC game, and your own computer converts it.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="clam.svg">
+<link rel="preload" href="fonts/rounded-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#game">Skip to the game</a>
+<header class="top">
+  <nav aria-label="Main">
+    <a class="brand" href="#start"><svg class="clam" aria-hidden="true" viewBox="0 0 640 512"><path id="clam" d="M8.6 230.6Q8.9 229.5 9.2 228.5Q29.1 165.7 64.1 128.9Q103.2 88 152 88Q179.6 88 201.9 97Q217.6 70.9 241.4 53.6Q276.5 28 320 28Q363.5 28 398.6 53.6Q422.4 70.9 438.1 97Q460.4 88 488 88Q536.8 88 575.9 128.9Q610.9 165.7 630.8 228.5Q631.1 229.5 631.4 230.6Q632.5 235.3 631.7 240.1Q631.5 241.2 631.2 242.3Q610.9 321.6 577.1 369.2Q535.2 428 480 428Q450.8 428 427.3 420.1Q411.1 442.4 389.4 456.2Q358.3 476 320 476Q281.7 476 250.6 456.2Q228.9 442.4 212.7 420.1Q189.2 428 160 428Q104.8 428 62.9 369.2Q29.1 321.6 8.8 242.3Q8.5 241.2 8.3 240.1Q7.5 235.3 8.6 230.6ZM576.4 219.1Q561.9 183.8 541.1 162.1Q516.3 136 488 136Q460 136 442.4 149.2Q440 151 437.2 152.2Q432.8 154 428.1 154Q423.3 154 418.9 152.2Q414.4 150.4 411.1 147Q407.7 143.6 405.8 139.2Q393.3 109.1 370.4 92.4Q347.9 76 320 76Q292.1 76 269.6 92.4Q246.7 109.1 234.2 139.2Q233 142 231.2 144.4Q228.3 148.2 224.2 150.7Q220.1 153.1 215.4 153.8Q210.7 154.4 206 153.2Q201.4 152.1 197.6 149.2Q180 136 152 136Q123.7 136 98.9 162.1Q78.1 183.8 63.6 219.1Q70.2 222.3 76.3 227Q86.5 234.8 100.9 253.2Q111.5 266.8 116.9 271Q123.5 276 132 276Q137.1 276 142.2 270.4Q147.6 264.5 157.9 245.5Q171.1 221.5 180.4 211.3Q199.7 190 226 190Q253.5 190 272.9 215.3Q281.9 227 294.8 255Q305.4 278 311.1 285.4Q316.2 292 320 292Q323.8 292 328.9 285.4Q334.6 278 345.2 255Q358.1 227 367.1 215.3Q386.5 190 414 190Q440.3 190 459.6 211.3Q468.9 221.5 482.1 245.5Q492.4 264.5 497.8 270.4Q502.9 276 508 276Q516.5 276 523.1 271Q528.5 266.8 539.1 253.2Q553.5 234.8 563.7 227Q569.8 222.3 576.4 219.1ZM79.8 302Q90 324.4 102.1 341.3Q129.5 380 160 380Q190.6 380 210.3 369Q210.4 369 210.4 369Q214.6 366.7 219.4 366.1Q224.1 365.6 228.7 367Q233.3 368.3 237 371.3Q240.7 374.3 243 378.4Q270.3 428 320 428Q369.7 428 397 378.4Q397 378.4 397 378.3Q399.3 374.2 403.1 371.2Q406.8 368.2 411.4 366.9Q416 365.6 420.7 366.2Q425.5 366.7 429.7 369Q449.4 380 480 380Q510.5 380 537.9 341.3Q550 324.4 560.2 302Q556 306.2 552.3 309Q532.8 324 508 324Q481.7 324 462.4 302.7Q453.1 292.5 439.9 268.5Q429.6 249.5 424.2 243.6Q419.1 238 414 238Q410.2 238 405.1 244.6Q399.4 252 388.8 275Q375.9 303 366.9 314.7Q347.5 340 320 340Q292.5 340 273.1 314.7Q264.1 303 251.2 275Q240.6 252 234.9 244.6Q229.8 238 226 238Q220.9 238 215.8 243.6Q210.4 249.5 200.1 268.5Q186.9 292.5 177.6 302.7Q158.3 324 132 324Q107.2 324 87.7 309Q84 306.2 79.8 302Z"/></svg><span>PIF-3DS <small>by Clamshell Labs</small></span></a>
+    <div class="tabs"><a href="#game">The game</a><a href="#how">How it works</a><a href="#source">Source code</a></div>
+    <a class="btn small" href="#convert">Convert</a>
+  </nav>
+</header>
+
+<main id="start">
+  <!-- Scrolling through this tall section opens the 3DS and starts the game: main.js -->
+  <section class="track" aria-label="The 3DS opens and starts the game">
+    <div class="stage">
+      <div class="navy"></div>
+      <div class="split">
+        <div class="caps">
+          <div class="cap" data-cap="0"><h1>Infinite Fusion, on your 3DS</h1><p>An unofficial port for the New Nintendo 3DS. You bring the free PC game, and your own computer converts it.</p>
+            <div class="row"><a class="btn" href="#convert"><span class="key" aria-hidden="true">A</span>Convert your game</a><a class="btn light" href="#how">How it works</a></div></div>
+          <div class="cap" data-cap="1"><h2>Right there on the HOME Menu</h2><p>It installs like any other 3DS app, with its own icon and a banner that spins.</p></div>
+          <div class="cap" data-cap="2"><h2>Pick up where you left off</h2><p>Three save slots, and the original title music.</p></div>
+          <div class="cap" data-cap="3"><h2>The battle up top, your moves below</h2><p>Every menu is built for the touch screen. The buttons still work too.</p></div>
+        </div>
+        <div class="device">
+          <!-- Stills: shown until the 3D model has loaded, and kept where WebGL is off. -->
+          <img class="still" src="art/st0.webp" alt="A black New 3DS XL that opens and starts Infinite Fusion as you scroll" width="520" height="570">
+          <canvas aria-hidden="true"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="game" class="sec">
+    <h2>Have a look around</h2>
+    <div class="panel">
+        <div class="pane" id="pane-fusions">
+          <div class="duo"><img src="art/fuse_top.png" alt="A Blastoise and Charizard fusion with a shell, wings and a flame" width="400" height="240" loading="lazy"><img src="art/fuse_bot.png" alt="Yes, No and Choose its sprite buttons" width="320" height="240" loading="lazy"></div>
+          <div class="words"><h3>Fuse any two Pokémon</h3><p>Pick a pair and see the result before you commit. This one is Blastoise and Charizard, drawn by garrub. The port keeps every fusion the PC game has, and you can split them up again later.</p></div>
+        </div>
+        <div class="pane" id="pane-sprites" hidden>
+          <div class="duo"><img src="art/pick_top.png" alt="A fusion with its artist named" width="400" height="240" loading="lazy"><img src="art/pick_bot.png" alt="Two sprites for the same fusion" width="320" height="240" loading="lazy"></div>
+          <div class="words"><h3>Choose the sprite you like</h3><p>Plenty of fusions have more than one version. Tap the one you want, and the artist’s name is right beside it.</p></div>
+        </div>
+        <div class="pane" id="pane-party" hidden>
+          <div class="duo"><img src="art/party_top.png" alt="Pikachu on the top screen" width="400" height="240" loading="lazy"><img src="art/party_bot.png" alt="Party menu with Pikachu and Charmander" width="320" height="240" loading="lazy"></div>
+          <div class="words"><h3>Your whole party by touch</h3><p>Tap a Pokémon to see it up top, then switch, nickname or give it an item without digging through menus.</p></div>
+        </div>
+        <div class="pane" id="pane-map" hidden>
+          <div class="duo"><img src="art/fly_top.png" alt="The destination, Celadon City, over a town" width="400" height="240" loading="lazy"><img src="art/fly_bot.png" alt="Kanto town map" width="320" height="240" loading="lazy"></div>
+          <div class="words"><h3>Fly from the town map</h3><p>The map sits on the bottom screen. Tap a town you’ve been to and go there.</p></div>
+        </div>
+        <div class="pane" id="pane-character" hidden>
+          <div class="duo"><img src="art/char_top.png" alt="Two characters to choose from" width="400" height="240" loading="lazy"><img src="art/char_bot.png" alt="Name and gender buttons" width="320" height="240" loading="lazy"></div>
+          <div class="words"><h3>Start as yourself</h3><p>Pick your look and your name when you start a new game.</p></div>
+        </div>
+        <div class="pane" id="pane-saves" hidden>
+          <div class="duo"><img src="art/title_top.png" alt="The title screen" width="400" height="240" loading="lazy"><img src="art/title_bot.png" alt="Continue screen with the player’s progress" width="320" height="240" loading="lazy"></div>
+          <div class="words"><h3>Three save slots</h3><p>Keep three games going at once. The title screen shows where you left off in each.</p></div>
+        </div>
+      <ul class="dock" aria-label="Features">
+          <li><button type="button" class="tile" aria-pressed="true" data-pane="fusions"><span class="icon" style="--a:#ef8f3a;--b:#d0661a"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="18" cy="24" r="11"/><circle cx="30" cy="24" r="11"/></svg></span>Fusions</button></li>
+          <li><button type="button" class="tile" aria-pressed="false" data-pane="sprites"><span class="icon" style="--a:#9a6bd3;--b:#7443b0"><svg aria-hidden="true" viewBox="0 0 48 48"><rect x="8" y="10" width="32" height="28" rx="5"/><path d="M9 33l9-9 7 7 5-5 9 8"/><circle cx="31" cy="18" r="2.5"/></svg></span>Sprites</button></li>
+          <li><button type="button" class="tile" aria-pressed="false" data-pane="party"><span class="icon" style="--a:#48b36a;--b:#2b8a4b"><svg aria-hidden="true" viewBox="0 0 48 48"><rect x="8" y="10" width="14" height="12" rx="4"/><rect x="26" y="10" width="14" height="12" rx="4"/><rect x="8" y="26" width="14" height="12" rx="4"/><rect x="26" y="26" width="14" height="12" rx="4"/></svg></span>Party</button></li>
+          <li><button type="button" class="tile" aria-pressed="false" data-pane="map"><span class="icon" style="--a:#4a90dc;--b:#2766ad"><svg aria-hidden="true" viewBox="0 0 48 48"><path d="M7 13l11-4 12 4 11-4v26l-11 4-12-4-11 4z"/><path d="M18 9v26M30 13v26"/></svg></span>Map</button></li>
+          <li><button type="button" class="tile" aria-pressed="false" data-pane="character"><span class="icon" style="--a:#e0637c;--b:#b53d58"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="16" r="8"/><path d="M9 40c1-9 7-13 15-13s14 4 15 13"/></svg></span>Character</button></li>
+          <li><button type="button" class="tile" aria-pressed="false" data-pane="saves"><span class="icon" style="--a:#5d6b73;--b:#3c474d"><svg aria-hidden="true" viewBox="0 0 48 48"><rect x="9" y="9" width="30" height="8" rx="3"/><rect x="9" y="20" width="30" height="8" rx="3"/><rect x="9" y="31" width="30" height="8" rx="3"/></svg></span>Saves</button></li>
+      </ul>
+    </div>
+    <dl class="panel cells facts">
+        <div><dt>251,001</dt><dd>ways to pair 501 Pokémon, head and body</dd></div>
+        <div><dt>3 regions</dt><dd>Kanto and the Sevii Islands, plus all of Johto the PC game has</dd></div>
+        <div><dt>2 screens</dt><dd>with touch menus on the bottom one</dd></div>
+        <div><dt>0 files</dt><dd>from the game in the app or the source code, only the copy you bring</dd></div>
+    </dl>
+    <div class="pair">
+      <div class="panel pad"><h3>What you can play now</h3><ul class="ticks"><li>The whole Kanto story, through the Pokémon League and the credits</li><li>The Sevii Islands, and all of Johto the PC game has</li><li>Wild and trainer battles, catching, breeding, evolution and trades</li><li>Every fusion, with its sprite and the artist’s name</li><li>Music, shops, PC boxes, the Pokédex and Fly</li></ul></div>
+      <div class="panel pad"><h3>What isn’t in yet</h3><ul class="ticks open"><li>Remix, Randomized, Expert and New Game+ modes</li><li>Difficulty settings and level caps</li><li>True double battles, which play as singles for now</li><li>Shiny colors and the day and night tint</li><li>The story in the rest of the world. You can walk those maps already.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="how" class="sec">
+    <h2>How it gets onto a 3DS</h2>
+    <p class="lead">The PC game is written in Ruby on RPG Maker, and that engine doesn’t fit on a 3DS. So the port has two parts: a new engine written in C++, and a converter that turns your copy of the game into files the engine can read.</p>
+    <ol class="panel cells steps">
+        <li><span class="num" aria-hidden="true">1</span><h3>You download the game</h3><p>It’s free, and it comes straight from the Infinite Fusion team. We never host it or send you a copy.</p><code>InfiniteFusion.zip</code></li>
+        <li><span class="num" aria-hidden="true">2</span><h3>The converter reads it</h3><p>Maps, sprites, scripts and sounds get read on your own computer. Nothing is uploaded.</p><code>Data + Graphics</code></li>
+        <li><span class="num" aria-hidden="true">3</span><h3>It writes the packs</h3><p>Out come 751 compact files, about 880 MB in all, sized for the 3DS’s memory and screens.</p><code>3ds/pif3ds/packs</code></li>
+        <li><span class="num" aria-hidden="true">4</span><h3>You copy them over</h3><p>The packs go on the SD card, you install the app, and the game is on your HOME Menu.</p><code>pif3ds.cia</code></li>
+    </ol>
+    <div class="pair">
+      <div class="panel pad"><h3>Built with AI assistance</h3><p>Clamshell Labs uses Claude, an AI model made by Anthropic, to write most of the code. People decide what gets built, correct the interface art by hand, and test it on a real 3DS. The battle, fusion and trainer rules are checked against the PC game’s own code.</p><p>There’s no AI in the converter itself. The same game in gives you the same packs out.</p></div>
+      <div class="panel pad"><h3>No game files in the code</h3><p>The source code has the engine and the converter, and that’s it. No maps, music, sprites or scripts from Infinite Fusion. All of that comes from the copy you download yourself. This page does show a few screenshots, and their artists are credited below.</p><p><a href="__REPO__/blob/main/docs/GETTING_GAME_FILES.md">Where to get the official game</a></p></div>
+    </div>
+  </section>
+
+  <section id="convert" class="sec">
+    <h2>Convert it in your browser, or on your PC</h2>
+    <p class="lead">Both run the same converter and make the same packs. The steps for your SD card are built in.</p>
+    <a class="shot" href="convert/"><img src="art/converter.png" alt="The converter: pick your game, pick your SD card, then press Convert, with the steps listed beside it" width="960" height="664" loading="lazy"></a>
+    <div class="pair">
+      <div class="panel way"><div class="pad"><h3>Web converter</h3><p>Nothing to install, and your files never leave your computer.</p><dl><div><dt>Works in</dt><dd>Chrome, Edge, Firefox and Safari, on a computer</dd></div><div><dt>Saves to</dt><dd>The SD card or folder you pick in Chrome and Edge, or a zip in Firefox and Safari</dd></div><div><dt>Takes</dt><dd>About 10 minutes</dd></div></dl></div><div class="bar"><a class="btn" href="convert/"><span class="key" aria-hidden="true">A</span>Open the web converter</a></div></div>
+      <div class="panel way"><div class="pad"><h3>Desktop converter</h3><p>Works offline, and reads the game in a locked-down process, which protects your PC if your copy was tampered with.</p><dl><div><dt>Works on</dt><dd>Windows 10 and 11, or Linux from the command line</dd></div><div><dt>Saves to</dt><dd>Straight to your SD card, or any folder</dd></div><div><dt>Takes</dt><dd>A few minutes, the faster of the two</dd></div></dl></div><div class="bar"><a class="btn light" href="__REPO__/releases"><span class="key" aria-hidden="true">Y</span>Download for Windows</a></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>What you’ll need</h2>
+    <dl class="panel needs">
+      <div><dt>Console</dt><dd>A New 3DS, New 3DS XL or New 2DS XL. The original 3DS and 2DS aren’t supported.</dd></div>
+      <div><dt>Firmware</dt><dd>Custom firmware, with FBI to install the app.</dd></div>
+      <div><dt>App</dt><dd><code>pif3ds.cia</code> from the <a href="__REPO__/releases">Releases page</a>.</dd></div>
+      <div><dt>Game</dt><dd>Your own copy of Infinite Fusion. The port is based on version 6.9.5.</dd></div>
+      <div><dt>SD card</dt><dd>About 900 MB free.</dd></div>
+      <div><dt>Sound</dt><dd>A one-time DSP firmware dump on your 3DS. The converter’s Sound page has the steps.</dd></div>
+    </dl>
+  </section>
+
+  <section id="source" class="dark"><div class="sec">
+    <div><h2>All of it is open source</h2><p class="lead">The engine, both converters and this site. Read it, build it yourself, or fix something that’s broken. The 3DS model on this page is the one exception, with its own license below.</p></div>
+    <a class="btn light" href="__REPO__"><span class="key" aria-hidden="true">X</span>View the code on GitHub</a>
+  </div></section>
+</main>
+
+<footer class="foot"><div class="sec">
+  <a class="maker" href="https://github.com/clamshell-labs"><svg class="clam" aria-hidden="true" viewBox="0 0 640 512"><use href="#clam"/></svg>Clamshell Labs</a>
+  <div class="fine"><p>PIF-3DS is an unofficial fan project. It isn’t affiliated with Nintendo, Game Freak, Creatures, The Pokémon Company or the Infinite Fusion team.</p><p>Pokémon and its characters belong to Nintendo, Game Freak and Creatures.</p></div>
+  <h2 id="credits">Credits</h2>
+  <ul class="credits">
+      <li><strong>Pokémon Infinite Fusion</strong><span>The Infinite Fusion team and its sprite artists</span><span class="links"><a href="https://discord.gg/infinitefusion">Discord</a><a href="https://github.com/infinitefusion/infinitefusion-e18">Source code</a></span></li>
+      <li><strong>Game logo</strong><span>ItzBadBones on SteamGridDB</span><span class="links"><a href="https://www.steamgriddb.com/logo/77367">Original artwork</a></span></li>
+      <li><strong>DNA Splicer icon</strong><span>ItzBadBones on SteamGridDB</span><span class="links"><a href="https://www.steamgriddb.com/icon/31568">Original artwork</a></span></li>
+      <li><strong>Charizard and Blastoise fusion</strong><span>Sprite by garrub</span><span class="links"><a href="https://infinitefusiondex.com/details/6.9">This fusion on Infinite Dex</a></span></li>
+      <li><strong>New Nintendo 3DS XL model</strong><span>João Martins, recolored black</span><span class="links"><a href="https://sketchfab.com/3d-models/new-nintendo-3ds-xl-6e8b4eba5956465da402a19af8162e04">Original model</a><a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></span></li>
+      <li><strong>DNA Splicer 3D model</strong><span>Clamshell Labs</span><span class="links"><a href="__REPO__/blob/main/meta/splicer_model.gltf">Model file</a></span></li>
+      <li><strong>Other sprites shown</strong><span>Pikachu by Pokémon TCG and elderlcrys, the converter’s fusion by toad900</span><span class="links"><a href="https://infinitefusiondex.com">Find any sprite’s artist</a></span></li>
+      <li><strong>Font</strong><span>M PLUS Rounded 1c by the M+ Fonts Project</span><span class="links"><a href="https://fonts.google.com/specimen/M+PLUS+Rounded+1c">Google Fonts</a></span></li>
+  </ul>
+</div></footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>

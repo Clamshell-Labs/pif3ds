@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Exporter tests (Ruby) + host unit tests (C++), incl. cross-language pack contract
+        run: make test
+
+  build-3ds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # git describe for the version string
+      - name: Build toolchain image (devkitARM + makerom + bannertool)
+        run: scripts/docker-build-image.sh pif3ds-toolchain:1
+      - name: Build .3dsx and .cia, run host tests in the image
+        run: scripts/dkp.sh pif3ds-toolchain:1 make all cia test PLACEHOLDER_ART=1
+      - name: Check CIA exheader (New 3DS 124MB, 804MHz, L2)
+        run: python3 tools/ci/check_cia.py build/3ds/pif3ds.cia
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pif3ds-${{ github.sha }}
+          path: |
+            build/3ds/pif3ds.3dsx
+            build/3ds/pif3ds.cia
