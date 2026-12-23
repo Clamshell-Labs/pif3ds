@@ -20,7 +20,8 @@ cp "$art"/*.png "$art"/*.webp $out/art/
 cp site/clam.svg $out/
 cp site/model/* $out/model/
 cp site/fonts/* $out/fonts/
-for w in 500 700 800; do cp site/node_modules/@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-$w-normal.woff2 $out/fonts/rounded-$w.woff2; done
+cp site/node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2 $out/fonts/nunito.woff2
+cp site/node_modules/@fontsource-variable/nunito/LICENSE $out/fonts/nunito-LICENSE.txt
 cp -r site/convert/ui site/convert/convert.css site/convert/convert.js site/convert/worker.js $out/convert/
 cp assets/ui/fusion_lab/pattern_dna_tile.png $out/convert/ui/pattern.png
 sed "s#__REPO__#$repo#g" site/index.html > $out/index.html

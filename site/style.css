@@ -1,12 +1,9 @@
-@font-face{font-family:"M PLUS Rounded 1c";font-weight:500;font-display:swap;src:url(fonts/rounded-500.woff2) format("woff2")}
-@font-face{font-family:"M PLUS Rounded 1c";font-weight:700;font-display:swap;src:url(fonts/rounded-700.woff2) format("woff2")}
-@font-face{font-family:"M PLUS Rounded 1c";font-weight:800;font-display:swap;src:url(fonts/rounded-800.woff2) format("woff2")}
-@font-face{font-family:"PIF Sans";font-display:swap;src:url(fonts/pifsans.woff) format("woff")}
+@font-face{font-family:Nunito;font-weight:200 1000;font-display:swap;src:url(fonts/nunito.woff2) format("woff2")}
 :root{--ink:#232b30;--soft:#525f67;--aqua:#0a6b78;--line:#c6d0d4;--thin:#d9e0e3;--bar:64px;
   --dots:#e9edef radial-gradient(#dbe2e5 1.2px,transparent 1.6px) 0 0/14px 14px;--side:clamp(20px,4vw,56px)}
 *{box-sizing:border-box}
 html{scroll-padding-top:88px;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--dots);color:var(--ink);font:500 17px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif}
+body{margin:0;background:var(--dots);color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif}
 h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
 img{display:block;max-width:100%;height:auto}
@@ -15,7 +12,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #f0a92e;outline-offset:3p
 h1,h2,h3{font-weight:800;text-wrap:balance}
 h2{font-size:clamp(32px,4vw,54px);line-height:1.1;letter-spacing:-.015em}
 h3{font-size:24px;line-height:1.25}
-code{font:22px/1.2 "PIF Sans",monospace;color:var(--aqua)}
+code{font:inherit;font-weight:800;color:var(--aqua)}
 .skip{position:absolute;left:-999px;z-index:9;padding:12px 20px;background:#fff}.skip:focus{left:12px;top:12px}
 
 /* Buttons and panels */

@@ -24,7 +24,7 @@ works at a domain's root or in a folder.
 | `viewer.js` | The 3DS and DNA Splicer in 3D (three.js) |
 | `model/` | Their models. **Not covered by the repository's license:** see `model/LICENSE.txt`. The 3DS is non-commercial, so the site can't have ads or paid downloads. |
 | `convert/` | The web converter: page, web worker, and `web_main.cpp` around `src/convert` |
-| `fonts/` | PIF Sans and PIF Label, the converter's own pixel fonts |
+| `fonts/` | PIF Sans and PIF Label, the converter page's own pixel fonts. The launch page uses Nunito (npm). |
 
 ## Pictures (never committed)
 
