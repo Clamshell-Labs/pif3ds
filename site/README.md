@@ -20,8 +20,8 @@ works at a domain's root or in a folder.
 |---|---|
 | `index.html`, `style.css`, `main.js` | The launch page, the scroll story and the feature menu |
 | `clam.svg` | The Clamshell Labs logo, as the browser tab icon. The page has the same drawing inline. |
-| `viewer.js` | The 3DS in 3D (three.js) |
-| `model/` | Its model. **Not covered by the repository's license:** see `model/LICENSE.txt`. It is non-commercial, so the site can't have ads or paid downloads. |
+| `viewer.js` | The 3DS and DNA Splicer in 3D (three.js) |
+| `model/` | Their models. **Not covered by the repository's license:** see `model/LICENSE.txt`. The 3DS is non-commercial, so the site can't have ads or paid downloads. |
 | `convert/` | The web converter: page, web worker, and `web_main.cpp` around `src/convert` |
 | `fonts/` | PIF Sans and PIF Label, the converter's own pixel fonts |
 
