@@ -22,6 +22,8 @@ The game doesn't need it; it only lets a later conversion keep its sprites.
 - `site/build.sh` (needs emsdk) builds it into `build/site/convert`: about 1.2 MB of static files.
 - A content security policy lets the page load only its own files, so it has nowhere to send the game.
 - The converter runs in a web worker. It reads the player's files in place; nothing is uploaded.
+- The page's rules let it load only its own files. The app's version number comes from `version.html`, a sandboxed
+  frame that asks GitHub for the latest release and can't see the page or the player's files.
 - Big packs go to the browser's private disk space (OPFS), or to memory where there is none.
 - Chrome and Edge write to a folder the player picks. Firefox and Safari have no
   `showDirectoryPicker`, so they get one uncompressed zip with `3ds/pif3ds/packs/` inside.

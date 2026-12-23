@@ -1,7 +1,8 @@
 # The website
 
 A static site: the launch page, and the converter running in the browser (`convert/`,
-[how it works](../docs/WEB_CONVERTER.md)). It needs no server code and loads nothing from other sites.
+[how it works](../docs/WEB_CONVERTER.md)). It needs no server code and loads nothing from other sites. The one
+request that leaves it is `convert/version.html`, which asks GitHub for the newest version number.
 
 ## Build
 

@@ -317,5 +317,11 @@ $('cancel').onclick = () => { if (stop) stop('cancelled'); };
 $('again').onclick = () => { show('ready'); refresh(); picked(); };
 addEventListener('beforeunload', (e) => { if (busy()) e.preventDefault(); });
 
+// The newest version, from version.html. Without an answer the button still downloads the latest.
+addEventListener('message', (e) => {
+  const v = e.source === $('ask').contentWindow && /^v?(\d+\.\d+\.\d+)$/.exec(e.data && e.data.version);
+  if (v) $('version').textContent = `Latest version: ${v[1]}`;
+});
+
 refresh();
 if (matchMedia('(pointer: coarse) and (max-width: 860px)').matches) say('Hi! Converting needs a computer. Open this page on one, with your copy of Infinite Fusion. The steps below show what happens next.');

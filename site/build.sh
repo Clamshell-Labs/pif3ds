@@ -25,6 +25,7 @@ cp -r site/convert/ui site/convert/convert.css site/convert/convert.js site/conv
 cp assets/ui/fusion_lab/pattern_dna_tile.png $out/convert/ui/pattern.png
 sed "s#__REPO__#$repo#g" site/index.html > $out/index.html
 sed "s#__REPO__#$repo#g" site/convert/index.html > $out/convert/index.html
+sed "s#__SLUG__#${repo#https://github.com/}#" site/convert/version.html > $out/convert/version.html
 
 # The converter itself, as WebAssembly. No threads: they need headers that GitHub Pages can't send.
 flags="-std=c++17 -O3 -Wall -Wextra -fno-exceptions -fno-rtti -Isrc -sUSE_ZLIB=1"
