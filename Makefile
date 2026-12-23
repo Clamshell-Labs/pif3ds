@@ -16,7 +16,7 @@
 APP_NAME        := pif3ds
 APP_TITLE       := PIF-3DS
 APP_DESCRIPTION := Pokémon Infinite Fusion (3DS port)
-APP_AUTHOR      := pif-3ds
+APP_AUTHOR      := Clamshell Labs
 
 BUILD_DIR   := build
 # HOME Menu art, fetched by `make home-menu-art` and never committed (the logo

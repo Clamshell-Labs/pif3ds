@@ -15,8 +15,6 @@ import {
   NoColorSpace,
   ACESFilmicToneMapping,
   DirectionalLight,
-  NearestFilter,
-  DoubleSide,
   PMREMGenerator,
   Color,
 } from 'three';
@@ -26,7 +24,7 @@ const bmp = async (u) => createImageBitmap(await (await fetch(u)).blob());
 const lerp = (a, b, t) => a + (b - a) * t,
   RAD = Math.PI / 180;
 // 3DS model: New Nintendo 3DS XL by João Martins, CC BY-NC 4.0, recolored. See model/LICENSE.txt.
-const A = { model: 'model/model.json', splicer_mesh: 'model/splicer.json', splicer: 'model/splicer.png' };
+const A = { model: 'model/model.json' };
 for (const n of ['bits', 'buttons', 'inner', 'outer', 'bits_mr', 'buttons_mr']) A[n] = `model/${n}.webp`;
 for (const n of ['logo', 'home', 'title_top', 'title_bot', 'game_top', 'game_bot']) A[n] = `art/${n}.png`;
 export async function create(canvas) {
@@ -34,10 +32,9 @@ export async function create(canvas) {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const names = ['bits', 'buttons', 'inner', 'outer', 'bits_mr', 'buttons_mr'],
-    scr = ['logo', 'splicer', 'home', 'title_top', 'title_bot', 'game_top', 'game_bot'];
-  const [model, spl, ...im] = await Promise.all([
+    scr = ['logo', 'home', 'title_top', 'title_bot', 'game_top', 'game_bot'];
+  const [model, ...im] = await Promise.all([
     fetch(A.model).then((r) => r.json()),
-    fetch(A.splicer_mesh).then((r) => r.json()),
     ...names.concat(scr).map((n) => bmp(A[n])),
   ]);
   const I = {};
@@ -134,34 +131,6 @@ export async function create(canvas) {
     if (m.mat === 'M_Glass') mesh.renderOrder = 2;
     (m.lid ? lid : rig).add(mesh);
   }
-  // The DNA Splicer: a real mesh floating in front of the top screen, turning about a vertical axis.
-  const sg = new BufferGeometry();
-  sg.setAttribute('position', new BufferAttribute(new Float32Array(bytes(spl.p)), 3));
-  sg.setAttribute('normal', new BufferAttribute(new Float32Array(bytes(spl.n)), 3));
-  sg.setAttribute('uv', new BufferAttribute(new Float32Array(bytes(spl.u)), 2));
-  sg.setIndex(new BufferAttribute(new Uint16Array(bytes(spl.i)), 1));
-  const st = tex('splicer', 1);
-  st.magFilter = st.minFilter = NearestFilter;
-  st.generateMipmaps = false;
-  const splicer = new Group(),
-    sm = new Mesh(
-      sg,
-      new MeshStandardMaterial({
-        map: st,
-        side: DoubleSide,
-        alphaTest: 0.05,
-        roughness: 0.3,
-        metalness: 0.1,
-        flatShading: true,
-        envMapIntensity: 2.2,
-      }),
-    );
-  sm.rotation.order = 'ZXY';
-  sm.rotation.set(25 * RAD, 0, -45 * RAD);
-  sm.renderOrder = 3;
-  splicer.add(sm);
-  splicer.position.set(0, 0.0262, 0.017);
-  lid.add(splicer);
   let w = 0,
     h = 0,
     last = '';
@@ -173,8 +142,8 @@ export async function create(canvas) {
       renderer.setPixelRatio(Math.min(dpr || 1, 2));
       renderer.setSize(W, H, false);
     },
-    // v: open, on, title, game, press, s (0..1 except s); sec: time in seconds, for the splicer
-    draw(v, sec) {
+    // v: open, on, title, game, press, s (0..1 except s)
+    draw(v) {
       const key = [v.on, v.title, v.game, v.press].map((x) => (+x).toFixed(2)).join();
       if (key !== last) {
         last = key;
@@ -203,15 +172,7 @@ export async function create(canvas) {
               b.addColorStop(1, '#cfdbe0');
               g.fillStyle = b;
               g.fillRect(0, 0, W, H);
-              const s = g.createRadialGradient(400, 2200, 0, 400, 2200, 130);
-              s.addColorStop(0, 'rgba(30,50,60,.34)');
-              s.addColorStop(1, 'rgba(30,50,60,0)');
-              g.save();
-              g.scale(1, 0.2);
-              g.fillStyle = s;
-              g.fillRect(250, 2050, 300, 300);
-              g.restore();
-              g.drawImage(I.logo, 255, 14, 290, 202);
+              g.drawImage(I.logo, 212, 116, 376, 262);
             },
           ],
           [v.on * v.title, (g, W, H) => g.drawImage(I.title_top, 0, 0, W, H)],
@@ -239,11 +200,6 @@ export async function create(canvas) {
       rig.scale.setScalar(lerp(0.9, 1, o));
       rig.rotation.set(-lerp(48, 36, o) * RAD, 0, lerp(22, 0, o) * RAD);
       lid.rotation.x = lerp(180, 26, o) * RAD;
-      const f = v.on * (1 - v.title);
-      splicer.visible = f > 0.01;
-      splicer.scale.setScalar(0.041 * (0.4 + 0.6 * f));
-      splicer.rotation.y = (sec * Math.PI) / 4;
-      splicer.position.y = 0.0262 + Math.sin(sec * 1.6) * 0.0008;
       renderer.render(scene, cam);
     },
   };
