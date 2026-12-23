@@ -1,12 +1,20 @@
 name: release
 
-# Push a tag vMAJOR.MINOR.MICRO (or create a release with a new tag in GitHub's
-# web UI) to publish: the public CIA (our code only, never game data), its
+# To publish, run this workflow from the Actions tab with a version number, or push
+# a tag vMAJOR.MINOR.MICRO: the public CIA (our code only, never game data), its
 # update.json for the in-app updater, the Windows converter, checksums and an install QR code.
 # docs/SELF_UPDATE.md §2.
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, like 0.1.0
+        required: true
+
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
 
 permissions:
   contents: read
@@ -18,10 +26,12 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+      - name: The version is MAJOR.MINOR.MICRO
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - run: |
           sudo apt-get update -q
           sudo apt-get install -qy g++-mingw-w64-x86-64-posix libz-mingw-w64-dev binutils-mingw-w64-x86-64
-      - run: make -j4 win-converter APP_VERSION="${GITHUB_REF_NAME#v}"
+      - run: make -j4 win-converter APP_VERSION="${TAG#v}"
       - run: python3 tools/ci/check_exe.py build/win/PIF-3DS-Converter.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -40,7 +50,7 @@ jobs:
       - name: Version from the tag
         id: v
         run: |
-          tag="${GITHUB_REF_NAME}"
+          tag="${TAG}"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - name: HOME Menu art (Infinite Fusion logo and DNA Splicer icon from SteamGridDB)
@@ -77,6 +87,6 @@ jobs:
           if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
             gh release upload "${{ steps.v.outputs.tag }}" $files --clobber
           else
-            gh release create "${{ steps.v.outputs.tag }}" $files --title "PIF-3DS ${{ steps.v.outputs.version }}" \
+            gh release create "${{ steps.v.outputs.tag }}" $files --target "$GITHUB_SHA" --title "PIF-3DS ${{ steps.v.outputs.version }}" \
               --notes "Install pif3ds.cia (FBI or the QR code). Then convert your own copy of Infinite Fusion on a PC: see Convert and install in the README."
           fi

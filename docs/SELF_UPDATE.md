@@ -5,9 +5,8 @@
 > plan below: "newer" compares MAJOR.MINOR.MICRO (no separate build counter); the CIA title
 > version stays 0.0.0 (makerom); Options → "Check for updates" is not built yet.
 >
-> To release: on GitHub, Releases → Draft a new release → new tag like `v0.1.0` → Publish (or
-> push the tag). The workflow attaches the files a few minutes later; the release notes become
-> the update notes.
+> To release: on GitHub, Actions → release → Run workflow, and give a version like `0.1.0` (or push
+> a tag like `v0.1.0`). The workflow builds the files, then makes the tag and the release.
 
 Status: **plan only** (2026-12-21). Milestone C5 in `docs/ON_DEVICE_CONVERTER.md`. Modelled on
 SV3DS and forge.store (see §3 of that doc).
