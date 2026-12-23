@@ -64,5 +64,18 @@ ol.nums li::before{content:counter(n);position:absolute;left:0;top:-2px;width:32
 .can-pick .zip,body:not(.can-pick) .pick{display:none}
 .drop .field:first-child{filter:brightness(1.05)}
 .drop main{outline:4px dashed #fff;outline-offset:-8px}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);max-width:560px;padding:12px}header div{max-width:560px;padding:0 16px}.msg{order:-1}.help{min-height:0}}
-@media(max-width:460px){.act{flex-direction:column}.do{width:100%}.tabs{gap:8px}.line{flex-wrap:wrap}.field{flex:1 0 100%}.line .key{flex:1}.card{padding-inline:0}}
+/* The app download, and the how-to below the converter */
+.get{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px 28px}
+#version{display:block;color:#187f88}
+.how{grid-column:1/-1;display:grid;gap:12px}
+.how>ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;counter-reset:how}
+.how li.card{counter-increment:how}
+.how h3{margin:0 0 10px;font-weight:400;font-size:22px;color:#187f88;text-shadow:2px 2px #d0d0c8}
+.how h3::before{content:counter(how);display:inline-block;width:32px;height:28px;margin-right:12px;border-radius:10px;background:#7d50ad;color:#fff;text-align:center;line-height:28px;text-shadow:none}
+.how p+p,.how ul+p{margin-top:12px}.how .need,.how .tree{margin-top:8px}
+.need li{position:relative;padding-left:24px;margin-bottom:6px}
+.need li::before{content:"";position:absolute;left:4px;top:8px;width:8px;height:8px;background:#187f88}
+.how dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
+.how dt,.how dd{margin:0}.how dt{color:#c83030}
+@media(max-width:900px){.how>ol,.how dl{grid-template-columns:minmax(0,1fr)}.how dl{gap:4px}.how dd{margin-bottom:12px}main{grid-template-columns:minmax(0,1fr);max-width:560px;padding:12px}header div{max-width:560px;padding:0 16px}.msg{order:-1}.help{min-height:0}}
+@media(max-width:460px){.get{flex-direction:column;align-items:stretch}.act{flex-direction:column}.do{width:100%}.tabs{gap:8px}.line{flex-wrap:wrap}.field{flex:1 0 100%}.line .key{flex:1}.card{padding-inline:0}}

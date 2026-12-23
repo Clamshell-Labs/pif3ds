@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<!-- Shown to nobody. The converter page can't reach the internet, so this sandboxed frame looks up the newest version for it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https://api.github.com">
+<meta name="referrer" content="no-referrer">
+<title>Version check</title>
+<script>
+fetch('https://api.github.com/repos/clamshell-labs/pif3ds/releases/latest').then((r) => r.json())
+  .then((r) => parent.postMessage({version: r.tag_name}, '*')).catch(() => {});
+</script>
+</html>

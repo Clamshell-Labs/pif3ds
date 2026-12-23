@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- The page may only load its own files, so it has nowhere to send yours. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<!-- The page may only load its own files, so it has nowhere to send yours. version.html has its own rules. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'">
 <title>PIF-3DS web converter</title>
 <meta name="description" content="Convert your own copy of Pokémon Infinite Fusion for the PIF-3DS app. It all happens in your browser, and nothing is uploaded.">
 <link rel="icon" type="image/svg+xml" href="../clam.svg">
 <link rel="stylesheet" href="convert.css">
 </head>
 <body>
-<header><div><h1>Infinite Fusion</h1><a href="../">About the port</a><span id="credit"></span></div></header>
+<header><div><h1>Infinite Fusion</h1><a href="#how">How to</a><a href="../">About the port</a><span id="credit"></span></div></header>
 <main>
   <section class="left" aria-label="Convert">
     <div class="card">
@@ -32,7 +32,7 @@
         <div id="ready"><button class="key big green" id="go" disabled>CONVERT</button><p id="hint">Pick both first</p></div>
         <div id="running" hidden><p id="stepName">Starting</p><p class="nums"><span id="time">0:00</span><span id="percent">0%</span></p>
           <div class="meter" id="meter" role="progressbar" aria-label="Converting" aria-valuemin="0" aria-valuemax="100"><i></i></div><button class="key red" id="cancel">Cancel</button></div>
-        <div id="done" hidden><p class="big ok">ALL DONE</p><a class="key big green" id="app" href="https://github.com/clamshell-labs/pif3ds/releases">GET THE APP</a></div>
+        <div id="done" hidden><p class="big ok">ALL DONE</p><a class="key big green" id="app" href="https://github.com/clamshell-labs/pif3ds/releases/latest/download/pif3ds.cia">GET THE APP</a></div>
         <div id="bad" hidden><p class="big no">STOPPED</p><p>See the message</p><button class="key big yellow" id="again">TRY AGAIN</button></div>
       </div>
     </div>
@@ -50,7 +50,7 @@
         <li class="pick">Put the 3DS’s SD card in this computer and pick it.</li>
         <li>Press <b>Convert</b>.</li>
         <li class="zip">Unzip the download onto the SD card, so it has <b>3ds/pif3ds/packs</b>.</li>
-        <li>Copy <a href="https://github.com/clamshell-labs/pif3ds/releases"><b>pif3ds.cia</b></a> into the card’s <b>cias</b> folder.</li>
+        <li>Copy <a href="https://github.com/clamshell-labs/pif3ds/releases/latest/download/pif3ds.cia"><b>pif3ds.cia</b></a> into the card’s <b>cias</b> folder.</li>
         <li>Eject the card. Put it back in the 3DS.</li>
         <li>In <b>FBI</b>: <b>SD</b>, <b>cias</b>, <b>pif3ds.cia</b>, then <b>Install and delete CIA</b>.</li>
         <li>Press <b>HOME</b>, open the gift and play!</li>
@@ -84,6 +84,56 @@
     </div>
   </section>
   <p class="card msg" id="msg" role="status">Hi! Pick your copy of Infinite Fusion to begin. Your files stay on this computer: nothing is uploaded.</p>
+  <section class="card get" aria-label="Get the app">
+    <p><b>pif3ds.cia</b> is the app you install on the 3DS. <span id="version">Latest version</span></p>
+    <a class="key blue" href="https://github.com/clamshell-labs/pif3ds/releases/latest/download/pif3ds.cia">Download</a>
+    <!-- Asks GitHub for the version number, in a frame that can't see this page or your files. -->
+    <iframe id="ask" src="version.html" sandbox="allow-scripts" title="Version check" hidden></iframe>
+  </section>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <div class="card"><h2 id="how-title">How to put Infinite Fusion on your 3DS</h2>
+      <p>You need:</p>
+      <ul class="need"><li>A <b>New</b> 3DS, New 3DS XL or New 2DS XL with custom firmware and FBI. The original 3DS and 2DS won’t run it.</li>
+        <li>Its SD card, with about 900 MB free.</li>
+        <li>A computer with your copy of Infinite Fusion on it.</li></ul></div>
+    <ol>
+      <li class="card"><h3>Get the game</h3>
+        <p>Infinite Fusion is free. The team has no website, so get it through their <a href="https://discord.gg/infinitefusion">Discord</a> or their install guides:</p>
+        <ul class="need"><li><a href="https://hackmd.io/@PIF-Tech/AltDownloadGuide">Preloaded download</a>: the best pick, as every sprite is already in it.</li>
+          <li><a href="https://hackmd.io/@PIF-Tech/PIFLightweightInstaller">Lightweight installer</a>: run <b>INSTALL_OR_UPDATE.bat</b> and let it finish before you convert.</li></ul>
+        <p>Never pay for it, and skip any other site that offers it. <a href="https://github.com/clamshell-labs/pif3ds/blob/main/docs/GETTING_GAME_FILES.md">More on safe downloads</a></p></li>
+      <li class="card"><h3>Pick your game</h3>
+        <p>Press <b>Folder</b> and choose the one that has these in it:</p>
+        <ul class="tree"><li>InfiniteFusion <small>pick this one</small><ul><li>Audio</li><li><b>Data</b></li><li>Fonts</li><li><b>Graphics</b></li></ul></li></ul>
+        <p>Your browser may ask if you want to upload the files. That’s only its wording: they are read on this computer and sent nowhere.</p>
+        <p>Still have the game as a zip? Press <b>Zip</b> and choose it. You don’t need to unzip it.</p></li>
+      <li class="card pick"><h3>Pick your SD card</h3>
+        <p>Turn the 3DS off, take out its SD card and put it in this computer. Under <b>Where it goes</b>, press <b>Pick</b> and choose the card itself.</p>
+        <p>The browser asks if this page may save changes there. Allow it, or the converter can’t write the files.</p>
+        <p>No card reader? Pick any folder, and see the <b>Wi-Fi</b> page above.</p></li>
+      <li class="card"><h3>Convert</h3>
+        <p>Press <b>Convert</b>. It takes about 10 minutes. Keep this tab open. You can use the computer for other things.</p>
+        <p class="pick">The files are saved to <b>3ds/pif3ds/packs</b> on the card.</p></li>
+      <li class="card zip"><h3>Unzip onto the SD card</h3>
+        <p>You get <b>pif3ds-packs.zip</b>, about 880 MB. Turn the 3DS off, put its SD card in this computer, and unzip the download onto the card.</p>
+        <p>The files must end up in <b>3ds/pif3ds/packs</b>, not in a folder inside it.</p></li>
+      <li class="card"><h3>Add the app</h3>
+        <p><a href="https://github.com/clamshell-labs/pif3ds/releases/latest/download/pif3ds.cia">Download pif3ds.cia</a> and copy it into the <b>cias</b> folder on the SD card. If there is no such folder, make one.</p>
+        <p>Eject the card and put it back in the 3DS.</p></li>
+      <li class="card"><h3>Install and play</h3>
+        <p>On the 3DS, open <b>FBI</b>. Go to <b>SD</b>, <b>cias</b>, <b>pif3ds.cia</b>, and choose <b>Install and delete CIA</b>.</p>
+        <p>Press <b>HOME</b>, open the gift and start the game. When a new version comes out, the game tells you and can update itself.</p></li>
+    </ol>
+    <div class="card"><h2>If something goes wrong</h2>
+      <dl>
+        <dt>That folder isn’t the whole game</dt><dd>Pick the folder that has Data and Graphics in it, not one of those two.</dd>
+        <dt>No converted packs or game files were found, on the 3DS</dt><dd>The files are in the wrong place. Check that they are straight in 3ds/pif3ds/packs.</dd>
+        <dt>A file is damaged</dt><dd>Run INSTALL_OR_UPDATE.bat in your game’s folder to repair it, then convert again.</dd>
+        <dt>The browser runs out of memory</dt><dd>Close other tabs, or use the <a href="https://github.com/clamshell-labs/pif3ds/releases/latest/download/PIF-3DS-Converter.exe">Windows converter</a>.</dd>
+        <dt>The game has no sound</dt><dd>See the <b>Sound</b> page above. You do it once per 3DS.</dd>
+      </dl></div>
+  </section>
 </main>
 <noscript><p class="card msg">The converter needs JavaScript turned on.</p></noscript>
 <script src="convert.js"></script>
