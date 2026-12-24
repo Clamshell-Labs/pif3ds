@@ -24,6 +24,8 @@ The game doesn't need it; it only lets a later conversion keep its sprites.
 - The converter runs in a web worker. It reads the player's files in place; nothing is uploaded.
 - The page's rules let it load only its own files. The app's version number comes from `version.html`, a sandboxed
   frame that asks GitHub for the latest release and can't see the page or the player's files.
+- Chrome and Edge pick the game with `showDirectoryPicker`, because their window for a folder input says "upload".
+  It refuses some system folders; dropping the folder on the page still works. Other browsers use the folder input.
 - Big packs go to the browser's private disk space (OPFS), or to memory where there is none.
 - Chrome and Edge write to a folder the player picks. Firefox and Safari have no
   `showDirectoryPicker`, so they get one uncompressed zip with `3ds/pif3ds/packs/` inside.
