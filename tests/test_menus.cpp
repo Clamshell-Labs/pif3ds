@@ -230,7 +230,8 @@ PIF_TEST(held_items_give_switch_and_take) {
   Driver dr;
   dr.stack.push(&bag, dr.ui);
   dr.step();
-  dr.tap(160, 222);  // Give
+  dr.step(Act::Down);  // past the last item to the buttons: Give
+  dr.step(Act::Confirm);
   PIF_EXPECT_EQ(dr.stack.top() == &party, true);
   dr.tap(screens::PartyScreen::card_rect(0));
   dr.step();
@@ -361,6 +362,22 @@ PIF_TEST(character_screen_names_and_picks_gender) {
   dr.stack.push(&scr, dr.ui);
   dr.step(Act::Cancel);
   PIF_EXPECT_EQ(scr.cancelled(), true);
+  // With the D-pad alone: Name, Gender, Hair, Confirm, one row at a time.
+  scr.open();
+  dr.stack.push(&scr, dr.ui);
+  dr.step();
+  dr.step(Act::Down);
+  dr.step(Act::Right);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(scr.female(), true);
+  const int hair = scr.look(true).hair_version;
+  dr.step(Act::Down);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(scr.look(true).hair_version, hair % 4 + 1);
+  dr.step(Act::Down);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Is this information correct?"), true);
 }
 
 PIF_TEST(save_card_and_title_screen) {
@@ -1116,6 +1133,30 @@ PIF_TEST(trainer_card_backgrounds_are_bought_and_changed) {
     d.step(Act::Cancel);
     PIF_EXPECT_EQ(d.stack.empty(), true);
   }
+}
+
+PIF_TEST(options_dpad_reaches_the_buttons_under_the_rows) {
+  struct Host : screens::UpdateHost {
+    int checks = 0;
+    void check_updates() override { ++checks; }
+    const char* update_status() override { return ""; }
+  } host;
+  world::Options o;
+  static screens::OptionsScreen scr;
+  scr.set_update_host(&host);
+  scr.open(&o);
+  Driver d;
+  d.stack.push(&scr, d.ui);
+  d.step();
+  for (int i = 0; i < screens::OptionsScreen::kRows; ++i) d.step(Act::Down);
+  d.step(Act::Right);
+  d.step(Act::Left);
+  d.step(Act::Right);
+  d.step(Act::Confirm);
+  PIF_EXPECT_EQ(host.checks, 1);
+  d.step(Act::Left);
+  d.step(Act::Confirm);  // Done
+  PIF_EXPECT_EQ(d.stack.empty(), true);
 }
 
 PIF_TEST(options_change_style_and_round_trip) {

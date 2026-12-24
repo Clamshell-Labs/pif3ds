@@ -371,7 +371,12 @@ void Overworld::open_launch() {
 }
 
 void Overworld::launch_music(Music m) {
-  audio_.play_bgm(audio_pack_.default_key(m == Music::Credits ? audio::Default::CreditsBgm : audio::Default::TitleBgm));
+  uint32_t key = audio_pack_.default_key(m == Music::Credits ? audio::Default::CreditsBgm : audio::Default::TitleBgm);
+  // Packs from converter versions before 35 lack IF 6.9.5's title track: Pallet Town's music instead of silence.
+  audio::Sound s;
+  audio::MapMusic town;
+  if (!audio_pack_.find(key, &s) && audio_pack_.map_music(kStartMap, &town)) key = town.key;
+  audio_.play_bgm(key);
 }
 
 const char* Overworld::update_label() {

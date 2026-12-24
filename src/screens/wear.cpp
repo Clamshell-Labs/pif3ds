@@ -325,7 +325,7 @@ ui::Result WearScreen::update(ui::Ui& ui) {
   const ui::Id f = ui.focused();
   if (f >= kRow0 && f < kRow0 + kRows) {
     const bool up = ui.act(Act::Up), down = ui.act(Act::Down);
-    if ((up && (cursor_ > 0 || mode_ == Mode::Shop)) || (down && (cursor_ < n_ - 1 || mode_ == Mode::Shop))) {
+    if ((up && (cursor_ > 0 || mode_ == Mode::Shop)) || (down && cursor_ < n_ - 1)) {
       ui.consume();
       set_cursor(cursor_ + (up ? -1 : 1), ui);
     } else if (ui.act(Act::Left) || ui.act(Act::Right)) {  // a page

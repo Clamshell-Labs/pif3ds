@@ -141,6 +141,34 @@ PIF_TEST(ui_buttons_by_touch_and_by_dpad) {
   PIF_EXPECT_EQ(hits[0] || hits[1] || hits[2], false);
 }
 
+// The D-pad never jumps over a button: the character screen's Down went from
+// the wide Name past Gender, whose halves lie off its centre, to Confirm.
+PIF_TEST(ui_dpad_takes_the_next_row_and_goes_back_the_same_way) {
+  RecordingPainter p;
+  Ui ui;
+  enum : Id { kWide = 1, kLeft, kRight, kLow, kFoot };
+  auto step = [&](Act a) {
+    ui.begin(frame(a), p);
+    ui.button(kWide, {8, 30, 304, 44}, "Name");
+    ui.button(kLeft, {8, 96, 148, 36}, "Male");
+    ui.button(kRight, {164, 96, 148, 36}, "Female");
+    ui.button(kLow, {164, 154, 148, 34}, "Hair");
+    ui.button(kFoot, {8, 208, 96, 28}, "Back");
+    ui.end();
+    return ui.focused();
+  };
+  ui.focus(kWide);
+  PIF_EXPECT_EQ(step(Act::Left), kWide);  // nothing beside it
+  PIF_EXPECT_EQ(step(Act::Down), kLeft);
+  PIF_EXPECT_EQ(step(Act::Right), kRight);
+  PIF_EXPECT_EQ(step(Act::Up), kWide);
+  PIF_EXPECT_EQ(step(Act::Down), kRight);  // back where it came from
+  PIF_EXPECT_EQ(step(Act::Down), kLow);
+  PIF_EXPECT_EQ(step(Act::Down), kFoot);  // the footer's only button is under the other column
+  PIF_EXPECT_EQ(step(Act::Down), kFoot);
+  PIF_EXPECT_EQ(step(Act::Right), kFoot);  // sideways never changes the row
+}
+
 namespace {
 struct StubSprites : SpriteSource {
   int battler(uint16_t body, uint16_t head, uint8_t pick = 0) override { return pick * 1000000 + body * 1000 + head; }

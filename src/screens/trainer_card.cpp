@@ -152,8 +152,10 @@ ui::Result CardScreen::update(ui::Ui& ui) {
   const ui::Id f = ui.focused();
   if (f >= kRow0 && f < kRow0 + kRows && (ui.act(Act::Up) || ui.act(Act::Down))) {
     const int step = ui.act(Act::Up) ? -1 : 1;
-    ui.consume();
-    set_cursor(cursor_ + step, ui);
+    if (step < 0 || cursor_ + 1 < n_) {  // Down on the last one goes on to Back
+      ui.consume();
+      set_cursor(cursor_ + step, ui);
+    }
   }
   ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
   money_text(price_, money, sizeof money);

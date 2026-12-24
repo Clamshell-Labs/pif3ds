@@ -563,9 +563,13 @@ ui::Result BagScreen::update(ui::Ui& ui) {
   const bool in_list = f >= kRow0 && f < kRow0 + kRows;
   if (in_list && n_ > 0 && (ui.act(Act::Up) || ui.act(Act::Down))) {
     const bool up = ui.act(Act::Up);
-    ui.consume();
-    if (up && cursor_ == 0) ui.focus(kTabsId);
-    else set_cursor(cursor_ + (up ? -1 : 1), ui);
+    if (up && cursor_ == 0) {
+      ui.consume();
+      ui.focus(kTabsId);
+    } else if (up || cursor_ + 1 < n_) {  // Down on the last one goes on to the buttons
+      ui.consume();
+      set_cursor(cursor_ + (up ? -1 : 1), ui);
+    }
   }
   if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {

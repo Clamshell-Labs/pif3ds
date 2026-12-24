@@ -177,13 +177,16 @@ std::string AudioExport::title_bgm() {
       size_t q = p + 3;
       while (q < src.size() && is_space(src[q])) q++;
       if (q >= src.size() || src[q] != '=') continue;
-      q++;
-      while (q < src.size() && is_space(src[q])) q++;
-      if (q >= src.size() || src[q] != '"') continue;
-      const size_t end = src.find('"', q + 1);
-      if (end == std::string::npos || end == q + 1) continue;
-      const std::string own = src.substr(q + 1, end - q - 1);
-      if (!resolve("bgm", own).empty()) return own;
+      // `bgm = "Track"`, or since 6.9.5 `bgm = Settings::KANTO ? "Track" : "other"`:
+      // the first name on the line that the game folder has.
+      const size_t eol = std::min(src.find('\n', q), src.size());
+      while ((q = src.find('"', q)) < eol) {
+        const size_t end = src.find('"', q + 1);
+        if (end >= eol) break;
+        const std::string own = src.substr(q + 1, end - q - 1);
+        if (!own.empty() && !resolve("bgm", own).empty()) return own;
+        q = end + 1;
+      }
       break;
     }
     break;
@@ -274,6 +277,11 @@ bool AudioExport::build(PackWriter* out) {
     const MNode& x = sm->ivar(sm->root(), iv);
     return x.type == MType::Nil ? nil : to_s(*sm, sm->ivar(x, "name"));
   };
+  // pbPlayCursorSE & co.: the system's sound, or Essentials' own when it names none.
+  auto gui_se = [&](const char* iv, const char* fallback) {
+    const std::string s = se_name(iv);
+    return (s == nil || s.empty()) && !resolve("se", fallback).empty() ? std::string(fallback) : s;
+  };
   const std::string title = title_bgm();
   const std::pair<const char*, std::string> defaults[] = {
       {"bgm", meta("wild_battle_BGM", "Battle wild")},
@@ -284,10 +292,10 @@ bool AudioExport::build(PackWriter* out) {
       {"me", meta("wild_capture_ME", "Battle capture success")},
       {"bgm", "Evolution"},
       {"me", "Evolution success"},
-      {"se", se_name("cursor_se")},
-      {"se", se_name("decision_se")},
-      {"se", se_name("cancel_se")},
-      {"se", se_name("buzzer_se")},
+      {"se", gui_se("cursor_se", "GUI sel cursor")},
+      {"se", gui_se("decision_se", "GUI sel decision")},
+      {"se", gui_se("cancel_se", "GUI sel cancel")},
+      {"se", gui_se("buzzer_se", "GUI sel buzzer")},
       {"se", se_name("save_se")},
       {"me", "Pokemon Healing"},
       {"me", "Item get"},

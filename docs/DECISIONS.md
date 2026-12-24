@@ -784,3 +784,11 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **No scaling or turning of pixels:** the ball's own eight pictures make it spin. The Pokémon goes in and out as a shrinking or growing circle of its picture, at 1x.
 - **Packs:** `PICT` gets each ball's `/thrown` and `/open` pictures (about 100 KB) and `audio.pak` five more sounds. Packs from before still work: they show a plain red and white ball and lack those sounds.
 - `kConverterVersion` is 34. Only `data.pak`, `audio.pak` and `convert.stamp` differ.
+
+## D-113 Menu music and D-pad moves
+- **No title music:** IF 6.9.5 picks its title track with `Settings::KANTO ? "Pokemon Red-Blue Opening" : "title_screen"`. The converter only read a plain name, so the packs had no title track and the launch screen, the main menu and the character screen were silent. It now takes the first name on that line that the game folder has.
+- **No cursor sound:** the game's system names no cursor or cancel sound, and Essentials then plays its own (`GUI sel cursor`). The converter does the same now.
+- **Packs from before** still work: those menus play Pallet Town's music, which every pack has, and the cursor stays silent.
+- `kConverterVersion` is 35. Only `audio.pak` and `convert.stamp` differ.
+- **D-pad:** the 45° cone from a button's centre jumped over buttons: Down on the character screen went from Name to Confirm, and in battle from Fight to Run. A move now goes to the nearest row that shares some width with the button, there to the one most in line, and the opposite direction goes back where the move came from. Left and Right stay in their row.
+- **Lists** (Bag, Mart, Trainer Card, clothes): Down on the last entry goes on to the buttons below instead of back to the top. Before, Give in the Bag could only be touched.

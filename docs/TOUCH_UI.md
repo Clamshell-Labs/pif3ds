@@ -231,7 +231,7 @@ Arbitration: a captured touch (drag, press on a button) owns the UI until lift; 
 
 ### 7.4 Focus graph for buttons
 
-No hand-written neighbour tables. On a D-pad press, `end()` picks the next focus among this frame's registered rects: candidates whose centre lies in the pressed direction (within a 45° cone), scored by distance along the axis plus twice the cross-axis offset. Lists and grids register a single id and handle their own internal cursor, wrapping like upstream menus. A screen may override one edge (`ui.link(from, dir, to)`) where geometry gives the wrong answer. Host tests assert the graph for every screen's layout (each target reachable, Back reachable).
+No hand-written neighbour tables. On a D-pad press, `end()` picks the next focus among this frame's registered rects: the nearest row (or column, for Left and Right) that shares some width with the focused widget, and in it the one most in line, or the one the last move came from. With nothing straight ahead, Up and Down go to the nearest row anyway (D-113). Lists handle their own cursor and pass Down on the last entry on to the buttons below. Host tests assert the graph for every screen's layout (each target reachable, Back reachable).
 
 ### 7.5 Screens and the stack
 

@@ -56,10 +56,6 @@ ui::Result StartMenuScreen::update(ui::Ui& ui) {
   }
   if (th.pixel) {
     // Trainer card (money and play time on the name row).
-    if (ui.act(Act::Up) && (ui.focused() == kDexId || ui.focused() == kPartyId || ui.focused() == kBagId)) {
-      ui.consume();
-      ui.focus(kCardId);
-    }
     ui::Style ghost;
     ghost.ghost = true;
     if (ui.button(kCardId, {8, 8, 304, 56}, "", ghost)) {

@@ -197,8 +197,11 @@ module PIF
     # picks its own track; Essentials' default is $data_system.title_bgm.
     def title_bgm
       src = @game.scripts.find { |f| File.basename(f) == "IntroScreen.rb" }
-      own = src && File.read(src, encoding: "UTF-8").scrub[/class GenOneStyle.*?\bbgm\s*=\s*"([^"]+)"/m, 1]
-      return own if own && resolve(:bgm, own)
+      # `bgm = "Track"`, or since 6.9.5 `bgm = Settings::KANTO ? "Track" : "other"`:
+      # the first name on the line that the game folder has.
+      line = src && File.read(src, encoding: "UTF-8").scrub[/class GenOneStyle.*?\bbgm\s*=([^\n]*)/m, 1]
+      own = line.to_s.scan(/"([^"]+)"/).flatten.find { |n| resolve(:bgm, n) }
+      return own if own
       x = RMXP.iv(@game.system, :title_bgm)
       name = x && RMXP.iv(x, :name).to_s
       name.nil? || name.empty? ? nil : name
@@ -207,6 +210,12 @@ module PIF
     def se_name(key)
       x = RMXP.iv(@game.system, key)
       x && RMXP.iv(x, :name).to_s
+    end
+
+    # pbPlayCursorSE & co.: the system's sound, or Essentials' own when it names none.
+    def gui_se(key, fallback)
+      name = se_name(key)
+      name.to_s.empty? && resolve(:se, fallback) ? fallback : name
     end
 
     # [cat, name] per DEFAULTS slot, as pbGetWildBattleBGM & co. pick them
@@ -227,10 +236,10 @@ module PIF
         [:me, capture.to_s.empty? ? "Battle capture success" : capture],
         [:bgm, "Evolution"],
         [:me, "Evolution success"],
-        [:se, se_name(:cursor_se)],
-        [:se, se_name(:decision_se)],
-        [:se, se_name(:cancel_se)],
-        [:se, se_name(:buzzer_se)],
+        [:se, gui_se(:cursor_se, "GUI sel cursor")],
+        [:se, gui_se(:decision_se, "GUI sel decision")],
+        [:se, gui_se(:cancel_se, "GUI sel cancel")],
+        [:se, gui_se(:buzzer_se, "GUI sel buzzer")],
         [:se, se_name(:save_se)],
         [:me, "Pokemon Healing"],
         [:me, "Item get"],

@@ -291,27 +291,52 @@ Swipe Ui::swipe(Rect r) const {
 }
 
 Id Ui::neighbour(Id from, Act a) const {
+  if (a != Act::Up && a != Act::Down && a != Act::Left && a != Act::Right) return kNoId;
   int fi = -1;
   for (int i = 0; i < count_; ++i)
     if (ids_[i] == from) fi = i;
   if (fi < 0) return count_ > 0 ? ids_[0] : kNoId;
-  const Rect f = rects_[fi];
+  const bool vertical = a == Act::Up || a == Act::Down;
+  const bool forward = a == Act::Down || a == Act::Right;
+  // Along the move [a0, a1) and across it [c0, c1).
+  struct Span {
+    int a0, a1, c0, c1;
+  };
+  auto span = [&](Rect r) {
+    return vertical ? Span{r.y, r.y + r.h, r.x, r.x + r.w} : Span{r.x, r.x + r.w, r.y, r.y + r.h};
+  };
+  const Span f = span(rects_[fi]);
+  auto gap = [&](const Span& s) { return forward ? s.a0 - f.a1 : f.a0 - s.a1; };
+  auto side = [&](const Span& s) {  // how far apart sideways; 0 or less when they share some width
+    return s.c0 >= f.c1 ? s.c0 - f.c1 + 1 : s.c1 <= f.c0 ? f.c0 - s.c1 + 1 : 0;
+  };
+  // What a button faces comes first: the nearest row (or column) that shares
+  // some of its width, and there the one most in line with it. So a wide button
+  // never jumps over the smaller ones under it.
+  constexpr int kOverlap = 4, kSameRow = 8;
+  int nearest = 1 << 30;
+  for (int i = 0; i < count_; ++i) {
+    const Span s = span(rects_[i]);
+    if (i != fi && gap(s) >= -kOverlap && side(s) == 0) nearest = gap(s) < nearest ? gap(s) : nearest;
+  }
   Id best = kNoId;
   int best_score = 1 << 30;
+  const bool facing = nearest < 1 << 30;
   for (int i = 0; i < count_; ++i) {
-    if (i == fi) continue;
-    const Rect c = rects_[i];
-    const int dx = c.cx() - f.cx(), dy = c.cy() - f.cy();
-    int along = 0, cross = 0;
-    switch (a) {
-      case Act::Up: along = -dy; cross = dx; break;
-      case Act::Down: along = dy; cross = dx; break;
-      case Act::Left: along = -dx; cross = dy; break;
-      case Act::Right: along = dx; cross = dy; break;
-      default: return kNoId;
+    const Span s = span(rects_[i]);
+    if (i == fi || gap(s) < -kOverlap) continue;
+    int score;
+    if (facing) {
+      if (side(s) != 0 || gap(s) > nearest + kSameRow) continue;
+      // Going back where the last move came from beats being in line.
+      if (from == move_to_ && ids_[i] == move_from_ && a == move_back_) return ids_[i];
+      score = iabs(s.c0 + s.c1 - f.c0 - f.c1);
+    } else {
+      // Nothing straight ahead: up and down still reach the next row (a footer
+      // under the other column); left and right stay in their row.
+      if (!vertical) continue;
+      score = gap(s) * 2 + side(s);
     }
-    if (along <= 0 || iabs(cross) > along) continue;  // outside the 45-degree cone
-    const int score = along + 2 * iabs(cross);
     if (score < best_score) {
       best_score = score;
       best = ids_[i];
@@ -331,6 +356,9 @@ void Ui::end() {
   if (a == Act::Up || a == Act::Down || a == Act::Left || a == Act::Right) {
     const Id n = neighbour(focus_, a);
     if (n != kNoId && n != focus_) {
+      move_from_ = focus_;
+      move_to_ = n;
+      move_back_ = a == Act::Up ? Act::Down : a == Act::Down ? Act::Up : a == Act::Left ? Act::Right : Act::Left;
       focus_ = n;
       play_ui_sound(UiSound::Cursor);
     }

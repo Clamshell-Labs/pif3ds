@@ -93,6 +93,9 @@ class Ui {
   Id capture_ = kNoId;  // widget the current touch landed on
   bool consumed_ = false;
   bool focus_set_ = false;
+  // The last D-pad move and the direction that undoes it.
+  Id move_from_ = kNoId, move_to_ = kNoId;
+  Act move_back_ = Act::None;
   int count_ = 0;
   Id ids_[kMaxWidgets] = {};
   Rect rects_[kMaxWidgets] = {};

@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "audio/pack.h"
+#include "convert/audio_export.h"
 #include "convert/chars.h"
 #include "convert/dex_export.h"
 #include "convert/game_files.h"
@@ -307,6 +309,41 @@ PIF_TEST(convert_script_compiler_matches_ruby_bytecode) {
   PIF_EXPECT_STR(compile("foo bar", false), "!");
   PIF_EXPECT_STR(compile("pbMessage(\"a\" \"b\")", false), "!");
   PIF_EXPECT_STR(compile("if $game_switches[1] then", false), "!");
+}
+
+// IF 6.9.5 picks its title track with `Settings::KANTO ? "..." : "..."`, and
+// leaves the cursor sound to Essentials' own file. Both were left out once.
+PIF_TEST(convert_audio_has_the_title_track_and_the_cursor_sound) {
+  using pif::audio::Default;
+  const std::string dir = "build/host/title_game";
+  PIF_EXPECT_EQ(std::system(("mkdir -p " + dir + "/Data/Scripts " + dir + "/Audio/BGM " + dir + "/Audio/SE").c_str()), 0);
+  auto put = [&](const char* rel, const char* text) {
+    if (std::FILE* f = std::fopen((dir + "/" + rel).c_str(), "wb")) std::fputs(text, f), std::fclose(f);
+  };
+  put("Data/MapInfos.rxdata", "x");  // what makes a folder a game
+  put("Audio/BGM/Red Opening.mp3", "ID3 title");
+  put("Audio/BGM/Other.mp3", "ID3 other");
+  put("Audio/SE/GUI sel cursor.ogg", "OggS cursor");
+  for (const char* line : {"bgm = \"Red Opening\"", "bgm = Settings::KANTO ? \"Red Opening\" : \"title_screen\"",
+                           "bgm = Settings::HOENN ? \"title_screen\" : \"Red Opening\""}) {
+    put("Data/Scripts/IntroScreen.rb",
+        (std::string("intro_bgm = \"Other\"\nclass GenOneStyle\n  def initialize\n    ") + line + "\n    x = \"Other\"\n").c_str());
+    GameFiles files;
+    PIF_EXPECT_EQ(files.open_folder(dir), true);
+    Game game(files);
+    AudioRefs refs;
+    AudioExport ae(game, {}, {}, {}, refs);
+    PackWriter w(4);
+    PIF_EXPECT_EQ(ae.build(&w) && w.write(dir + "/audio.pak"), true);
+    static uint8_t mem[16 * 1024];
+    pif::Arena arena(mem, sizeof mem);
+    pif::audio::AudioPack pack;
+    PIF_EXPECT_EQ(int(pack.open((dir + "/audio.pak").c_str(), arena)), int(pif::audio::AudioPack::Error::None));
+    PIF_EXPECT_EQ(pack.default_key(Default::TitleBgm), pif::audio::sound_key(pif::audio::Cat::Bgm, "Red Opening"));
+    pif::audio::Sound s;
+    PIF_EXPECT_EQ(pack.find(pack.default_key(Default::TitleBgm), &s), true);
+    PIF_EXPECT_EQ(pack.find(pack.default_key(Default::CursorSe), &s), true);
+  }
 }
 
 PIF_TEST(convert_json_rows_keep_text_and_skip_the_rest) {
