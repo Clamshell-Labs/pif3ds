@@ -5,7 +5,9 @@ const canPick = !!window.showDirectoryPicker;  // Chrome and Edge. Others get on
 document.body.classList.toggle('can-pick', canPick);
 
 let game = null, target = null, worker = null, saving = false;
+let looking = null;  // the folder being gone through
 const say = (text) => { $('msg').textContent = text; };
+const KEYS = ['folderBtn', 'zipBtn', 'outBtn'];
 const show = (id) => { for (const s of ['ready', 'running', 'done', 'bad']) $(s).hidden = s !== id; };
 
 // --- Help pages
@@ -62,7 +64,7 @@ function useFiles(list, name) {  // list: [path, File], paths starting inside th
     say('That folder has no Graphics folder, so the sprites are missing. Pick the whole game.');
     return;
   }
-  game = {name, zip: '', files};
+  game = {name, zip: '', files, size: files.reduce((n, f) => n + f.file.size, 0)};
   refresh();
   picked();
   fusion(files).catch(() => {});
@@ -76,20 +78,103 @@ function useZip(file) {
   refresh();
   picked();
 }
-const picked = () => say(!canPick ? 'Got your game. Press Convert! You’ll get one zip to unpack onto the SD card, about 880 MB.'
-  : target ? 'Got your game and the place to save it. Press Convert!' : 'Got your game. Now pick the 3DS’s SD card, or any folder.');
+const count = (n) => n.toLocaleString('en');
+const got = () => (game.zip ? 'Got your game.' : `Got your game: ${count(game.files.length)} files, ${(game.size / 1e9).toFixed(1)} GB, all still on this computer.`);
+const picked = () => say(`${got()} ${!canPick ? 'Press Convert! You’ll get one zip to unpack onto the SD card, about 880 MB.'
+  : target ? 'Press Convert!' : 'Now pick the 3DS’s SD card, or any folder.'}`);
 
-$('folderBtn').onclick = () => $('folder').click();
+// Going through a big folder takes a while, so it shows on the meter.
+function startLooking(step, text) {
+  const look = looking = {};
+  for (const n of KEYS) $(n).disabled = true;
+  $('cancel').disabled = false;
+  $('time').textContent = '';
+  show('running');
+  progress(step, 0);
+  waiting('');
+  say(text);
+  return look;
+}
+function stopLooking(text) {
+  looking = null;
+  for (const n of KEYS) $(n).disabled = false;
+  show('ready');
+  refresh();
+  if (text) say(text);
+}
+
+// dir: a folder handle from the picker, or an entry from a drop.
+async function* inside(dir) {
+  if (dir.values) { for await (const h of dir.values()) yield [h, h.kind === 'directory']; return; }
+  const reader = dir.createReader();
+  for (;;) {
+    const some = await new Promise((ok, no) => reader.readEntries(ok, no));
+    if (!some.length) return;
+    for (const e of some) yield [e, e.isDirectory];
+  }
+}
+const open = (f) => (f.getFile ? f.getFile() : new Promise((ok, no) => f.file(ok, no)));
+async function useFolder(dir) {
+  const look = startLooking('Finding files', 'Looking through your game’s folder. The files stay where they are: nothing is uploaded.');
+  const found = [], list = [];
+  const walk = async (d, path) => {
+    for await (const [item, isDir] of inside(d)) {
+      if (looking !== look) return;
+      if (isDir) await walk(item, path + item.name + '/');
+      else if (GAME_DIRS.test(path + item.name)) found.push([path + item.name, item]);
+      waiting(`${count(found.length)} files`);
+    }
+  };
+  try {
+    await walk(dir, '');
+    let next = 0;
+    const opener = async () => {
+      while (looking === look && next < found.length) {
+        const [path, item] = found[next++];
+        list.push([path, await open(item)]);
+        progress('Checking files', list.length / found.length);
+        $('time').textContent = `${count(list.length)} of ${count(found.length)}`;
+      }
+    };
+    await Promise.all(Array.from({length: 32}, opener));
+  } catch (err) {
+    console.error(err);
+    if (looking === look) stopLooking('That folder couldn’t be read. Try picking it again, or drop it on this page.');
+    return;
+  }
+  if (looking !== look) return;
+  stopLooking();
+  useFiles(list, dir.name);
+}
+
+$('folderBtn').onclick = async () => {
+  if (!canPick) {  // Firefox and Safari list the files themselves, and tell the page when they are done
+    startLooking('Waiting for the browser', 'Pick your game’s folder. If the browser says “upload”, that’s only its word for letting this page read the files: they never leave this computer. Big folders can take a minute to show up here.');
+    $('folder').click();
+    return;
+  }
+  // Not the file input: Chrome's window for that says "upload".
+  let dir;
+  try { dir = await showDirectoryPicker({id: 'pif3ds-game', mode: 'read'}); } catch (e) {
+    say(e.name === 'AbortError' ? 'No folder picked. If the browser won’t open yours, drop the folder on this page instead.'
+      : 'The browser wouldn’t open that folder. Drop it on this page instead.');
+    return;
+  }
+  useFolder(dir);
+};
 $('zipBtn').onclick = () => $('zip').click();
+$('folder').oncancel = () => { if (looking) stopLooking('No folder picked. Pick your copy of Infinite Fusion to begin.'); };
 $('folder').onchange = () => {
   const all = [...$('folder').files];
+  stopLooking();
   if (all.length) useFiles(all.map((f) => [f.webkitRelativePath.split('/').slice(1).join('/'), f]), all[0].webkitRelativePath.split('/')[0]);
+  else say('That folder is empty. Pick the one with Data and Graphics in it.');
   $('folder').value = '';
 };
 $('zip').onchange = () => { if ($('zip').files[0]) useZip($('zip').files[0]); $('zip').value = ''; };
 
 // Dropping the folder or zip anywhere works too.
-const busy = () => !!worker || saving;
+const busy = () => !!worker || saving || !!looking;
 addEventListener('dragover', (e) => { e.preventDefault(); if (!busy()) document.body.classList.add('drop'); });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 addEventListener('drop', async (e) => {
@@ -97,24 +182,8 @@ addEventListener('drop', async (e) => {
   document.body.classList.remove('drop');
   const entry = !busy() && e.dataTransfer.items[0] && e.dataTransfer.items[0].webkitGetAsEntry();
   if (!entry) return;
-  if (entry.isFile) { entry.file(useZip); return; }
-  say('Looking through the folder…');
-  const list = [];
-  const walk = async (dir, path) => {
-    const reader = dir.createReader();
-    for (;;) {
-      const some = await new Promise((ok, no) => reader.readEntries(ok, no));
-      if (!some.length) return;
-      for (const s of some) {
-        if (s.isDirectory) await walk(s, path + s.name + '/');
-        else if (GAME_DIRS.test(path + s.name)) list.push([path + s.name, await new Promise((ok, no) => s.file(ok, no))]);
-      }
-    }
-  };
-  try {
-    await walk(entry, '');
-    useFiles(list, entry.name);
-  } catch (err) { say('That folder couldn’t be read. Try the Folder button instead.'); }
+  if (entry.isFile) entry.file(useZip);
+  else useFolder(entry);
 });
 
 // --- Picking where it goes
@@ -130,7 +199,8 @@ $('outBtn').onclick = async () => {
   const shown = dir.name.replace(/[\\/]+$/, '') || 'SD card';
   target = {dir, rest, label: [shown, ...rest].join('/')};
   refresh();
-  say(game ? 'Got your game and the place to save it. Press Convert!' : 'Good. Now pick your copy of Infinite Fusion.');
+  if (game) picked();
+  else say('Good. Now pick your copy of Infinite Fusion.');
 };
 
 // --- A fusion from the player's own game, for company
@@ -210,8 +280,16 @@ function progress(name, part) {
   const pc = Math.floor(part * 100);
   $('stepName').textContent = name.replace('Pokemon', 'Pokémon').replace('Pokedex', 'Pokédex');
   $('percent').textContent = pc + '%';
+  $('meter').classList.remove('wait');
   $('meter').setAttribute('aria-valuenow', pc);
   $('meter').firstElementChild.style.width = pc + '%';
+}
+
+// Something is happening, but there is no telling how much is left.
+function waiting(text) {
+  $('percent').textContent = text;
+  $('meter').classList.add('wait');
+  $('meter').removeAttribute('aria-valuenow');
 }
 
 let stop = null;  // rejects the conversion under way
@@ -277,11 +355,12 @@ function why(e) {
 }
 
 $('go').onclick = async () => {
-  const names = ['folderBtn', 'zipBtn', 'outBtn'];
-  for (const n of names) $(n).disabled = true;
+  for (const n of KEYS) $(n).disabled = true;
   $('cancel').disabled = false;
   show('running');
+  $('time').textContent = '0:00';
   progress('Starting', 0);
+  waiting('');
   mark(canPick ? 2 : 1);
   say('Converting your game. This takes about 10 minutes. Keep this tab open. You can use your computer for other things.');
   const t0 = Date.now();
@@ -310,10 +389,13 @@ $('go').onclick = async () => {
     clearInterval(clock);
     document.removeEventListener('visibilitychange', awake);
     if (lock) lock.release();
-    for (const n of names) $(n).disabled = false;
+    for (const n of KEYS) $(n).disabled = false;
   }
 };
-$('cancel').onclick = () => { if (stop) stop('cancelled'); };
+$('cancel').onclick = () => {
+  if (looking) stopLooking('Stopped. Pick your copy of Infinite Fusion to begin.');
+  else if (stop) stop('cancelled');
+};
 $('again').onclick = () => { show('ready'); refresh(); picked(); };
 addEventListener('beforeunload', (e) => { if (busy()) e.preventDefault(); });
 
