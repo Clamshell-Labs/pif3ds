@@ -1,0 +1,29 @@
+name: release-notes
+
+# Puts release-notes/VERSION.md on the release page of that version when the file changes
+# on main. It only edits the text: the release's files, tag and title stay as they are.
+on:
+  push:
+    branches: [main]
+    paths: ["release-notes/*.md"]
+
+permissions:
+  contents: read
+
+concurrency: release-notes
+
+jobs:
+  update:
+    permissions:
+      contents: write   # to edit the release text
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0   # to see which notes the push changed
+          persist-credentials: false
+      - name: Update the notes that changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: scripts/update-release-notes.sh "$BEFORE" "$GITHUB_SHA"

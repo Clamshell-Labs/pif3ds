@@ -7,6 +7,10 @@
 >
 > To release: on GitHub, Actions → release → Run workflow, and give a version like `0.1.0` (or push
 > a tag like `v0.1.0`). The workflow builds the files, then makes the tag and the release.
+>
+> Release notes: write `release-notes/0.1.0.md` on main before releasing. To change the notes of a
+> release that is out, edit that file on main: `release-notes.yml` puts it on the release page and
+> leaves the files alone. Text typed on the release page itself is replaced the next time the file changes.
 
 Status: **plan only** (2026-12-21). Milestone C5 in `docs/ON_DEVICE_CONVERTER.md`. Modelled on
 SV3DS and forge.store (see §3 of that doc).

@@ -3,7 +3,7 @@ name: release
 # To publish, run this workflow from the Actions tab with a version number, or push
 # a tag vMAJOR.MINOR.MICRO: the public CIA (our code only, never game data), its
 # update.json for the in-app updater, the Windows converter, checksums and an install QR code.
-# docs/SELF_UPDATE.md §2.
+# The release text is release-notes/VERSION.md, if there is one. docs/SELF_UPDATE.md §2.
 on:
   push:
     tags: ["v*.*.*"]
@@ -87,6 +87,11 @@ jobs:
           if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
             gh release upload "${{ steps.v.outputs.tag }}" $files --clobber
           else
+            notes="release-notes/${{ steps.v.outputs.version }}.md"
+            if [ ! -f "$notes" ]; then
+              notes=dist/default-notes.md
+              echo "Install pif3ds.cia (FBI or the QR code). Then convert your own copy of Infinite Fusion on a PC: see Convert and install in the README." > "$notes"
+            fi
             gh release create "${{ steps.v.outputs.tag }}" $files --target "$GITHUB_SHA" --title "PIF-3DS ${{ steps.v.outputs.version }}" \
-              --notes "Install pif3ds.cia (FBI or the QR code). Then convert your own copy of Infinite Fusion on a PC: see Convert and install in the README."
+              --notes-file "$notes"
           fi
