@@ -23,6 +23,7 @@ works at a domain's root or in a folder.
 | `clam.svg` | The Clamshell Labs logo, as the browser tab icon. The page has the same drawing inline. |
 | `viewer.js` | The 3DS and DNA Splicer in 3D (three.js) |
 | `phone.js`, `phone-frames.js` | The same scene for phones, played from pictures, and the script that makes them |
+| `share-image.js` | Makes the picture that link previews show |
 | `model/` | Their models. **Not covered by the repository's license:** see `model/LICENSE.txt`. The 3DS is non-commercial, so the site can't have ads or paid downloads. |
 | `convert/` | The web converter: page, web worker, and `web_main.cpp` around `src/convert` |
 | `fonts/` | PIF Sans and PIF Label, the converter page's own pixel fonts. The launch page uses Nunito (npm). |
@@ -40,5 +41,7 @@ not "in the repo", if the built site lives in a branch here. Point `SITE_ART` at
 - `converter.png` the web converter, ready to convert
 - `phone/` the 3DS opening, frame by frame, for phones: `node site/phone-frames.js` makes them from a finished
   build. Run it again when the 3D scene or its screens change.
+- `share-battle.jpg` the picture apps show for a link to the site: `node site/share-image.js` makes it from a
+  finished build. Give it a new name when it changes, as apps keep old ones.
 - `st0.webp` to `st4.webp` stills of the 3DS closed, opening, on the HOME Menu, on the title screen
   and in the game, for browsers without WebGL
