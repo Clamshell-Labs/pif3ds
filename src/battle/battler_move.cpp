@@ -1,7 +1,7 @@
 // PokeBattle_Battler move use: 007_Battler_UseMove, 008_Battler_UseMove_Targeting,
 // 009_Battler_UseMove_SuccessChecks and 010_Battler_UseMove_TriggerEffects,
-// for single battles. Disobedience, Instruct, Dancer, Snatch, Stance Change,
-// the Battle Arena/Palace hooks are out of scope.
+// Disobedience and the Battle Arena/Palace hooks are out of scope.
+#include <algorithm>
 #include <cstring>
 
 #include "battle/items.h"
@@ -26,6 +26,15 @@ bool Battler::process_turn(bool try_flee) {
     battle->displayf("{1} fled from battle!", this_name());
     battle->decision = 3;
     end_turn();
+    return true;
+  }
+  if (choice.kind == Choice::Shift) {
+    const int other = battle->side_size[index & 1] == 3 ? 2 + (index & 1) : index ^ 2;
+    battle->swap_battlers(index, other);
+    battle->displayf(battle->side_size[index & 1] == 2 ? "{1} moved across!" : "{1} moved to the center!", this_name());
+    begin_turn();
+    cancel_moves();
+    last_round_moved = battle->turn_count;
     return true;
   }
   if (choice.kind != Choice::UseMove) {
@@ -491,22 +500,23 @@ void Battler::find_targets(Move& m, Battler& user, TargetList& targets, int pre_
   Battler* pre = pre_target >= 0 ? &battle->battlers[pre_target] : nullptr;
   switch (mv::target(m, user)) {
     case Target::NearAlly:
-      add_target(targets, user, pre, m);  // no allies in singles
+      if (!add_target(targets, user, pre, m)) add_target_random(targets, user, true, m);
       break;
     case Target::UserOrNearAlly:
       if (!add_target(targets, user, pre, m, true, true)) add_target(targets, user, &user, m, true, true);
       break;
     case Target::UserAndAllies:
       add_target(targets, user, &user, m, true, true);
+      for (Battler& b : battle->battlers)
+        if (!b.fainted() && !b.opposes(user.index)) add_target(targets, user, &b, m, false, true);
       break;
     case Target::NearFoe:
     case Target::NearOther:
-      if (!add_target(targets, user, pre, m)) {
-        if (!(pre_target >= 0 && !user.opposes(pre_target))) add_target_random_foe(targets, user, m);
-      }
+      if (!add_target(targets, user, pre, m))
+        add_target_random(targets, user, pre_target >= 0 && !user.opposes(pre_target), m);
       break;
     case Target::RandomNearFoe:
-      add_target_random_foe(targets, user, m);
+      add_target_random(targets, user, false, m);
       break;
     case Target::AllNearFoes:
       for (Battler& b : battle->battlers)
@@ -514,9 +524,8 @@ void Battler::find_targets(Move& m, Battler& user, TargetList& targets, int pre_
       break;
     case Target::Foe:
     case Target::Other:
-      if (!add_target(targets, user, pre, m, false)) {
-        if (!(pre_target >= 0 && !user.opposes(pre_target))) add_target_random_foe(targets, user, m, false);
-      }
+      if (!add_target(targets, user, pre, m, false))
+        add_target_random(targets, user, pre_target >= 0 && !user.opposes(pre_target), m, false);
       break;
     case Target::AllFoes:
       for (Battler& b : battle->battlers)
@@ -536,13 +545,33 @@ void Battler::find_targets(Move& m, Battler& user, TargetList& targets, int pre_
   }
 }
 
-// pbChangeTargets (Spotlight, Follow Me and Rage Powder have no singles use)
+// pbChangeTargets
 void Battler::change_targets(Move& m, Battler& user, TargetList& targets) {
   if (battle->switching) return;
   if (mv::cannot_redirect(m)) return;
-  if (!target_can_target_one_foe(mv::target(m, user)) || targets.n != 1) return;
+  const Target td = mv::target(m, user);
+  if (!target_can_target_one_foe(td) || targets.n != 1) return;
+  const bool near_only = td != Target::Foe && td != Target::Other;
   Battler* prio[kMaxBattlers];
   const int n = battle->priority(prio, true);
+  // Spotlight, then Follow Me and Rage Powder: the lowest number wins.
+  for (const Effect e : {Spotlight, FollowMe}) {
+    Battler* drawn = nullptr;
+    int strength = 100;
+    for (int i = 0; i < n; ++i) {
+      Battler& b = *prio[i];
+      if (b.fainted() || b.effects[SkyDrop] >= 0) continue;
+      if (e == FollowMe && b.effects[RagePowder] && !user.affected_by_powder()) continue;
+      if (b.effects[e] == 0 || b.effects[e] >= strength) continue;
+      if (!b.opposes(user.index) || (near_only && !b.near(user))) continue;
+      drawn = &b;
+      strength = b.effects[e];
+    }
+    if (!drawn) continue;
+    targets.clear();
+    add_target(targets, user, drawn, m, near_only);
+    return;
+  }
   struct Draw {
     uint32_t ability;
     int type;
@@ -555,9 +584,10 @@ void Battler::change_targets(Move& m, Battler& user, TargetList& targets) {
       Battler& b = *prio[i];
       if (b.index == user.index || b.index == targets.b[0]->index) continue;
       if (!b.has_active_ability(d.ability)) continue;
+      if (near_only && !b.near(user)) continue;
       battle->show_ability_splash(b);
       targets.clear();
-      add_target(targets, user, &b, m, true);
+      add_target(targets, user, &b, m, near_only);
       battle->displayf("{1} took the attack!", b.this_name());
       battle->hide_ability_splash(b);
       break;
@@ -575,16 +605,14 @@ bool Battler::add_target(TargetList& targets, Battler& user, Battler* target, Mo
   return true;
 }
 
-// pbAddTargetRandomFoe
-void Battler::add_target_random_foe(TargetList& targets, Battler& user, Move& m, bool near_only) {
-  Battler* choices[kMaxBattlers];
+// pbAddTargetRandomAlly, pbAddTargetRandomFoe. Upstream's inner pbAddTarget
+// calls lose near_only and always want a near one.
+void Battler::add_target_random(TargetList& targets, Battler& user, bool ally, Move& m, bool) {
+  Battler* near[kMaxBattlers];
   int n = 0;
-  for (Battler& b : battle->battlers) {
-    if (!b.pokemon || b.fainted() || !b.opposes(user.index)) continue;
-    if (near_only && !user.near(b)) continue;
-    choices[n++] = &b;
-  }
-  if (n > 0) add_target(targets, user, choices[battle->random(n)], m, near_only);
+  for (Battler& b : battle->battlers)
+    if (!b.fainted() && b.index != user.index && b.opposes(user.index) != ally && user.near(b)) near[n++] = &b;
+  if (n > 0) add_target(targets, user, near[battle->random(n)], m);
 }
 
 // --- 009 ------------------------------------------------------------------------
@@ -628,8 +656,8 @@ bool Battler::can_choose_move(const Move& cm, bool command_phase, bool show, boo
     if (show) battle->displayf("{1} can't use the same move twice in a row due to the torment!", this_name());
     return false;
   }
-  Battler& o = battle->battlers[index ^ 1];
-  if (o.pokemon && !o.fainted() && o.effects[Imprison] && o.has_move(m.id)) {
+  for (const Battler& o : battle->battlers) {
+    if (o.fainted() || !o.opposes(index) || !o.effects[Imprison] || !o.has_move(m.id)) continue;
     if (show) battle->displayf("{1} can't use its sealed {2}!", this_name(), m.info.name);
     return false;
   }
@@ -1084,7 +1112,7 @@ void Battler::effects_after_move2(Battler& user, TargetList& targets, Move& m, i
     item_target_after_move(b, user, m, by_item);
   }
   if (by_item[user.index]) battle->mold_breaker = false;
-  if (by_item[0] || by_item[1]) {
+  if (std::find(by_item, by_item + kMaxBattlers, true) != by_item + kMaxBattlers) {
     n = battle->priority(prio, true);
     for (int i = 0; i < n; ++i)
       if (by_item[prio[i]->index]) prio[i]->effects_on_switch_in(true);

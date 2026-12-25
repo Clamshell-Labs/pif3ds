@@ -99,6 +99,7 @@ void Battler::abilities_on_switch_out() {
 
 // pbAbilitiesOnFainting: AbilityChangeOnBattlerFainting (Power of Alchemy,
 // Receiver) and AbilityOnBattlerFainting (Soul-Heart) are not in scope.
+// (Receiver, Power of Alchemy and Soul-Heart belong to no Pokémon in the game.)
 void Battler::abilities_on_fainting() {}
 
 // pbAbilitiesOnDamageTaken: AbilityOnHPDroppedBelowHalf (Emergency Exit,
@@ -110,6 +111,7 @@ bool Battler::abilities_on_damage_taken(int old_hp, int new_hp) {
   if (ability != "EMERGENCYEXIT"_h && ability != "WIMPOUT"_h) return false;
   if (effects[SkyDrop] >= 0) return false;
   if (battle->wild_battle()) {
+    if (opposes() && battle->side_battler_count(index) > 1) return false;
     if (!battle->can_run(index)) return false;
     battle->show_ability_splash(*this);
     battle->hide_ability_splash(*this);

@@ -401,7 +401,7 @@ void item_damage_user(Battler& user, Battler& target, Move& m, DamageMults& mult
     mults.base *= 1.2;
     return;
   }
-  if (is(type, gem_type(t, user.item))) {  // pbBattleGem; the pledge moves aren't in scope
+  if (is(type, gem_type(t, user.item)) && (m.code < 0x106 || m.code > 0x108)) {  // pbBattleGem: not for pledge moves
     user.effects[GemConsumed] = static_cast<int32_t>(user.item);
     mults.base *= 1.5;
     return;

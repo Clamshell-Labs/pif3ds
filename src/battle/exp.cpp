@@ -23,7 +23,8 @@ const char* to_word(int n) {
 void Battle::gain_exp() {
   if (!(internal_battle || exp_gain_forced) || !exp_gain) return;
   if (wild && all_fainted(1) && !all_fainted(0)) scene->wild_battle_success();
-  Pokemon* p1 = party[0];
+  const SideParty& p1 = party[0];
+  const int mine = team_start[0][1];  // a partner's Pokémon gain nothing
   for (Battler& b : battlers) {
     if (!b.pokemon || !opposes(b.index)) continue;
     if (b.participant_count == 0) continue;
@@ -31,24 +32,24 @@ void Battle::gain_exp() {
     int num_partic = 0;
     for (int k = 0; k < b.participant_count; ++k) {
       const int pi = b.participants[k];
-      if (pi < party_count[0] && able(p1[pi])) ++num_partic;
+      if (pi < mine && able(p1[pi])) ++num_partic;
     }
     const bool exp_all = peer && peer->has_item("EXPALL"_h);
-    bool share[kMaxParty] = {};
+    bool share[kMaxSideParty] = {};
     int sharers = 0;
-    for (int i = 0; i < party_count[0] && !exp_all; ++i) {
+    for (int i = 0; i < mine && !exp_all; ++i) {
       if (!able(p1[i])) continue;
       share[i] = data->item_hash(p1[i].item) == "EXPSHARE"_h || initial_items[0][i] == "EXPSHARE"_h;
       sharers += share[i];
     }
     if (num_partic > 0 || sharers > 0 || exp_all) {
-      for (int i = 0; i < party_count[0]; ++i) {
+      for (int i = 0; i < mine; ++i) {
         if (!able(p1[i]) || !(b.has_participant(i) || share[i])) continue;
         gain_evs_one(i, b);
         gain_exp_one(i, b, num_partic, share, sharers, exp_all);
       }
       bool told = false;
-      for (int i = 0; i < party_count[0] && exp_all; ++i) {
+      for (int i = 0; i < mine && exp_all; ++i) {
         if (!able(p1[i]) || b.has_participant(i)) continue;
         if (!told) display("Your party Pokémon in waiting also got Exp. Points!");
         told = true;
@@ -83,7 +84,7 @@ void Battle::gain_evs_one(int idx_party, Battler& defeated) {
 }
 
 // pbGainExpOne (SPLIT_EXP_BETWEEN_GAINERS and SCALED_EXP_FORMULA are on in gen 5)
-void Battle::gain_exp_one(int idx_party, Battler& defeated, int num_partic, const bool exp_share[kMaxParty], int sharers,
+void Battle::gain_exp_one(int idx_party, Battler& defeated, int num_partic, const bool exp_share[kMaxSideParty], int sharers,
                           bool exp_all, bool show_message) {
   Pokemon& pkmn = party[0][idx_party];
   mon::Species sp;

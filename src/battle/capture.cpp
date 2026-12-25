@@ -173,8 +173,8 @@ void Battle::return_unused_item(int idx) {
   if (battle_item_kept(choices[idx].item)) return;
   if (owned_by_player(idx)) {
     if (peer) peer->return_item(choices[idx].item);
-  } else if (foe_item_count < kMaxFoeItems) {
-    foe_items[foe_item_count++] = choices[idx].item;
+  } else if (const int team = owner_index(idx); opposes(idx) && foe_item_count[team] < kMaxFoeItems) {
+    foe_items[team][foe_item_count[team]++] = choices[idx].item;
   }
 }
 
@@ -203,7 +203,7 @@ void Battle::attack_phase_items() {
 // --- pbThrowPokeBall ---------------------------------------------------------------
 
 void Battle::throw_poke_ball(int idx, uint32_t ball) {
-  Battler* battler = opposes(idx) ? &battlers[idx] : &battlers[idx ^ 1];
+  Battler* battler = opposes(idx) ? &battlers[idx] : battlers[idx].direct_opposing(true);
   if (battler->fainted()) {
     for (Battler& b : battlers) {
       if (&b == battler || b.fainted() || !b.pokemon || opposes(b.index) != opposes(battler->index)) continue;
@@ -234,7 +234,7 @@ void Battle::throw_poke_ball(int idx, uint32_t ball) {
     case 3: display("Gah! It was so close, too!"); return;
     default: break;
   }
-  if (caught_count >= kMaxParty) return;  // cannot happen in singles
+  if (caught_count >= kMaxParty) return;
   // The caught Pokémon leaves the wild party (pbRemoveFromParty); the battler
   // keeps pointing at it for the EXP below, as upstream keeps the object.
   Pokemon& caught = caught_mons[caught_count++];

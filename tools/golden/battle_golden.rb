@@ -37,6 +37,7 @@ OptionParser.new do |o|
   o.on("--species LIST", Array, "every Pokémon is one of these or half of one (testing form changes)") { |v| opts[:species] = v }
   o.on("--items [LIST]", Array, "Pokémon hold items (three in four, any the battle knows, or one of LIST)") { |v| opts[:items] = v || [] }
   o.on("--trainers", "the exported trainers' parties (GameData::Trainer#to_trainer) instead of battles") { opts[:trainers] = true }
+  o.on("--sides", "battles of up to three on a side, with partners and pairs of trainers") { opts[:sides] = true }
   o.on("--ai", "the foe uses the game's AI (trainer types with three skill levels)") { opts[:ai] = true }
 end.parse!
 abort("usage: battle_golden.rb --game DIR --data data.pak --out FILE") unless opts[:game] && opts[:data] && opts[:out]
@@ -105,6 +106,7 @@ module PBDebug
   def self.log(*) = nil
 end
 def pbSEPlay(*) = nil  # fleeing plays a sound
+def pbGetTimeNow = Time.new(2000, 1, 1, 12, 0, 0)  # evolutions by day; the game's clock needs its graphics
 [GameData::Move, GameData::Ability, GameData::Item, GameData::Type, GameData::Species, GameData::TrainerType].each do |k|
   k.class_eval { def name = @real_name.dup.force_encoding(Encoding::UTF_8) }
 end
@@ -160,14 +162,17 @@ class GoldenScene < PokeBattle_DebugSceneNoLogging
   def pbHPChanged(b, old, _anim = false) = @log << "[hp #{b.index} #{old}->#{b.hp}]"
   def pbHitAndHPLossAnimation(targets) = targets.each { |t| @log << "[hp #{t[0].index} #{t[1]}->#{t[0].hp}]" }
   def pbShowAbilitySplash(b, *) = @log << "[ability #{b.index} #{b.abilityName}]"
-  def pbCommandMenu(idx, _first) = GoldenPolicy.command(@battle, idx, self)
+  def pbCommandMenu(idx, first) = GoldenPolicy.command(@battle, idx, self, first)
+  def pbChooseTarget(idx, target_data, _visible = nil) = GoldenPolicy.target(@battle, idx, target_data)
   attr_accessor :asked_turn
+
+  def asked = @asked ||= {}
   def pbDisplay(msg, *) = ($golden_items && @log << msg)
   def pbItemMenu(idx, _first)
     if (item = GoldenPolicy.item(@battle))
       use = GameData::Item.get(item).battle_use
       t = @battle.turnCount
-      party = @battle.pbParty(idx)
+      party = @battle.pbParty(idx)[0, @battle.pbTeamLengthFromBattlerIndex(idx)]
       target = case use
                when 1, 2, 6, 7 then t % party.length
                when 3, 8 then @battle.battlers[idx].pokemonIndex
@@ -177,9 +182,15 @@ class GoldenScene < PokeBattle_DebugSceneNoLogging
       return yield(item, use, target, move, self)
     end
     ball = GoldenPolicy.ball
-    yield(ball, GameData::Item.get(ball).battle_use, 1, -1, self) if ball
+    foe = @battle.battlers.find { |b| b&.opposes? && !b.fainted? }&.index || 1
+    yield(ball, GameData::Item.get(ball).battle_use, foe, -1, self) if ball
   end
-  def pbFightMenu(idx, _mega = false) = (yield GoldenPolicy.move_index(@battle, idx))
+
+  def pbFightMenu(idx, _mega = false)
+    return yield(-3) if @battle.pbCanShift?(idx) && (@battle.turnCount + idx) % 4 == 1
+    yield GoldenPolicy.move_index(@battle, idx)
+  end
+
   def pbPartyScreen(idx, _can_cancel = false) = (yield GoldenPolicy.replacement(@battle, idx), self)
   def pbForgetMove(_pkmn, _move) = 0
   def pbEXPBar(*) = nil
@@ -204,7 +215,18 @@ module GoldenPolicy
   # --catch, wild battles only: run every 7th round, throw a ball on every
   # third round or once the foe is at half HP or less, else fight. Asked a
   # second time in a round (the action was refused), fight.
-  def self.command(battle, idx, scene)
+  # --sides: a Pokémon changes with another every sixth round, and the second
+  # one goes back to the first one's choice every fifth.
+  def self.command(battle, idx, scene, first)
+    unless battle.singleBattle?
+      t = battle.turnCount
+      unless scene.asked[[t, idx]]
+        scene.asked[[t, idx]] = true
+        return -1 if !first && t % 5 == 3
+        new = replacement(battle, idx)
+        return 2 if (t + idx) % 6 == 4 && new >= 0 && battle.pbCanSwitch?(idx, new)
+      end
+    end
     if $golden_items && idx.zero? && battle.turnCount.odd? && scene.asked_turn != battle.turnCount
       return 0 unless item(battle)
       scene.asked_turn = battle.turnCount
@@ -234,6 +256,13 @@ module GoldenPolicy
 
   def self.ball = $golden_bag&.find { |b| $PokemonBag.pbQuantity(b).positive? }
 
+  # A move that picks one target: any it can hit, by the round.
+  def self.target(battle, idx, data)
+    return idx if data.num_targets != 1 || data.id == :RandomNearFoe
+    can = battle.battlers.select { |b| b && !b.fainted? && battle.pbMoveCanTarget?(idx, b.index, data) }.map(&:index)
+    can.empty? ? idx : can[(battle.turnCount + idx) % can.length]
+  end
+
   def self.replacement(battle, idx)
     battle.eachInTeamFromBattlerIndex(idx) do |pkmn, i|
       return i if pkmn.able? && !battle.pbFindBattler(i, idx)
@@ -251,7 +280,8 @@ module GoldenFoePolicy
       @battle.pbAutoChooseMove(idx)
     else
       @battle.pbRegisterMove(idx, i, false)
-      @battle.pbRegisterTarget(idx, @battle.battlers[idx].pbDirectOpposing(true).index)
+      b = @battle.battlers[idx]
+      @battle.pbRegisterTarget(idx, @battle.singleBattle? ? b.pbDirectOpposing(true).index : GoldenPolicy.target(@battle, idx, b.moves[i].pbTarget(b)))
     end
   end
 
@@ -358,7 +388,8 @@ _magic, _ver, _kind, count, toc_off = pak.unpack("a4vvVV")
 spec_off = count.times.map { |i| pak.byteslice(toc_off + (i * 16), 16).unpack("a4VVV") }.find { |r| r[0] == "SPEC" }&.at(1)
 abort("data.pak has no SPEC record") unless spec_off
 # Without the three-way fusions (60000 on), which never fuse further.
-SCOPE = pak.byteslice(spec_off, 2).unpack1("v").times.map { |i| pak.byteslice(spec_off + 4 + (i * 84), 2).unpack1("v") }.reject { |n| n >= 60_000 }
+SCOPE = pak.byteslice(spec_off, 2).unpack1("v").times.map { |i| pak.byteslice(spec_off + 4 + (i * 84), 2).unpack1("v") }.reject { |n| n >= 60_000 || (573..576).cover?(n) }
+# 573 to 576 are left out: the port gives their fusions another half of a name.
 
 # Building a fusion's species data (done many times per battle) draws rand(2)
 # three times to pick its wild held items. Those draws are not battle
@@ -573,6 +604,17 @@ opts[:count].times do |n|
   # Scenario contents come from gen; the battle itself from GoldenRng.
   wild = gen.rand(2).zero?
   sizes = [1 + gen.rand(3), wild ? 1 : 1 + gen.rand(3)]
+  if opts[:sides]
+    mode = wild ? %w[2v2 1v2 2v2 2v3 1v3 3v3][gen.rand(6)] : %w[2v2 1v2 2v2 2v1 1v3 3v3 2v2 3v2][gen.rand(8)]
+    small = mode !~ /3/
+    # Ally: a partner; pair: two trainers against the player.
+    ally = mode =~ /^2/ && gen.rand(2).zero?
+    pair = !wild && small && mode !~ /1$/ && gen.rand(2).zero?
+    teams = [ally ? [1 + gen.rand(3), 1 + gen.rand(3)] : [1 + gen.rand(4)],
+             if wild then [mode[2].to_i]
+             else pair ? [1 + gen.rand(3), 1 + gen.rand(3)] : [2 + gen.rand(3)] end]
+    sizes = teams.map(&:sum)
+  end
   pick = lambda do
     b = SCOPE[gen.rand(SCOPE.size)]
     hd = gen.rand(3).zero? ? 0 : SCOPE[gen.rand(SCOPE.size)]
@@ -601,10 +643,19 @@ opts[:count].times do |n|
   $game_player = Stub.new
   $Trainer = Player.new("Red", :POKEMONTRAINER_Red)
   parties = sizes.map { |k| Array.new(k) { pick.call } }
-  $Trainer.party = parties[0]
+  $Trainer.party = teams ? parties[0][0, teams[0][0]] : parties[0]
   # --ai: one trainer type per skill band (basic 16, high 36... see AI_TYPES).
   foe = wild ? nil : NPCTrainer.new("Mimi", opts[:ai] ? AI_TYPES[n % AI_TYPES.size] : :LASS)
-  foe&.party = parties[1]
+  foe&.party = teams ? parties[1][0, teams[1][0]] : parties[1]
+  partner = second = nil
+  if teams && teams[0][1]
+    partner = NPCTrainer.new("Gary", AI_TYPES[(n + 1) % AI_TYPES.size])
+    partner.party = parties[0][teams[0][0]..]
+  end
+  if teams && teams[1][1]
+    second = NPCTrainer.new("Ann", AI_TYPES[(n + 2) % AI_TYPES.size])
+    second.party = parties[1][teams[1][0]..]
+  end
   seed = gen.rand(1 << 31) | 1
   bag = []
   if opts[:catch] && wild
@@ -616,6 +667,11 @@ opts[:count].times do |n|
   next if opts[:only] && n != opts[:only]  # after every draw from gen, so scenario n is the same
   out.puts "scenario #{n} #{wild ? 'wild' : 'trainer'} #{seed}#{opts[:ai] ? ' ai' : ''}"
   out.puts "trainer #{foe.skill_level}|#{foe.trainer_type_name}|#{foe.full_name}" if foe && opts[:ai]
+  if teams
+    out.puts "sides #{mode[0]} #{mode[2]} #{partner ? teams[0][0] : 0} #{second ? teams[1][0] : 0}"
+    out.puts "partner #{partner.skill_level}|#{partner.trainer_type_name}|#{partner.full_name}" if partner
+    out.puts "second #{second.skill_level}|#{second.trainer_type_name}|#{second.full_name}" if second
+  end
   parties.each_with_index { |party, side| party.each { |p| out.puts mon_line(side, p, h) } }
   $PokemonStorage = mk(:PokemonStorage)
   $golden_catch = opts[:catch] && wild
@@ -633,9 +689,14 @@ opts[:count].times do |n|
   out.puts "begin"
   scene = GoldenScene.new
   $golden_log = scene.log
-  battle = PokeBattle_Battle.new(scene, parties[0], parties[1], $Trainer, foe)
+  battle = PokeBattle_Battle.new(scene, parties[0], parties[1], partner ? [$Trainer, partner] : $Trainer, second ? [foe, second] : foe)
+  if teams
+    battle.setBattleMode(mode)
+    battle.party1starts = partner ? [0, teams[0][0]] : [0]
+    battle.party2starts = second ? [0, teams[1][0]] : [0]
+  end
   battle.internalBattle = false
-  battle.items = [foe_items.dup] if foe_items
+  battle.items = second ? [foe_items.dup, foe_items.reverse] : [foe_items.dup] if foe_items
   if weather
     battle.defaultWeather = weather
     battle.wind_side = seed / 7 % 2

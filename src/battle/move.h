@@ -8,7 +8,7 @@
 // scope behave like PokeBattle_UnimplementedMove (status moves fail).
 namespace pif::battle {
 
-// Up to two targets in singles.
+// A move's targets, in the order it hits them.
 struct TargetList {
   Battler* b[kMaxBattlers] = {};
   int n = 0;

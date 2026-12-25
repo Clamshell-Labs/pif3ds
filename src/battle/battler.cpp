@@ -320,10 +320,23 @@ int Battler::encored_move_index() const {
   return -1;
 }
 
-Battler* Battler::direct_opposing(bool unfainted_only) {
-  Battler& b = battle->battlers[index ^ 1];
-  (void)unfainted_only;  // singles: the one opposing battler either way
-  return &b;
+// pbDirectOpposing: the first place across that anybody stands (or stood) in.
+// Asking for an unfainted one changes nothing: upstream falls back to the
+// same battler when the first one has fainted.
+Battler* Battler::direct_opposing(bool) const {
+  int order[3];
+  const int n = battle->opposing_indices(index, order);
+  for (int i = 0; i < n; ++i)
+    if (battle->battlers[order[i]].present) return &battle->battlers[order[i]];
+  return &battle->battlers[index ^ 1];
+}
+
+bool Battler::near(const Battler& o) const { return battle->near_battlers(index, o.index); }
+
+int Battler::ally_count() const {
+  int n = 0;
+  for (const Battler& b : battle->battlers) n += !b.fainted() && !b.opposes(index) && b.index != index;
+  return n;
 }
 
 // --- 002_Battler_Initialize ------------------------------------------------
@@ -544,11 +557,9 @@ void Battler::reset() {
 
 void Battler::update_participants() {
   if (fainted() || !battle->opposes(index)) return;
-  const Battler& b = battle->battlers[index ^ 1];
-  if (b.fainted() || !b.exists()) return;
-  for (int i = 0; i < participant_count; ++i)
-    if (participants[i] == b.pokemon_index) return;
-  participants[participant_count++] = b.pokemon_index;
+  for (const Battler& b : battle->battlers)
+    if (!b.fainted() && b.opposes(index) && !has_participant(b.pokemon_index))
+      participants[participant_count++] = b.pokemon_index;
 }
 
 // --- 003_Battler_ChangeSelf ------------------------------------------------
@@ -602,7 +613,8 @@ void Battler::faint(bool show_message) {
   set_status(Status::None);
   set_status_count(0);
   if (pokemon && battle->internal_battle) {
-    bool bad = battle->battlers[index ^ 1].exists() && battle->battlers[index ^ 1].level >= level + 30;
+    bool bad = false;
+    for (const Battler& b : battle->battlers) bad |= !b.fainted() && b.opposes(index) && b.level >= level + 30;
     // Pokemon#changeHappiness("faintbad" / "faint")
     const int range = pokemon->happiness / 100;
     const int gain = bad ? (range >= 2 ? -10 : -5) : -1;

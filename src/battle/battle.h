@@ -10,7 +10,7 @@
 
 // The battle engine: a port of Essentials v19.1 / Infinite Fusion's
 // PokeBattle_Battle, PokeBattle_Battler and PokeBattle_Move (Data/Scripts/
-// 011_Battle) for single battles. Names follow upstream so the two can be
+// 011_Battle) for battles of up to three a side. Names follow upstream so the two can be
 // read side by side; the method each function ports is named in a comment.
 // Random numbers are drawn in upstream's order (D-037): the golden test
 // (tools/golden/battle_golden.rb) replays the game's own engine with the
@@ -25,8 +25,10 @@ using mon::MoveInfo;
 using mon::Pokemon;
 using mon::Status;
 
-constexpr int kMaxBattlers = 2;  // singles: 0 = player, 1 = foe
+constexpr int kMaxBattlers = 6;  // even = the player's side, odd = the foe's; up to three on each
 constexpr int kMaxParty = mon::kPartySize;
+constexpr int kMaxTeams = 3;                      // trainers on one side
+constexpr int kMaxSideParty = 2 * kMaxParty;      // a side's teams, one after the other
 constexpr int kMsgBytes = 192;
 constexpr int kNameBytes = 32;
 
@@ -113,7 +115,7 @@ struct Move {
   bool power_boost = false;
   // Per-use state of subclasses (TwoTurnMove, Bide, Magnitude, Growth...).
   bool charging_turn = false, damaging_turn = true, power_herb = false;
-  int ext[32] = {};  // Conversion 2 lists types here (28 with the triple fusions' own)
+  int ext[48] = {};  // Conversion 2 lists types here (28 with the triple fusions' own)
   int ext_n = 0;
   bool exists() const { return id != kNone16 || confusion; }
   bool flag(char c) const { return (info.flags >> (c - 'a')) & 1; }
@@ -165,9 +167,10 @@ struct Battler {
   int32_t effects[kEffectCount] = {};
   Move moves[4];
   int move_count = 0;
+  bool present = false;  // a battler stands in this place (or stood there and left)
   bool fainted_ = false, captured = false;
   int turn_count = 0;
-  int participants[kMaxParty] = {};
+  int participants[kMaxSideParty] = {};
   int participant_count = 0;
   bool has_participant(int party_index) const {
     for (int k = 0; k < participant_count; ++k)
@@ -250,10 +253,11 @@ struct Battler {
   int encored_move_index() const;
   bool has_move(int move_id) const;
   bool has_move_function(uint16_t code) const;
-  Battler* direct_opposing(bool unfainted_only = false);
+  Battler* direct_opposing(bool unfainted_only = false) const;
   int own_side() const { return index & 1; }
   int opposing_side() const { return (index & 1) ^ 1; }
-  bool near(const Battler& o) const { return o.index != index; }  // singles: all others are near
+  bool near(const Battler& o) const;  // near?
+  int ally_count() const;             // eachAlly: unfainted ones on its side, without itself
   // --- 002_Battler_Initialize
   void init_blank();
   void initialize(Pokemon* p, int idx_party, bool baton_pass = false);
@@ -383,7 +387,8 @@ struct Battler {
   void change_targets(Move& m, Battler& user, TargetList& targets);
   bool add_target(TargetList& targets, Battler& user, Battler* target, Move& m, bool near_only = true,
                   bool allow_user = false);
-  void add_target_random_foe(TargetList& targets, Battler& user, Move& m, bool near_only = true);
+  // pbAddTargetRandomAlly / pbAddTargetRandomFoe
+  void add_target_random(TargetList& targets, Battler& user, bool ally, Move& m, bool near_only = true);
   bool process_move_hit(Move& m, Battler& user, TargetList& targets, int hit_num, bool skip_accuracy);
   void effects_on_making_hit(Move& m, Battler& user, Battler& target);
   void effects_after_move(Battler& user, TargetList& targets, Move& m, int num_hits);
@@ -471,12 +476,20 @@ class Scene {
   // pbWildBattleSuccess / pbTrainerBattleSuccess: the victory music starts.
   virtual void wild_battle_success() {}
   virtual void trainer_battle_success() {}
+  // pbShowOpponent: which of the trainers is about to speak.
+  virtual void show_opponent(int /*team*/) {}
+  // pbSwapBattlerSprites: two of a side have changed places.
+  virtual void swap_battlers(int /*a*/, int /*b*/) {}
   virtual void hide_capture_ball(int /*idx*/) {}
   virtual void ability_splash(const Battler& b) = 0;
   virtual void refresh() {}
   // Player choices. command: 0 fight, 1 bag, 2 party, 3 run.
-  virtual int command_menu(Battle& battle, int idx) = 0;
-  virtual int fight_menu(Battle& battle, int idx) = 0;   // move slot, -1 back
+  // first: nobody has been given an action this round yet; otherwise -1 goes
+  // back to the Pokémon before, and there is no running.
+  virtual int command_menu(Battle& battle, int idx, bool first) = 0;
+  virtual int fight_menu(Battle& battle, int idx) = 0;   // move slot, -1 back, -3 Shift (triples)
+  // pbChooseTarget, in battles larger than 1v1: a battler, or -1 for back.
+  virtual int choose_target(Battle& battle, int idx, Target target);
   virtual int party_screen(Battle& battle, int idx, bool can_cancel) = 0;  // party index or -1
   // pbMessage with choices: returns the choice, or cancel_value for B.
   virtual int choose(const char* /*msg*/, const char* const* /*options*/, int /*n*/, int cancel_value) {
@@ -502,6 +515,50 @@ class Ai {
 
 constexpr int kMaxFoeItems = 8;
 
+// A side's Pokémon: its trainers' teams one after the other (@party1/@party2).
+struct SideParty {
+  Pokemon* mon[kMaxSideParty] = {};
+  Pokemon& operator[](int i) const { return *mon[i]; }
+};
+
+// One T per place on the field. Ally Switch and Shift swap two of them; what
+// points at one keeps pointing at the same battler, as in Ruby.
+template <typename T>
+class Places {
+ public:
+  Places() { reset(); }
+  Places(const Places&) = delete;
+  Places& operator=(const Places&) = delete;
+  void reset() {
+    for (int i = 0; i < kMaxBattlers; ++i) at_[i] = &store_[i];
+  }
+  void swap(int a, int b) {
+    T* t = at_[a];
+    at_[a] = at_[b];
+    at_[b] = t;
+  }
+  T& operator[](int i) { return *at_[i]; }
+  const T& operator[](int i) const { return *at_[i]; }
+  template <typename U>
+  struct Iter {
+    T* const* p;
+    U& operator*() const { return **p; }
+    Iter& operator++() {
+      ++p;
+      return *this;
+    }
+    bool operator!=(const Iter& o) const { return p != o.p; }
+  };
+  Iter<T> begin() { return {at_}; }
+  Iter<T> end() { return {at_ + kMaxBattlers}; }
+  Iter<const T> begin() const { return {at_}; }
+  Iter<const T> end() const { return {at_ + kMaxBattlers}; }
+
+ private:
+  T store_[kMaxBattlers];
+  T* at_[kMaxBattlers];
+};
+
 struct Trainer {
   char name[24] = {};
   char type_name[24] = {};  // "Lass"
@@ -514,11 +571,21 @@ struct Trainer {
   int item_count = 0;
 };
 
+struct PriorityEntry {
+  Battler* b;
+  int speed, sub_pri, pri, random;
+};
+
 class Battle {
  public:
   // Sets up a battle; nothing is shown until start(). foe == nullptr: wild.
   void init(const MonData* data, Scene* scene, Ai* ai, Pokemon* party1, int n1, Pokemon* party2, int n2,
             const char* player_name, const Trainer* foe, uint32_t rng_seed);
+  // Before start(): a second trainer against the player, the player's partner,
+  // and how many Pokémon fight on each side (setBattleMode).
+  void add_opponent(const Trainer& foe, Pokemon* mons, int n);
+  void set_partner(const Trainer& ally, Pokemon* mons, int n);
+  void set_sides(int mine, int foes);
   int start();  // pbStartBattle: runs to the end, returns @decision
 
   // --- state (public, like upstream's attr_accessors)
@@ -526,15 +593,18 @@ class Battle {
   Scene* scene = nullptr;
   Ai* ai = nullptr;
   mon::Rng rng;
-  Battler battlers[kMaxBattlers];
-  Choice choices[kMaxBattlers];
-  Pokemon* party[2] = {};
+  Places<Battler> battlers;
+  Places<Choice> choices;
+  int side_size[2] = {1, 1};  // @sideSizes
+  SideParty party[2];
+  int team_count[2] = {1, 1};             // trainers on each side (1 for wild Pokémon)
+  int team_start[2][kMaxTeams + 1] = {};  // @party1starts/@party2starts, and the party's end
   int party_count[2] = {};
-  int party_order[2][kMaxParty] = {};
-  bool used_in_battle[2][kMaxParty] = {};
-  uint32_t initial_items[2][kMaxParty] = {};  // @initialItems: the party's items after the battle
-  uint32_t recycle_items[2][kMaxParty] = {};  // @recycleItems
-  bool belch[2][kMaxParty] = {};              // @belch
+  int party_order[2][kMaxSideParty] = {};
+  bool used_in_battle[2][kMaxSideParty] = {};
+  uint32_t initial_items[2][kMaxSideParty] = {};  // @initialItems: the party's items after the battle
+  uint32_t recycle_items[2][kMaxSideParty] = {};  // @recycleItems
+  bool belch[2][kMaxSideParty] = {};              // @belch
   int pickup_use = 0;                         // @nextPickupUse
   int32_t pos_effects[kMaxBattlers][kPosEffectCount] = {};
   int32_t side_effects[2][kSideEffectCount] = {};
@@ -546,9 +616,10 @@ class Battle {
   Terrain terrain = Terrain::None, default_terrain = Terrain::None;
   int terrain_duration = 0;
   bool wild = true;
-  Trainer opponent;
-  uint32_t foe_items[kMaxFoeItems] = {};  // @items: what the trainer carries
-  int foe_item_count = 0;
+  Trainer opponents[kMaxTeams];
+  Trainer partner;  // fights with the player when team_count[0] is 2
+  uint32_t foe_items[kMaxTeams][kMaxFoeItems] = {};  // @items: what each opponent carries
+  int foe_item_count[kMaxTeams] = {};
   char player_name[24] = {};
   int turn_count = 0;
   int decision = 0;
@@ -591,8 +662,21 @@ class Battle {
   bool wild_battle() const { return wild; }
   bool trainer_battle() const { return !wild; }
   bool opposes(int a, int b = 0) const { return (a & 1) != (b & 1); }
-  bool owned_by_player(int idx) const { return !opposes(idx); }
-  Pokemon* party_of(int idx) { return party[idx & 1]; }
+  int battler_slots() const;  // maxBattlerIndex + 1
+  bool single_battle() const { return side_size[0] == 1 && side_size[1] == 1; }
+  int owner_index(int idx) const;                        // pbGetOwnerIndexFromBattlerIndex
+  int team_of(int side, int idx_party) const;            // pbGetOwnerIndexFromPartyIndex
+  bool is_owner(int idx, int idx_party) const { return owner_index(idx) == team_of(idx & 1, idx_party); }
+  const Trainer* owner(int idx) const;  // null: the player, or nobody (wild)
+  bool owned_by_player(int idx) const { return !opposes(idx) && owner_index(idx) == 0; }
+  int opposing_indices(int idx, int out[3]) const;       // pbGetOpposingIndicesInOrder
+  bool near_battlers(int a, int b) const;                // nearBattlers?
+  bool move_can_target(int user, int target, Target t) const;  // pbMoveCanTarget?
+  int side_battler_count(int idx) const;                 // pbSideBattlerCount (unfainted)
+  void swap_battlers(int a, int b);                      // pbSwapBattlers, checks aside
+  bool can_swap_battlers(int a, int b) const;
+  bool can_shift(int idx) const;                         // pbCanShift?
+  const SideParty& party_of(int idx) const { return party[idx & 1]; }
   int party_size(int idx) const { return party_count[idx & 1]; }
   bool able(const Pokemon& p) const { return p.able(); }
   int able_count(int idx) const;
@@ -642,6 +726,7 @@ class Battle {
   bool auto_choose_move(int idx, bool show = true);
   bool register_move(int idx, int slot, bool show = true);
   void register_target(int idx, int target) { choices[idx].target = target; }
+  bool choose_target(int idx, const Move& m);  // pbChooseTarget
   void clear_choice(int idx);
   bool can_show_commands(int idx);
   bool can_show_fight_menu(int idx);
@@ -683,22 +768,27 @@ class Battle {
   bool on_active_one(Battler& b);
   void gain_exp();
   void gain_evs_one(int idx_party, Battler& defeated);
-  void gain_exp_one(int idx_party, Battler& defeated, int num_partic, const bool exp_share[kMaxParty], int sharers,
+  void gain_exp_one(int idx_party, Battler& defeated, int num_partic, const bool exp_share[kMaxSideParty], int sharers,
                     bool exp_all, bool show_message = true);
   void learn_move(int idx_party, uint16_t new_move);
   void judge();
   void gain_money();   // pbGainMoney
   void lose_money();   // pbLoseMoney
   void record_and_store_caught();  // pbRecordAndStoreCaughtPokemon
-  int max_level_in_team(int side) const;
+  int max_level_in_team(int side, int team) const;
+  int64_t prize_money() const;  // calculateMoneyGain
   bool can_run(int idx);
 
   // Scratch for pbThis and friends: a small ring of strings.
   char* scratch();
 
  private:
-  void start_battle_core();
-  void start_battle_send_out();
+  void add_team(int side, Pokemon* mons, int n);
+  void ensure_participants();
+  void start_battle_send_out(const int (&sent)[2][kMaxTeams][3], const int (&counts)[2][kMaxTeams]);
+  void eor_shift_distant_battlers();
+  void eor_future_sight(int idx);
+  void sort_priority(PriorityEntry* list, int n, bool only_speed) const;
   void battle_loop();
   void end_of_battle();
   void announce_weather();
@@ -708,14 +798,10 @@ class Battle {
   void eor_count_down_field(FieldEffect e, const char* msg);
   void eor_terrain();
 
-  struct PriorityEntry {
-    Battler* b;
-    int speed, sub_pri, pri, random;
-  };
   PriorityEntry priority_[kMaxBattlers];
   int priority_count_ = 0;
   bool priority_trick_room_ = false;
-  static constexpr int kScratchCount = 8;
+  static constexpr int kScratchCount = 16;
   char scratch_[kScratchCount][kMsgBytes] = {};
   int scratch_i_ = 0;
 };

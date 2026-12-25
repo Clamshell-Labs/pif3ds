@@ -37,6 +37,13 @@ int eff_calc(const Battle& b, int atk, int t1, int t2 = -1, int t3 = -1) {
   return m1 * m2 * m3;
 }
 
+// eachAlly
+template <typename F>
+void each_ally(Battler& user, F&& f) {
+  for (Battler& b : user.battle->battlers)
+    if (!b.fainted() && b.index != user.index && !b.opposes(user.index)) f(b);
+}
+
 // pbAbleNonActiveCount
 int able_non_active(Battle& battle, int idx) {
   int n = 0;
@@ -81,8 +88,9 @@ bool targets_multiple(Move& m, Battler& user) {
     if (b.fainted()) continue;
     switch (t) {
       case Target::UserAndAllies: if (!b.opposes(user.index)) ++n; break;
-      case Target::AllNearFoes: case Target::AllFoes: if (b.opposes(user.index)) ++n; break;
-      case Target::AllNearOthers: if (b.index != user.index) ++n; break;
+      case Target::AllNearFoes: if (b.opposes(user.index) && b.near(user)) ++n; break;
+      case Target::AllFoes: if (b.opposes(user.index)) ++n; break;
+      case Target::AllNearOthers: if (b.near(user)) ++n; break;
       case Target::AllBattlers: ++n; break;
       default: break;
     }
@@ -298,6 +306,10 @@ int rough_damage(Move& m, Battler& user, Battler& target, int skill, int base_dm
   if (skill >= kSkillMedium && user.ability_active()) ability_damage_user(user, target, m, mults, base_dmg, type);
   if (skill >= kSkillBest && !mold_breaker && target.ability_active())
     ability_damage_target(user, target, m, mults, base_dmg, type);
+  if (skill >= kSkillBest && !mold_breaker)
+    each_ally(target, [&](Battler& b) {
+      if (b.has_active_ability("FRIENDGUARD"_h)) mults.final_ *= 0.75;
+    });
   if (skill >= kSkillMedium && user.item_active() && user.item != "EXPERTBELT"_h && user.item != "LIFEORB"_h)
     item_damage_user(user, target, m, mults, base_dmg, type);
   if (skill >= kSkillBest && target.item_active() && target.item && !battle.item_is_berry(target.item))
@@ -361,13 +373,12 @@ int rough_damage(Move& m, Battler& user, Battler& target, int skill, int base_dm
     if (user.status == Status::Burn && mv::physical(m) && !user.has_active_ability("GUTS"_h)) mults.final_ /= 2;
     if (!mv::ignores_reflect(m) && !user.has_active_ability("INFILTRATOR"_h)) {
       const int32_t* side = battle.side_effects[target.own_side()];
-      // pbSideBattlerCount is 1 in singles
-      if (side[AuroraVeil] > 0)
-        mults.final_ /= 2;
-      else if (side[Reflect] > 0 && mv::physical(m))
-        mults.final_ /= 2;
-      else if (side[LightScreen] > 0 && mv::special(m))
-        mults.final_ /= 2;
+      if (side[AuroraVeil] > 0 || (side[Reflect] > 0 && mv::physical(m)) || (side[LightScreen] > 0 && mv::special(m))) {
+        if (battle.side_battler_count(target.index) > 1)
+          mults.final_ *= 2 / 3.0;
+        else
+          mults.final_ /= 2;
+      }
     }
     if (target.effects[Minimize] && mv::tramples_minimize(m, 2)) mults.final_ *= 2;
   }
@@ -939,7 +950,9 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
       }
       break;
     case 0x151: score += (target.stages[kAtk] + target.stages[kSpAtk]) * 5; break;
-    case 0x15A: if (target.status == Status::Burn) score -= 40; break;
+    case 0x15A:
+      if (target.status == Status::Burn) score += target.opposes(user.index) ? -40 : 40;
+      break;
     case 0x160:  // Strength Sap
       if (target.stages[kAtk] <= -6) {
         score -= 90;
@@ -1262,7 +1275,9 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
     case 0x06F:
       if (target.hp <= user.level) score += 30;
       break;
-    case 0x074: break;  // no allies in singles
+    case 0x074:
+      each_ally(target, [&](Battler& b) { score += b.near(target) ? 10 : 0; });
+      break;
     case 0x078:
       if (skill >= kSkillHigh && no_inner_focus_no_sub(target)) score += 30;
       break;
@@ -1272,15 +1287,19 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
     case 0x081: case 0x084:
       if (rough_stat(target, kSpeed, skill) > rough_stat(user, kSpeed, skill)) score += 30;
       break;
-    case 0x082: break;  // one opposing battler
-    case 0x083: break;  // no allies
+    case 0x082:
+      if (battle.side_battler_count(user.index ^ 1) > 1) score += 20;
+      break;
+    case 0x083:
+      if (skill >= kSkillMedium) each_ally(user, [&](Battler& b) { score += b.has_move(m.id) ? 20 : 0; });
+      break;
     case 0x093:
       if (user.effects[Rage]) score += 25;
       break;
     case 0x096:
       if (!battle.item_is_berry(user.item) || !user.item_active()) score -= 90;
       break;
-    case 0x09C: score -= 90; break;  // no ally
+    case 0x09C: score += user.ally_count() > 0 ? 30 : -90; break;
     case 0x09D:
       if (user.effects[MudSport]) score -= 90;
       break;
@@ -1509,6 +1528,13 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
       else if (target.hp < target.totalhp / 2 && target.effects[Substitute] == 0) score += 60;
       break;
     case 0x0E3: case 0x0E4: score -= 70; break;
+    case 0x16F:  // Pollen Puff
+      if (target.opposes(user.index)) break;
+      if (target.hp == target.totalhp || (skill >= kSkillMedium && !target.can_heal()))
+        score -= 90;
+      else
+        score += 50 - target.hp * 100 / target.totalhp;
+      break;
     case 0x115:  // Focus Punch
       if (target.effects[HyperBeam] > 0) score += 50;
       if (target.hp <= target.totalhp / 2) score -= 35;
@@ -1536,7 +1562,13 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
       break;
     case 0x137: case 0x15C: {  // Magnetic Flux, Gear Up (sic: only once both stats are full)
       const BStat s1 = m.code == 0x137 ? kDef : kAtk, s2 = m.code == 0x137 ? kSpDef : kSpAtk;
-      score -= at_max(user, s1) && at_max(user, s2) ? (user.stages[s1] + user.stages[s2]) * 10 : 90;
+      bool has_effect = at_max(user, s1) && at_max(user, s2);
+      each_ally(user, [&](Battler& b) {
+        if (at_max(b, s1) && at_max(b, s2)) return;
+        has_effect = true;
+        score -= (b.stages[s1] + b.stages[s2]) * 10;
+      });
+      score -= has_effect ? (user.stages[s1] + user.stages[s2]) * 10 : 90;
       break;
     }
     case 0x13A: score += fdiv((target.stages[kAtk] + target.stages[kSpAtk]) * 10, 2); break;
@@ -1617,7 +1649,9 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
     case 0x162:
       if (!user.has_type(t.FIRE)) score -= 90;
       break;
-    case 0x16A: score -= 90; break;  // no ally
+    case 0x16A:
+      if (target.ally_count() == 0) score -= 90;
+      break;
     case 0x16D:  // Shore Up
       if (user.hp == user.totalhp || (skill >= kSkillMedium && !user.can_heal())) {
         score -= 90;
@@ -2051,7 +2085,9 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
         score -= user.hp * mult * 2 / user.totalhp;
       }
       break;
-    case 0x117: score -= 90; break;  // no ally
+    case 0x117:
+      if (user.ally_count() == 0) score -= 90;
+      break;
     case 0x119:
       if (user.effects[MagnetRise] > 0 || user.effects[Ingrain] || user.effects[SmackDown]) score -= 90;
       break;
@@ -2123,23 +2159,6 @@ double move_score_damage(double score, Move& m, Battler& user, Battler& target, 
   return score + static_cast<int>(pct);
 }
 
-// pbMoveCanTarget?
-bool move_can_target(int user, int target, Target t) {
-  if (target_num_targets(t) == 0) return false;
-  const bool opp = (user & 1) != (target & 1);
-  const bool near = user != target;
-  switch (t) {
-    case Target::NearAlly: return !opp && near;
-    case Target::UserOrNearAlly: return user == target || (!opp && near);
-    case Target::UserAndAllies: return !opp;
-    case Target::NearFoe: case Target::RandomNearFoe: case Target::AllNearFoes: return opp && near;
-    case Target::Foe: case Target::AllFoes: return opp;
-    case Target::NearOther: case Target::AllNearOthers: return near;
-    case Target::Other: return user != target;
-    default: return true;
-  }
-}
-
 struct MoveChoice {
   int idx, score, target;
 };
@@ -2152,7 +2171,7 @@ void register_move_trainer(Battle& battle, Battler& user, int idx_move, MoveChoi
   if (nt > 1) {
     int total = 0;
     for (Battler& b : battle.battlers) {
-      if (b.fainted() || !move_can_target(user.index, b.index, t)) continue;
+      if (b.fainted() || !battle.move_can_target(user.index, b.index, t)) continue;
       const int s = TrainerAi::move_score(battle, m, user, b, skill);
       total += b.opposes(user.index) ? s : -s;
     }
@@ -2164,7 +2183,7 @@ void register_move_trainer(Battle& battle, Battler& user, int idx_move, MoveChoi
     const bool targets_foe = target_can_target_one_foe(t);
     int best = -1, best_target = -1;
     for (Battler& b : battle.battlers) {
-      if (b.fainted() || !move_can_target(user.index, b.index, t)) continue;
+      if (b.fainted() || !battle.move_can_target(user.index, b.index, t)) continue;
       if (targets_foe && !b.opposes(user.index)) continue;
       const int s = TrainerAi::move_score(battle, m, user, b, skill);
       if (s > 0 && s > best) best = s, best_target = b.index;  // sort! by score, first of the best
@@ -2175,7 +2194,8 @@ void register_move_trainer(Battle& battle, Battler& user, int idx_move, MoveChoi
 
 int owner_skill(Battle& battle, int idx) {
   if (battle.wild_battle() && battle.opposes(idx)) return 0;
-  return battle.opponent.skill;
+  const Trainer* t = battle.owner(idx);
+  return t ? t->skill : 0;
 }
 
 // pbEnemyShouldWithdrawEx?
@@ -2233,14 +2253,14 @@ bool should_withdraw(Battle& battle, int idx, bool force_switch) {
   }
   {
     Battler& opp = *battler.direct_opposing();
-    if (!opp.fainted() && skill >= kSkillHigh) {
+    if (battle.side_size[idx & 1 ? 0 : 1] == 1 && !opp.fainted() && skill >= kSkillHigh) {
       if (opp.effects[HyperBeam] > 0 || (opp.has_active_ability("TRUANT"_h) && opp.effects[Truant]))
         if (ai_random(battle, 100) < 80) should = false;
     }
   }
   if (battler.effects[PerishSong] == 1) should = true;
   if (!should) return false;
-  int list[kMaxParty];
+  int list[kMaxSideParty];
   int n = 0;
   for (int i = 0; i < battle.party_size(idx); ++i) {
     if (!battle.can_switch(idx, i)) continue;
