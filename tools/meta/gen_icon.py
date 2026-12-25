@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build meta/icon.png: the 48x48 HOME Menu icon.
 
-The same original splicer model as the banner (tools/meta/splicer.py), drawn at
+The code-drawn splicer (tools/meta/splicer.py, not the banner's model), drawn at
 the item icon's 45-degree angle and posterised to hand-picked 3-step ramps with a
 1 px outline, over a Fusion Lab teal tile, with "PIF-3DS" in a 5x7 pixel face.
 Everything sits on one 1x pixel grid (no scaling).

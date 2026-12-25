@@ -125,6 +125,7 @@ art. The published site shows a few credited screenshots. [How to build it](site
 - [Getting the official game files](docs/GETTING_GAME_FILES.md)
 - [Security of the Windows converter](docs/PC_CONVERTER_SECURITY.md)
 - [Development](docs/DEVELOPMENT.md): building from source, tests and code layout
+- [AI use disclosure](AI_DISCLOSURE.md): most of the code is written with AI, and how it's checked
 - [Design decisions](docs/DECISIONS.md), [file formats](docs/FORMATS.md) and
   [findings about the original game](docs/FINDINGS.md)
 

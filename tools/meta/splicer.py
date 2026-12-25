@@ -1,4 +1,6 @@
-"""Original low-poly DNA Splicer model, shared by the HOME Menu banner and the icon.
+"""Low-poly DNA Splicer drawn by code, for the placeholder icon only.
+
+The HOME Menu banner uses the hand-made model in meta/splicer_model.gltf instead.
 
 Modelled from scratch here (no game files), after the item's look across its
 appearances: a twisted, three-sided spike with rounded corners, tapering to a

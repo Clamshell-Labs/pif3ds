@@ -120,7 +120,7 @@ tools/docker   toolchain image
 tools/audit    Phase 0 data-audit scripts (Ruby)
 tools/ci       CI checks (CIA exheader)
 tools/meta     generator for the placeholder icon/banner in meta/
-meta/          RSF, icon, banner (original placeholder art)
+meta/          RSF, 3D splicer model, placeholder icon and banner
 docs/          guides, FINDINGS, FEASIBILITY, DECISIONS, FORMATS
 ```
 
