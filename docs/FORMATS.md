@@ -40,6 +40,7 @@ reads both forms (`platform::read_pack_file`); the Ruby exporter writes plain pa
 | `ITMN` | Items: `u16 count, u16 reserved`, then `count` × 16: `u32 symbol hash, u32 name offset, u32 plural offset, u16 id_number, u8 pocket, u8 reserved`, sorted by hash; then the strings. |
 | `ITMD` | Item details in `ITMN` order: `u16 count, u16 0`, then `count` × 12: `u32 description offset, u32 price, u8 field_use, u8 battle_use, u8 type, u8 0`, then the descriptions. Optional (older packs: no descriptions, price 0). |
 | `QUST` | Quests from `Quests.rb` and `TRQuests.rb`, sorted by id hash: `u16 count, u16 0`, then `count` × 16: `u32 id hash, u32 name offset, u32 description offset, u8 kind` (0 hotel, 1 field, 2 legendary, 3 Team Rocket, 4 main), `u8 0 × 3`; then the strings. |
+| `QSTL` | What the quest log adds, in `QUST`'s order: `u16 count, u16 0`, then `count` × 12: `u32 place offset, u32 PICT name hash` (`quest/<sheet>`, 0 = none), `u8 frame width, u8 frame height` (at half size, 4 × 4 frames), `u16 0`; then the places. |
 | `LRNM` | Who can be taught what: `u16 rows, u16 species, u16 machines, u16 0`; per TM/HM (sorted by item hash) `u32 item hash, u16 row, u16 0`; per row (a move, in `MOVE` order) `u16 MOVE index, u16 0` and one bit per `SPEC` entry, padded to 4 bytes. A bit is set if the species has the move as a tutor, egg or level-up move. |
 | `GART` | The Game Corner's images (D-075), halved from the game's: `u16 count, u16 0`, then per image `u32 offset, u16 width, u16 height`, in the order of `ui::Art` (`src/ui/painter.h`). At the offset: `u16 colours, u16 0`, the palette as RGBA8, then `width × height` palette indices, padded to 4. Left out when an image is missing. |
 | `WTHR` | The weather's particles and the sandstorm's tile (D-090), laid out like `GART`, in the order of `world::WeatherArt` (`src/world/weather.h`). Left out when a picture is missing. |
@@ -202,14 +203,15 @@ files, copied as they are (D-065): Ogg Vorbis, MP3, or WAV (PCM 8/16/24-bit or M
 decoded by `src/audio/decoder.cpp`. The Ruby exporter without `--audio-raw` transcodes to Ogg
 Vorbis with ffmpeg instead. Every track loops from the start, as RPG Maker XP does.
 
-A sound's key is FNV-1a of `"<cat>/<name>"`: `cat` is `bgm`, `me`, `se` or `cry`, and `name` is the
+A sound's key is FNV-1a of `"<cat>/<name>"`: `cat` is `bgm`, `me`, `se`, `cry` or `bgs`, and `name` is the
 name as the game plays it without directories or extension, ASCII lower-cased (`bgm/pallet town`).
 Cries use the species id number (`cry/25`), and a fusion cries with its head's cry.
 
 | Record | Layout |
 |---|---|
-| `AIDX` | `u16 count, u16 0`, then `count` × 16 sorted by key: `u32 key`, `u32 offset` into `ADAT`, `u32 size`, `u8 category` (0 BGM, 1 ME, 2 SE, 3 cry), `u8 codec` (0 Ogg Vorbis, 1 MP3, 2 WAV, from the file's first bytes), `u16 0`. |
+| `AIDX` | `u16 count, u16 0`, then `count` × 16 sorted by key: `u32 key`, `u32 offset` into `ADAT`, `u32 size`, `u8 category` (0 BGM, 1 ME, 2 SE, 3 cry, 4 BGS), `u8 codec` (0 Ogg Vorbis, 1 MP3, 2 WAV, from the file's first bytes), `u16 0`. |
 | `AMAP` | `u16 count, u16 0`, then per map 12 bytes: `u16 map id`, `u8 autoplay`, `u8 volume`, `u8 pitch`, `u8 0`, `u16 0`, `u32 BGM key` (0 = none). |
+| `ABGS` | The maps that start a background sound (autoplay BGS), laid out like `AMAP`: key 0 silences it. Maps that aren't listed leave it alone. |
 | `ATRN` | `u16 count, u16 0`, then per trainer type 8 bytes: `u32 type symbol hash`, `u32 battle BGM key`. |
 | `ADEF` | `u32` keys in `audio::Default` order: wild BGM, trainer BGM, wild victory, trainer victory, leader victory, capture ME, evolution BGM, evolution ME, cursor SE, decision SE, cancel SE, buzzer SE, save SE, heal ME, item ME, title BGM (IF's GenOneStyle title track), credits BGM (`Scene_Credits::BGM`), surf BGM, bicycle BGM. 0 = none; older packs end earlier. |
 | `ADAT` | The sound files, 4-byte aligned. Last in the file. |
@@ -261,8 +263,9 @@ Little-endian. Header (16 bytes): `"PIFS"`, `u16 version` (1), `u16 0`, `u32 pay
 | `PCBX` | `u16 n` × (`u16 slot` (box × 30 + index, below 1,200: 40 boxes since D-103, 8 before), Pokémon) |
 | `BOXN` | `u8` box shown last, `u8 n` × (`u8 box`, name) for the boxes the player renamed. Older saves have none: box 1 and "Box N" |
 | `DEX ` | `u32 n` × `u32 species id` seen, then the same for owned (fusion ids included) |
+| `LRND` | Empty. The save's Pokémon carry their learned moves (D-117); without it they are given the moves they know. |
 
-A Pokémon is 106 bytes: `u16 body, head`, `u8 level, nature, gender (bits 2-6: Hidden Power type + 1, bit 7: an egg), happiness`, `u32 exp, personal_id, owner_id`, `u8 iv[6], ev[6]`, `u16 ability`, `u8 ability_index, shiny`, `u16 moves[4]`, `u8 pp[4], pp_ups[4]`, `u16 hp`, `u16 stats[6]`, `u8 status, status_count`, `u16 item, obtain_map`, `u8 obtain_level, ball`, `u32 body_exp, head_exp`, `char nickname[24]`.
+A Pokémon is 106 bytes: `u16 body, head`, `u8 level, nature, gender (bits 2-6: Hidden Power type + 1, bit 7: an egg), happiness`, `u32 exp, personal_id, owner_id`, `u8 iv[6], ev[6]`, `u16 ability`, `u8 ability_index`, `u8 shiny (bit 0: shiny, bit 6: learned moves follow, bit 7: a sprite pick follows)`, `u16 moves[4]`, `u8 pp[4], pp_ups[4]`, `u16 hp`, `u16 stats[6]`, `u8 status, status_count`, `u16 item, obtain_map`, `u8 obtain_level, ball`, `u32 body_exp, head_exp`, `char nickname[24]`, then for eggs `u16` steps, with bit 7 `u8` sprite pick, and with bit 6 `u8` count and that many `u16` moves it once knew.
 
 ## wear.pak (kind 6)
 

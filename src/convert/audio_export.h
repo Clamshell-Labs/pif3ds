@@ -23,7 +23,7 @@ class AudioExport {
       : game_(game), maps_(std::move(maps)), trainer_types_(std::move(trainer_types)), species_(std::move(species)),
         refs_(refs) {}
 
-  // Adds the AIDX/AMAP/ATRN/ADEF/ADAT records, in pack order (ADAT streams
+  // Adds the AIDX/AMAP/ABGS/ATRN/ADEF/ADAT records, in pack order (ADAT streams
   // from the game files when the pack is written).
   bool build(PackWriter* out);
 

@@ -88,6 +88,7 @@ ui::Result StartMenuScreen::update(ui::Ui& ui) {
                                {kPartyId, "Pok\xC3\xA9mon", Action::Party, info_.party == 0, 0x38B858FFu},
                                {kBagId, "Bag", Action::Bag, false, 0xF0B030FFu},
                                {kMapId, "Map", Action::Map, !info_.town_map, 0x30A0A8FFu},
+                               {kQuestsId, "Quests", Action::Quests, !info_.quests, 0xD06890FFu},
                                {kSaveId, "Save", Action::Save, false, 0x4888D8FFu},
                                {kOptionsId, "Options", Action::Options, false, 0x687880FFu},
                                {kQuitId, "Quit game", Action::None, false, 0xE04848FFu},

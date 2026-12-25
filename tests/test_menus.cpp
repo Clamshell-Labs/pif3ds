@@ -29,6 +29,7 @@
 #include "screens/fusion.h"
 #include "mon/item_effects.h"
 #include "screens/summary.h"
+#include "screens/trade.h"
 #include "test.h"
 #include "ui/touch.h"
 
@@ -153,6 +154,53 @@ PIF_TEST(party_screen_switches_and_opens_summary) {
   PIF_EXPECT_EQ(dr.stack.empty(), true);
 }
 
+// Change moves: offered once a move was forgotten, and what it forgot comes back.
+PIF_TEST(party_changes_to_forgotten_moves) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  mon::Rng rng;
+  mon::Pokemon a;
+  mon::create_pokemon(d, 1, 9, 1, rng, &a);
+  const uint16_t first = a.moves[0];
+  uint16_t other = mon::kNone16;
+  for (uint16_t m = 0; m < d.move_total() && other == mon::kNone16; ++m)
+    if (mon::can_teach(d, a, m) == mon::TeachCheck::Ok) other = m;
+  if (first == mon::kNone16 || other == mon::kNone16) return;
+  static mon::Party party;
+  party = mon::Party{};
+  party.add(a);
+  static screens::PartyScreen scr;
+  scr.open(&d, &party, nullptr, nullptr, "Red", 1);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  dr.tap(screens::PartyScreen::card_rect(0));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Change moves"), false);
+  dr.step(Act::Cancel);
+  mon::teach_move(d, &party.mons[0], other, 0);
+  PIF_EXPECT_EQ(static_cast<int>(party.mons[0].learned_n), 1);
+  dr.tap(screens::PartyScreen::card_rect(0));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Change moves"), true);
+  dr.tap(screens::PartyScreen::change_rect(1));
+  PIF_EXPECT_EQ(dr.stack.size(), 2);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Remember which move?"), true);
+  dr.step(Act::Confirm);  // the only move
+  dr.step();
+  dr.step(Act::Confirm);  // Yes, or the first of four
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("learned"), true);
+  bool knows = false;
+  for (uint16_t m : party.mons[0].moves) knows |= m == first;
+  PIF_EXPECT_EQ(knows, true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.size(), 1);
+}
+
 PIF_TEST(bag_uses_a_potion_on_the_chosen_pokemon) {
   static std::vector<uint8_t> bytes;
   PackView pack;
@@ -205,6 +253,153 @@ PIF_TEST(bag_uses_a_potion_on_the_chosen_pokemon) {
   dr.step(Act::Cancel);
   dr.step(Act::Cancel);
   PIF_EXPECT_EQ(dr.stack.empty(), true);
+}
+
+PIF_TEST(bag_sorts_a_pocket_and_tosses) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  static world::ScriptData sd;
+  sd.load(pack);
+  static world::GameState gs;
+  gs = world::GameState{};
+  const uint32_t oran = symbol_hash("ORANBERRY"), left = symbol_hash("LEFTOVERS"), ball = symbol_hash("POKEBALL");
+  gs.add_item(oran, 5);
+  gs.add_item(ball, 2);
+  gs.add_item(left, 9);
+  static screens::PartyScreen party;
+  static screens::BagScreen bag;
+  bag.open(&gs, &sd, &d, &party, nullptr);
+  PIF_EXPECT_EQ(bag.shown(), 2);
+  Driver dr;
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  auto sort = [&](int downs) {
+    dr.tap(screens::BagScreen::button_rect(1));
+    dr.step();
+    PIF_EXPECT_EQ(dr.p.has("How to sort?"), true);
+    for (int i = 0; i < downs; ++i) dr.step(Act::Down);
+    dr.step(Act::Confirm);
+    dr.step();
+  };
+  sort(0);  // by name
+  PIF_EXPECT_EQ(bag.selected_item(), left);
+  PIF_EXPECT_EQ(gs.item_quantity(left), 9);
+  PIF_EXPECT_EQ(gs.item_quantity(oran), 5);
+  PIF_EXPECT_EQ(gs.item_quantity(ball), 2);
+  sort(0);  // again: the other way round
+  PIF_EXPECT_EQ(bag.selected_item(), oran);
+  sort(1);  // by quantity
+  PIF_EXPECT_EQ(bag.selected_item(), oran);
+  sort(1);
+  PIF_EXPECT_EQ(bag.selected_item(), left);
+  // Toss 3 of the 9: Up twice, then Toss and Yes.
+  dr.tap(screens::BagScreen::button_rect(3));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Toss out how many?"), true);
+  dr.step(Act::Up);
+  dr.step(Act::Up);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Is it OK to throw away"), true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Threw away 3"), true);
+  PIF_EXPECT_EQ(gs.item_quantity(left), 6);
+}
+
+PIF_TEST(a_trade_plays_through) {
+  using T = screens::TradeScreen;
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  mon::Rng rng;
+  static mon::Pokemon mine, theirs;
+  mon::create_pokemon(d, 1, 9, 77, rng, &mine);
+  mon::create_pokemon(d, 2, 9, 5, rng, &theirs);
+  std::snprintf(theirs.nickname, sizeof theirs.nickname, "Pidge");
+  static std::vector<T::Sound> sounds;
+  sounds.clear();
+  static T scr;
+  scr.open(&d, &mine, &theirs, "Red", 77, "Mimi", nullptr, [](T::Sound s, void*) { sounds.push_back(s); }, nullptr);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("ID: 00077   OT: Red"), true);
+  dr.tap(160, 120);
+  PIF_EXPECT_EQ(scr.step() == T::Step::Send, true);
+  for (int i = 0; i < T::kSendFrames; ++i) dr.step(Act::Confirm);  // buttons don't skip it
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("For Red's Leafo,"), true);
+  PIF_EXPECT_EQ(dr.p.has("Mimi sends Pidge."), true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Mimi bids farewell to Pidge."), true);
+  dr.step(Act::Confirm);
+  for (int i = 0; i < T::kReceiveFrames; ++i) dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("NN: Pidge   OT: Mimi"), true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Take good care of Pidge."), true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  const std::vector<T::Sound> want = {T::Sound::Start, T::Sound::Recall, T::Sound::Absorb, T::Sound::Drop, T::Sound::Drop,
+                                      T::Sound::Drop, T::Sound::Drop, T::Sound::Recall, T::Sound::Cry, T::Sound::End};
+  PIF_EXPECT_EQ(sounds == want, true);
+  // The picture is whole at the start and the end, and gone in between.
+  PIF_EXPECT_EQ(T::sending(0).window, 96);
+  PIF_EXPECT_EQ(T::sending(T::kSendFrames - 1).window, 0);
+  PIF_EXPECT_EQ(T::receiving(0).window, 0);
+  PIF_EXPECT_EQ(T::receiving(T::kReceiveFrames - 1).window, 96);
+}
+
+PIF_TEST(quest_log_lists_quests_and_shows_who_gave_them) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static world::ScriptData sd;
+  sd.load(pack);
+  world::ScriptData::QuestInfo info;
+  PIF_EXPECT_EQ(sd.quest_info(symbol_hash("pewter_1"), &info), true);
+  PIF_EXPECT_EQ(std::strcmp(info.place, "Pewter City"), 0);
+  PIF_EXPECT_EQ(info.picture, symbol_hash("quest/npc"));
+  PIF_EXPECT_EQ(static_cast<int>(info.frame_w), 8);  // 64 x 96, half size
+  PIF_EXPECT_EQ(static_cast<int>(info.frame_h), 12);
+  PIF_EXPECT_EQ(sd.quest_info(symbol_hash("0"), &info), true);  // its sheet is missing
+  PIF_EXPECT_EQ(info.picture, 0u);
+  PIF_EXPECT_EQ(static_cast<int>(info.kind), static_cast<int>(world::ScriptData::kRocketQuest));
+  static world::GameState gs;
+  gs = world::GameState{};
+  gs.quests[0] = {symbol_hash("pewter_1"), false};
+  gs.quests[1] = {symbol_hash("0"), true};
+  gs.quest_count = 2;
+  gs.add_item(symbol_hash("NOTEBOOK"), 1);
+  static screens::PartyScreen party;
+  static screens::BagScreen bag;
+  static screens::QuestLogScreen log;
+  bag.open(&gs, &sd, nullptr, &party, nullptr);
+  bag.set_quest_log(&log);
+  Driver dr;
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  dr.tap(screens::BagScreen::button_rect(4));
+  PIF_EXPECT_EQ(dr.stack.top() == &log, true);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Side Quests: 1"), true);
+  PIF_EXPECT_EQ(dr.p.has("Nectar garden"), true);
+  PIF_EXPECT_EQ(dr.p.has("Bring \"Honey\" to the lady."), true);
+  PIF_EXPECT_EQ(dr.p.has("Not completed"), true);
+  dr.step(Act::NextPage);
+  dr.step();
+  PIF_EXPECT_EQ(log.completed(), true);
+  PIF_EXPECT_EQ(dr.p.has("Steal it"), true);
+  dr.step(Act::Cancel);
+  PIF_EXPECT_EQ(dr.stack.top() == &bag, true);
 }
 
 // Give in the Bag, the switch question, and Take in the party.
@@ -993,7 +1188,7 @@ PIF_TEST(start_menu_quit_asks_to_save_first) {
     Driver d;
     menu.open(info);
     d.stack.push(&menu, d.ui);
-    d.tap(StartMenuScreen::tile_rect(6));
+    d.tap(StartMenuScreen::tile_rect(7));
     PIF_EXPECT_EQ(menu.confirming_quit(), true);
     d.step();
     PIF_EXPECT_EQ(d.p.has("Save before quitting?"), true);
@@ -1001,7 +1196,7 @@ PIF_TEST(start_menu_quit_asks_to_save_first) {
     d.step(Act::Cancel);
     PIF_EXPECT_EQ(menu.confirming_quit(), false);
     PIF_EXPECT_EQ(d.stack.empty(), false);
-    d.tap(StartMenuScreen::tile_rect(6));
+    d.tap(StartMenuScreen::tile_rect(7));
     d.tap(160, 102);  // Save and quit
     PIF_EXPECT_EQ(d.stack.empty(), true);
     PIF_EXPECT_EQ(menu.action() == StartMenuScreen::Action::SaveAndQuit, true);

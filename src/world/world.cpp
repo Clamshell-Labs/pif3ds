@@ -470,6 +470,7 @@ void World::step_daycare() {
       for (; n < mon::kMaxMoves && p.moves[n] != mon::kNone16; ++n) known |= p.moves[n] == lm.move;
       if (known) continue;
       if (n == mon::kMaxMoves) {
+        mon::add_learned_move(&p, p.moves[0]);
         for (n = 0; n + 1 < mon::kMaxMoves; ++n) {
           p.moves[n] = p.moves[n + 1];
           p.pp[n] = p.pp[n + 1];

@@ -792,3 +792,30 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - `kConverterVersion` is 35. Only `audio.pak` and `convert.stamp` differ.
 - **D-pad:** the 45° cone from a button's centre jumped over buttons: Down on the character screen went from Name to Confirm, and in battle from Fight to Run. A move now goes to the nearest row that shares some width with the button, there to the one most in line, and the opposite direction goes back where the move came from. Left and Right stay in their row.
 - **Lists** (Bag, Mart, Trainer Card, clothes): Down on the last entry goes on to the buttons below instead of back to the top. Before, Give in the Bag could only be touched.
+
+## D-117 Forgotten moves, sorting and tossing
+- **Change moves** in the party (`pbRememberMoves`): a Pokémon keeps the moves it forgot (`mon::Pokemon::learned`, up to 32) and can take them up again anywhere, for free. The button only shows for a Pokémon with something to remember. The Move Relearner offers them too.
+- **Fusions** remember what both halves knew. After unfusing, each half remembers everything the fusion knew, and is offered what it can learn itself.
+- **Saves:** the list is behind bit 6 of the shiny byte, so older saves load as they are. Those Pokémon are given the moves they came with; what they forgot since then was never recorded. The empty section `LRND` marks a save that has the lists.
+- **Bag:** Sort and Toss join Back, Give and Use. Sorting offers what the PC game offers for each pocket. Sorting the same way again turns the order round; on the PC any second sort does. Key items and machines can't be tossed.
+
+## D-118 Trades are shown
+- **Before:** the Pokémon changed places behind one line of text, and the item the player's Pokémon held was lost.
+- **Decision:** `screens/trade` follows `PokemonTrade_Scene`: the player's Pokémon goes into its ball and up, the other trainer's ball drops in with three bounces and opens. Every trade uses it: the ones in towns, the Wonder Trades and Eusine's.
+- **No scaling:** the Pokémon shrink and grow as a circle of their picture at 1x, as for a thrown ball (D-112). Battles and trades share that code (`draw_in_circle`, `draw_poke_ball`).
+- The held item goes to the Bag. No Pokémon in the game's data evolves by trading, so there is no evolution afterwards.
+- The first line names the original trainer only for the player's own Pokémon; the game doesn't keep other trainers' names.
+
+## D-119 The quest log
+- **Opening it:** the Quest Journal (`DEVONSCOPE`, from the quest man) and the Notebook open it from the Bag, as on the PC; Kanto has no Notebook. The START menu gets a ninth button, Quests, which works with one of them in the Bag, like Map with the Town Map.
+- **The screen** (`screens/quest_log`): "Side Quests" and "Completed" on the bottom; the focused quest on the top, with its kind, place, description, and whoever gave it. The PC game's second page isn't needed.
+- **Packs:** the record `QSTL` adds each quest's place and quest giver, and `PICT` gets those sheets (about 220 KB). With older packs the log works without both.
+- Seven quest givers have no sheet in the game's folder; the PC game shows none there either.
+- A quest with a running count in its description shows the text without the count.
+- `kConverterVersion` is 36.
+
+## D-120 Background sounds
+- **What the game uses:** event commands 245 (play BGS) and 246 (fade it out), and map 142, whose own background sound starts on entering. Two sounds, "Flee" and "Door". 247 and 248 memorize and restore the music and the background sound together.
+- **Playback** (`audio::Director`): one looping sound at a time beside the music, at the Sound volume. A map without one keeps what plays, as `Game_Map#autoplay` does. It pauses for a battle and stops at the title screen.
+- **On the 3DS:** decoded whole like a sound effect (the longest is under 350 KB) and looped by the DSP on its own channel, so it adds no streaming work.
+- **Packs:** sounds of category 4 and the record `ABGS`. Maps 783 and 784 name a "wind" that isn't in the game's folder and don't autoplay it, so nothing plays there, as on the PC.

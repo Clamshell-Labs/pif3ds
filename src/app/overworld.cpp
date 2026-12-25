@@ -231,6 +231,7 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   links.items = &scripts_;
   pc_scr_.connect(links);
   bag_scr_.set_pc(&pc_scr_);
+  bag_scr_.set_quest_log(&quest_scr_);
   ok_ = true;
   // The launch screen's logo and the game's credits (D-061); both optional.
   game_art_ = data.find(fourcc("GART"));
@@ -376,6 +377,7 @@ void Overworld::launch_music(Music m) {
   audio::Sound s;
   audio::MapMusic town;
   if (!audio_pack_.find(key, &s) && audio_pack_.map_music(kStartMap, &town)) key = town.key;
+  audio_.fade_bgs(0);
   audio_.play_bgm(key);
 }
 
@@ -428,6 +430,7 @@ void Overworld::after_screens() {
       }
       has_save_ = true;
       state_.register_kept_pokemon(mons_.nb_pokemon());
+      state_.seed_learned_moves(mons_);
       if (state_.variable(99) == 0) {  // saves from before the house stairs fix
         state_.set_variable(99, 10);
         state_.set_variable(52, state_.player_character == 1 ? 0 : 1);
@@ -777,6 +780,25 @@ void Overworld::hatch_sound(screens::HatchScreen::Sound s, void* user) {
   }
 }
 
+void Overworld::trade_sound(screens::TradeScreen::Sound s, void* user) {
+  using S = screens::TradeScreen::Sound;
+  auto* o = static_cast<Overworld*>(user);
+  const auto cry = [o](const mon::Pokemon* p) { o->audio_.play_cry(static_cast<int>(p->species_id(o->mons_.nb_pokemon()))); };
+  const auto se = [o](const char* name) { o->audio_.play_se(audio::sound_key(audio::Cat::Se, name), 100); };
+  switch (s) {
+    case S::Start:
+      o->audio_.memorize();
+      o->audio_.stop_bgm();
+      cry(o->trade_scr_.sent());
+      break;
+    case S::Recall: se("Battle recall"); break;
+    case S::Absorb: se("Battle jump to ball"); break;
+    case S::Drop: se("Battle ball drop"); break;
+    case S::Cry: cry(o->trade_scr_.got()); break;
+    case S::End: o->audio_.restore(); break;
+  }
+}
+
 // After the battle screen closes: pbEvolutionCheck for party members that
 // levelled up (not after a loss or draw: MECHANICS_GENERATION 5), one
 // evolution screen at a time, then the result goes back to the world.
@@ -920,6 +942,17 @@ void Overworld::update(uint32_t down, uint32_t held) {
       swallow_input_ = true;
       painter_.clear_text();
       stack_.push(&hatch_scr_, ui_);
+      return;
+    }
+    if (game.kind == K::Trade) {
+      traded_ = game.sent;
+      std::snprintf(trader_, sizeof trader_, "%s", game.trader);
+      trade_scr_.open(&mons_, &traded_, &state_.party.mons[game.slot], state_.player_name, state_.trainer_id, trader_,
+                      &battlers_, &Overworld::trade_sound, this);
+      game_for_world_ = true;
+      swallow_input_ = true;
+      painter_.clear_text();
+      stack_.push(&trade_scr_, ui_);
       return;
     }
     if (game.kind == K::Cards) {
@@ -1575,6 +1608,8 @@ void Overworld::pump_audio() {
     switch (c.kind) {
       case K::Bgm: audio_.play_bgm(c.key, c.volume, c.pitch); break;
       case K::BgmFade: audio_.fade_bgm(c.frames); break;
+      case K::Bgs: audio_.play_bgs(c.key, c.volume, c.pitch); break;
+      case K::BgsFade: audio_.fade_bgs(c.frames); break;
       case K::BgmMemorize: audio_.memorize(); break;
       case K::BgmRestore: audio_.restore(); break;
       case K::Me: audio_.play_me(c.key, c.volume, c.pitch); break;
@@ -1663,6 +1698,7 @@ void Overworld::open_start_menu() {
   info.party = state_.party.count;
   info.pokedex = state_.has_pokedex;
   info.town_map = town_map_.ready() && state_.item_quantity(symbol_hash("TOWNMAP")) > 0;
+  info.quests = screens::QuestLogScreen::has_journal(state_);
   info.state = &state_;
   start_menu_.open(info);
   menu_open_ = true;
@@ -1708,6 +1744,11 @@ void Overworld::after_start_menu() {
       town_map_.open(screens::TownMapScreen::Mode::View, "Town Map");
       painter_.clear_text();
       stack_.push(&town_map_, ui_);
+      break;
+    case A::Quests:
+      quest_scr_.open(&state_, &scripts_);
+      painter_.clear_text();
+      stack_.push(&quest_scr_, ui_);
       break;
     case A::Bag:
       bag_scr_.open(&state_, &scripts_, &mons_, &party_scr_, &battlers_, &fusion_scr_, &evo_screen_, &peer_);

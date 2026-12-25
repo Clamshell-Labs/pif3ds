@@ -208,6 +208,7 @@ void Battle::learn_move(int idx_party, uint16_t new_move) {
       const int forget = scene->forget_move(pkmn, new_move);
       if (forget >= 0 && forget < mon::kMaxMoves) {
         const char* old_name = move_name(pkmn.moves[forget]);
+        mon::add_learned_move(&pkmn, pkmn.moves[forget]);
         pkmn.moves[forget] = new_move;
         pkmn.pp[forget] = mi.pp;
         pkmn.pp_ups[forget] = 0;

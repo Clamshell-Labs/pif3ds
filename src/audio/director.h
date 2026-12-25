@@ -7,7 +7,8 @@
 // Vorbis through ndsp, tests record the calls. Follows RPG Maker XP's
 // Game_System: one BGM that continues across maps with the same track, MEs
 // that pause the BGM and resume it afterwards, memorize/restore around
-// battles, and SEs that just play.
+// battles, SEs that just play, and one background sound (BGS) that loops
+// beside the music.
 namespace pif::audio {
 
 class Backend {
@@ -24,6 +25,10 @@ class Backend {
   virtual bool jingle_playing() const = 0;
   virtual void se_play(const Sound& s, int volume, int pitch) = 0;
   virtual void se_stop() {}
+  // BGS: one looping sound.
+  virtual void ambient_play(const Sound& s, int volume, int pitch) { (void)s, (void)volume, (void)pitch; }
+  virtual void ambient_stop(int fade_frames) { (void)fade_frames; }
+  virtual void ambient_volume(int volume) { (void)volume; }
   virtual void update() {}  // once a frame, on the main thread
 };
 
@@ -48,8 +53,16 @@ class Director {
   void play_bgm(uint32_t key, int volume = 100, int pitch = 100);
   void fade_bgm(int frames);
   void stop_bgm() { fade_bgm(0); }
-  void memorize() { memorized_ = bgm_; }
-  void restore() { play_bgm(memorized_.key, memorized_.volume, memorized_.pitch); }
+  // $game_system.bgs_play: like play_bgm.
+  void play_bgs(uint32_t key, int volume = 80, int pitch = 100);
+  void fade_bgs(int frames);
+  void stop_all() { fade_bgm(0), fade_bgs(0); }
+  // Memorize and restore BGM/BGS (event commands 247 and 248).
+  void memorize() { memorized_ = bgm_, memorized_bgs_ = bgs_; }
+  void restore() {
+    play_bgm(memorized_.key, memorized_.volume, memorized_.pitch);
+    play_bgs(memorized_bgs_.key, memorized_bgs_.volume, memorized_bgs_.pitch);
+  }
   void play_me(uint32_t key, int volume = 100, int pitch = 100);
   void stop_me();
   void play_se(uint32_t key, int volume = 80, int pitch = 100);
@@ -57,15 +70,18 @@ class Director {
   void play_default_me(Default d) { if (pack_) play_me(pack_->default_key(d)); }
   void play_cry(int species, int pitch = 100) { play_se(cry_key(species), 90, pitch); }
 
-  // Game_Map#autoplay after a transfer; a map without autoplay keeps the music.
+  // Game_Map#autoplay after a transfer; a map without autoplay keeps the music
+  // and the background sound.
   void enter_map(int map_id);
-  // pbBattleAnimation: the battle music replaces the map's until battle_end().
+  // pbBattleAnimation: the battle music replaces the map's until battle_end(),
+  // and the background sound pauses.
   void battle_start(uint32_t key);
   void battle_music(uint32_t key) { play_bgm(key); }  // the victory theme
   void battle_end();
 
   void update();
   const Track& bgm() const { return bgm_; }
+  const Track& bgs() const { return bgs_; }
   bool me_playing() const { return me_active_; }
 
  private:
@@ -74,6 +90,7 @@ class Director {
   const AudioPack* pack_ = nullptr;
   Backend* backend_ = nullptr;
   Track bgm_, memorized_, before_battle_;
+  Track bgs_, memorized_bgs_, bgs_before_battle_;
   bool in_battle_ = false;
   bool me_active_ = false;
   int music_level_ = 8, se_level_ = 8;

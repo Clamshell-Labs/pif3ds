@@ -28,6 +28,7 @@
 #include "screens/choice.h"
 #include "screens/evolution.h"
 #include "screens/hatch.h"
+#include "screens/trade.h"
 #include "screens/pokedex.h"
 #include "screens/bag.h"
 #include "screens/character.h"
@@ -248,16 +249,21 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   screens::BattleScreen battle_screen_;
   screens::EvolutionScreen evo_screen_;
   screens::HatchScreen hatch_scr_;
+  screens::TradeScreen trade_scr_;
+  mon::Pokemon traded_;  // what the player gave, for trade_scr_
+  char trader_[48] = {};
   screens::PokedexScreen dex_scr_;
   mon::DexPack dex_pack_;
   BattleArtLayer battle_art_{&battlers_};
   static void dex_cry(uint32_t species, void* self);
   static ui::Screen* caught_page(const mon::Pokemon& p, void* self);
   static void hatch_sound(screens::HatchScreen::Sound s, void* user);
+  static void trade_sound(screens::TradeScreen::Sound s, void* user);
   screens::FusionScreen fusion_scr_;
   battle::BattleSession session_;
   screens::PartyScreen party_scr_;
   screens::BagScreen bag_scr_;
+  screens::QuestLogScreen quest_scr_;
   screens::SaveScreen save_scr_;
   screens::LaunchScreen launch_;
   screens::SlotScreen slot_scr_;

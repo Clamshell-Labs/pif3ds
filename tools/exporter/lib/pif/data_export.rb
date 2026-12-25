@@ -8,6 +8,7 @@ require_relative "mon_export"
 require_relative "title_export"
 require_relative "anim_export"
 require_relative "card_export"
+require_relative "quest_export"
 require_relative "town_map_export"
 require_relative "wear_export"
 require_relative "game_art"
@@ -71,7 +72,7 @@ module PIF
       @report.merge!(logo_report, cred_report)
       w.add("LOGO", logo) if logo
       w.add("CRED", cred) if cred
-      w.add("QUST", quests)
+      w.add("QUST", QuestExport.record(@game))
       art = GameArt.record(@game)
       w.add("GART", art) if art
       weather = GameArt.record(@game, GameArt::WEATHER)
@@ -82,6 +83,7 @@ module PIF
       w.add("CARD", CardExport.record(@game))
       w.add("WEAR", WearExport.record(@game))
       w.add("TMAP", TownMapExport.record(@game))
+      w.add("QSTL", QuestExport.log_record(@game))
       w
     end
 
@@ -192,29 +194,6 @@ module PIF
       end
       @report["items"] = items.size
       [items.size, 0].pack("vv") + index + strings
-    end
-
-    # QUST: the quests of Quests.rb and TRQuests.rb, sorted by id hash. u16
-    # count, u16 0, then per quest {u32 id hash, u32 name offset, u32
-    # description offset, u8 kind (QUEST_KINDS), u8 0 x 3}, then the strings.
-    QUEST_KINDS = %w[HotelQuest FieldQuest LegendaryQuest TRQuest MainQuest].freeze
-    QUEST_LINE = /^\s*"(\w+)"\s*=>\s*Quest\.new\(\s*"\w+",\s*_INTL\("((?:[^"\\]|\\.)*)"\),\s*_INTL\("((?:[^"\\]|\\.)*)"[^"]*"[^"]*",\s*_INTL\("[^"]*"\),\s*(\w+)Color\)/
-    def quests
-      list = {}
-      @game.scripts.select { |f| %w[Quests.rb TRQuests.rb].include?(File.basename(f)) }.each do |f|
-        File.read(f, encoding: "UTF-8").scrub.each_line do |line|
-          next unless (m = QUEST_LINE.match(line))
-          text = ->(s) { s.gsub(/\\(.)/, '\1').sub(" ({1}/{2})", "").strip }
-          list[Bytecode.symbol_hash(m[1])] ||= [text.(m[2]), text.(m[3]), QUEST_KINDS.index(m[4]) || 0]
-        end
-      end
-      base = 4 + (16 * list.size)
-      strings = +"".b
-      add = ->(t) { (base + strings.bytesize).tap { strings << t.b << "\0" } }
-      index = +"".b
-      list.sort.each { |hash, (name, desc, kind)| index << [hash, add.(name), add.(desc), kind].pack("VVVCx3") }
-      @report["quests"] = list.size
-      [list.size, 0].pack("vv") + index + strings
     end
 
     # ITMD: item details in ITMN order. u16 count, u16 0, then per item

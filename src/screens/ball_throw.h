@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "battle/fx_player.h"
+#include "ui/painter.h"
 
 // A Poké Ball thrown at a wild Pokémon (PokeballThrowCaptureAnimation), at
 // three of our frames to one of the game's: it flies in from the player's
@@ -41,5 +42,13 @@ class BallThrow {
   battle::FxPoint to_;
   float ground_ = 0;
 };
+
+// The game's own picture of a ball (data.pak PICT), 16 x 32 around (x, y);
+// turn: which of its eight. Packs from before converter version 34 lack them:
+// a plain ball of ours.
+void draw_poke_ball(ui::Painter& p, uint32_t ball, float x, float y, int turn, bool open, float depth);
+// A Pokémon going into its ball or coming out: the circle of its picture that
+// `window` leaves (96 all, 0 nothing), at 1x.
+void draw_in_circle(ui::Painter& p, int handle, float x, float y, int window, bool mirror, float depth);
 
 }  // namespace pif::screens

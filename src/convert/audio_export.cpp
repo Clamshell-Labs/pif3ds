@@ -16,12 +16,13 @@ const char* dir_of(const std::string& cat) {
   if (cat == "bgm") return "Audio/BGM";
   if (cat == "me") return "Audio/ME";
   if (cat == "se") return "Audio/SE";
+  if (cat == "bgs") return "Audio/BGS";
   if (cat == "steps") return "Audio/SE/steps";
   if (cat == "anim") return "Audio/SE/Anim";
   return "Audio/SE/Cries";
 }
 
-int cat_id(const std::string& cat) { return cat == "bgm" ? 0 : cat == "me" ? 1 : cat == "se" || cat == "anim" ? 2 : 3; }
+int cat_id(const std::string& cat) { return cat == "bgm" ? 0 : cat == "me" ? 1 : cat == "se" || cat == "anim" ? 2 : cat == "bgs" ? 4 : 3; }
 
 std::string lower_ascii(std::string s) {
   for (char& c : s)
@@ -139,8 +140,8 @@ const std::map<std::string, std::string>& AudioExport::dir_index(const std::stri
 std::string AudioExport::resolve(const std::string& cat, const std::string& name) {
   const std::string want = norm(base_name(name));
   std::vector<std::string> order;
-  if (cat == "cry") {
-    order = {"cry"};
+  if (cat == "cry" || cat == "bgs") {
+    order = {cat};
   } else {
     order.push_back(cat);
     for (const char* c : {"bgm", "me", "se"})
@@ -210,6 +211,20 @@ bool AudioExport::build(PackWriter* out) {
     want.emplace(std::make_pair(cat, key(cat, name)), src);
   };
 
+  // The maps that start a background sound of their own, or silence it. One
+  // whose file is missing changes nothing.
+  std::map<int, MapBgm> ambience;
+  for (int id : maps_) {
+    const Marshal* m = game_.map(id);
+    if (!m || !truthy(m->ivar(m->root(), "autoplay_bgs"))) continue;
+    const MNode& b = m->ivar(m->root(), "bgs");
+    if (b.type == MType::Nil) continue;
+    const std::string name = to_s(*m, m->ivar(b, "name"));
+    if (!name.empty() && resolve("bgs", name).empty()) continue;
+    const MNode &volume = m->ivar(b, "volume"), &pitch = m->ivar(b, "pitch");
+    ambience[id] = {name, true, truthy(volume) ? to_i(volume) : 80, truthy(pitch) ? to_i(pitch) : 100};
+    add("bgs", name);
+  }
   std::map<int, MapBgm> maps;
   for (int id : maps_) {
     const Marshal* m = game_.map(id);
@@ -225,7 +240,7 @@ bool AudioExport::build(PackWriter* out) {
     maps[id] = {autoplay ? name : "", autoplay && !name.empty(), num("volume"), num("pitch")};
   }
   for (const auto& [id, mb] : maps) add("bgm", mb.name);
-  for (const char* cat : {"bgm", "me", "se"}) {
+  for (const char* cat : {"bgm", "me", "se", "bgs"}) {
     auto it = refs_.by_cat.find(cat);
     if (it != refs_.by_cat.end())
       for (const std::string& n : it->second) add(cat, n);
@@ -344,11 +359,14 @@ bool AudioExport::build(PackWriter* out) {
     dat_size += p.length();
     dat.push_back(std::move(p));
   }
-  Bytes amap;
-  amap.u16(static_cast<int64_t>(maps.size())).u16(0);
-  for (const auto& [id, mb] : maps)
-    amap.u16(id).u8(mb.autoplay ? 1 : 0).u8(clamp(mb.volume, 0, 255)).u8(clamp(mb.pitch, 0, 255)).u8(0).u16(0)
-        .u32(mb.name.empty() ? 0 : key("bgm", mb.name));
+  auto map_table = [](const std::map<int, MapBgm>& list, const char* cat) {
+    Bytes b;
+    b.u16(static_cast<int64_t>(list.size())).u16(0);
+    for (const auto& [id, mb] : list)
+      b.u16(id).u8(mb.autoplay ? 1 : 0).u8(clamp(mb.volume, 0, 255)).u8(clamp(mb.pitch, 0, 255)).u8(0).u16(0)
+          .u32(mb.name.empty() ? 0 : key(cat, mb.name));
+    return std::move(b.b);
+  };
   std::vector<std::pair<uint32_t, uint32_t>> trn;
   for (const auto& [t, name] : trainers) trn.push_back({pif::symbol_hash(t.c_str()), key("bgm", name)});
   std::sort(trn.begin(), trn.end());
@@ -360,7 +378,8 @@ bool AudioExport::build(PackWriter* out) {
   report.tracks = static_cast<int>(entries.size());
   report.bytes = dat_size;
   out->add("AIDX", std::move(idx.b));
-  out->add("AMAP", std::move(amap.b));
+  out->add("AMAP", map_table(maps, "bgm"));
+  out->add("ABGS", map_table(ambience, "bgs"));
   out->add("ATRN", std::move(atrn.b));
   out->add("ADEF", std::move(adef.b));
   out->add_parts("ADAT", std::move(dat));

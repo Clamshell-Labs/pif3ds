@@ -20,6 +20,7 @@ void PartyScreen::open(const mon::MonData* data, mon::Party* party, ui::SpriteSo
   moving_ = -1;
   naming_ = -1;
   flying_ = 0;
+  relearning_ = false;
   sheet_ = false;
   teaching_ = mon::kNone16;
   msg_.clear();
@@ -89,6 +90,10 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
       return ui::Result::Pop;
     }
   }
+  if (relearning_) {  // back from Change moves
+    relearning_ = false;
+    ui.focus(static_cast<ui::Id>(kCard0 + cursor_));
+  }
   if (naming_ >= 0) {  // back from the keyboard
     mon::Species sp;
     if (naming_ < party_->count && mon::compose(*data_, party_->mons[naming_].body, party_->mons[naming_].head, &sp))
@@ -109,10 +114,13 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
   // for a Pokémon there.
   uint32_t moves[mon::kMaxMoves];
   const int n_moves = sheet_ ? field_moves(moves) : 0;
-  const int first_row = n_moves > 0 && cursor_ >= 4 ? 1 : 0;
+  uint16_t forgotten;
+  const bool can_change = sheet_ && !party_->mons[cursor_].egg() && mon::remembered_moves(*data_, party_->mons[cursor_], &forgotten, 1) > 0;
+  const int n_extra = n_moves + can_change;
+  const int first_row = n_extra > 0 && cursor_ >= 4 ? 1 : 0;
   for (int i = 0; i < party_->count; ++i) {
     const int row = (i >> 1) - first_row;
-    if (n_moves > 0 && (row < 0 || row > 1)) continue;
+    if (n_extra > 0 && (row < 0 || row > 1)) continue;
     const ui::Rect r = card_rect(i - 2 * first_row);
     const ui::Id id = static_cast<ui::Id>(kCard0 + i);
     bool hit = false;
@@ -167,14 +175,19 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
       return ui::Result::Stay;
     }
     const bool egg = party_->mons[cursor_].egg();
-    if (n_moves > 0) {
+    if (n_extra > 0) {
       ui::draw_footer(p, {0, 168, 320, 36});
       for (int i = 0; i < n_moves; ++i) {
         ui::Style st;
         st.primary = true;
         mon::MoveInfo info;
         data_->move(data_->move_by_hash(moves[i]), &info);
-        if (ui.button(static_cast<ui::Id>(kMove0 + i), move_rect(i), info.name, st)) return use_move(moves[i]);
+        if (ui.button(static_cast<ui::Id>(kMove0 + i), move_rect(i, n_extra), info.name, st)) return use_move(moves[i]);
+      }
+      if (can_change && ui.button(kChangeId, change_rect(n_extra), n_extra > 3 ? "Moves" : "Change moves")) {
+        sheet_ = false;
+        relearning_ = relearn_.open(data_, &party_->mons[cursor_], sprites_);
+        return relearning_ ? ui::Result::Push : ui::Result::Stay;
       }
     }
     if (ui.button(kSummaryId, rect_of(x0, 208, bw, 28), "Summary", ui::Style{true, egg, nullptr})) {

@@ -357,7 +357,7 @@ module PIF
     end
 
     # Script calls whose literal first argument names a sound for audio.pak.
-    AUDIO_NATIVES = { "pbBGMPlay" => :bgm, "pbMEPlay" => :me, "pbSEPlay" => :se,
+    AUDIO_NATIVES = { "pbBGMPlay" => :bgm, "pbMEPlay" => :me, "pbSEPlay" => :se, "pbBGSPlay" => :bgs,
                       "$PokemonGlobal.nextBattleBGM=" => :bgm }.freeze
 
     def call_native(name, args, recv_args)

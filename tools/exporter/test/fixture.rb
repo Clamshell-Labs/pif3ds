@@ -325,6 +325,12 @@ module Fixture
 
     patterns = Array.new(6) { Array.new(8) { [27, 28, 33, 34] } }
     File.write(File.join(root, "Data/Scripts/001_Settings.rb"), "GAME_VERSION = '9.9.9'\nNB_POKEMON = 10\nMAXIMUM_LEVEL = 10\n")
+    File.write(File.join(root, "Data/Scripts/Quests.rb"), <<~'RUBY')
+      QUESTS = {
+        "pewter_1" => Quest.new("pewter_1", _INTL("Nectar garden"), _INTL("Bring \"Honey\" to the lady. ({1}/{2})", 1, 2), "npc", _INTL("Pewter City"), HotelQuestColor),
+        "0" => Quest.new("0", _INTL("Steal it"), _INTL("Take what they have."), "not_there", _INTL("Route 24"), TRQuestColor),
+      }
+    RUBY
     mon_data(root)
     File.write(File.join(root, "Data/Scripts/TileHelper.rb"), "AUTOTILE_PATTERNS = #{patterns.inspect}\n")
     File.write(File.join(root, "Data/Scripts/Terrain.rb"), <<~RUBY)

@@ -892,7 +892,7 @@ const char* World::mon_name(const mon::Pokemon& p) const {
 }
 
 // MoveRelearnerScreen#pbGetRelearnableMoves: level-up moves up to the current
-// level that it doesn't know. Moves it once forgot aren't kept (D-079).
+// level that it doesn't know, then the others it once knew.
 int World::relearnable(const mon::Pokemon& p, uint16_t* out, int cap) const {
   mon::Species s;
   if (!mons_ || !mon::compose(*mons_, p.body, p.head, &s)) return 0;
@@ -904,6 +904,14 @@ int World::relearnable(const mon::Pokemon& p, uint16_t* out, int cap) const {
     for (int k = 0; k < n && k < cap; ++k) skip |= out[k] == m.move;
     if (skip) continue;
     if (n < cap) out[n] = m.move;
+    ++n;
+  }
+  uint16_t old[mon::kMaxLearned];
+  for (int i = 0, size = mon::remembered_moves(*mons_, p, old, mon::kMaxLearned); i < size; ++i) {
+    bool skip = false;
+    for (int k = 0; k < n && k < cap; ++k) skip |= out[k] == old[i];
+    if (skip) continue;
+    if (n < cap) out[n] = old[i];
     ++n;
   }
   return out && n > cap ? cap : n;
@@ -1471,6 +1479,16 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       return true;
     case Native::BgmFadeCmd: case Native::PbBGMFade:  // seconds
       push_audio(AudioCmd{AudioCmd::Kind::BgmFade, 0, 100, 100, num(0, 0) * 60});
+      *ret = Value::of_int(0);
+      return true;
+    case Native::PbBGSPlay: {
+      const char* name = arg(0).kind == Value::Str ? arg(0).s : "";
+      push_audio(AudioCmd{AudioCmd::Kind::Bgs, name[0] ? audio::sound_key(audio::Cat::Bgs, name) : 0, num(1, 80), num(2, 100), 0});
+      *ret = Value::of_int(0);
+      return true;
+    }
+    case Native::BgsFadeCmd:  // seconds
+      push_audio(AudioCmd{AudioCmd::Kind::BgsFade, 0, 100, 100, num(0, 0) * 60});
       *ret = Value::of_int(0);
       return true;
     case Native::BgmMemorize: push_audio(AudioCmd{AudioCmd::Kind::BgmMemorize, 0, 100, 100, 0}); *ret = Value::of_int(0); return true;
@@ -2316,6 +2334,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
         if (at >= 0 && at < n) *ret = Value::of_str(names[at]);
       } else if (id == Native::ForgetMoveAt) {
         if (at < 0 || at >= n || n < 2) return true;
+        mon::add_learned_move(&p, p.moves[at]);
         for (int m = at; m < mon::kMaxMoves; ++m) {
           const bool last = m + 1 == mon::kMaxMoves;
           p.moves[m] = last ? mon::kNone16 : p.moves[m + 1];

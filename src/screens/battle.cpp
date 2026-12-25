@@ -693,17 +693,8 @@ void BattleScreen::draw_effect(ui::Painter&) {
   }
 }
 
-// The game's own picture of the ball (data.pak PICT): 16 x 32, eight side by
-// side as it turns. Packs from before converter version 34 lack it.
 void BattleScreen::draw_ball(ui::Painter& p, const BallThrow::Pose& pose) const {
-  constexpr float kDepth = 0.638f;
-  const float x = pose.x - 8, y = pose.y - 16;
-  const uint32_t closed = symbol_hash(throw_.ball(), "/thrown");
-  if (pose.open && p.still_part(symbol_hash(throw_.ball(), "/open"), x, y, 0, 0, 16, 32, kDepth)) return;
-  if (p.still_part(closed, x, y, 16 * pose.turn, 0, 16, 32, kDepth)) return;
-  constexpr uint64_t kPlain = 0xBA110001ull;
-  if (!p.has_pixmap(kPlain)) p.put_pixmap(kPlain, ui::px::plain_ball());
-  p.pixmap(kPlain, static_cast<float>(static_cast<int>(pose.x) - 7), static_cast<float>(static_cast<int>(pose.y) - 7), kDepth);
+  draw_poke_ball(p, throw_.ball(), pose.x, pose.y, pose.turn, pose.open, 0.638f);
 }
 
 void BattleScreen::draw_top(ui::Painter& p) {
@@ -757,16 +748,7 @@ void BattleScreen::draw_top(ui::Painter& p) {
     const battle::FxPoint at = stands_at(idx);
     const float x = at.x - 48, base = at.y;
     if (thrown && idx == throw_at_ && ball.window < 96) {
-      // Into the ball and out of it: a smaller and smaller circle of it shows,
-      // at 1x, in bands of two rows.
-      const int r = ball.window * 68 / 96;  // 68 reaches the corners
-      for (int y = 0; y < 96; y += 2) {
-        const int dy = y + 1 - 48;
-        int half = 0;
-        while (half < 48 && (half + 1) * (half + 1) + dy * dy <= r * r) ++half;
-        if (half > 0)
-          p.battler_part(h, x + static_cast<float>(48 - half), base - 96 + static_cast<float>(y), 48 - half, y, 2 * half, 2, mine, 0.55f);
-      }
+      draw_in_circle(p, h, x, base - 96, ball.window, mine, 0.55f);
       continue;
     }
     if (rows >= 96) p.battler(h, x, base - 96, 1.0f, mine, 0.55f);

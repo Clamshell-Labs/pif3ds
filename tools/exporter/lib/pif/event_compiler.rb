@@ -21,7 +21,7 @@ module PIF
       104 => "text options", 108 => "comment", 408 => "comment",
       221 => "prepare transition", 222 => "execute transition",
       234 => "picture tone",
-      245 => "play BGS", 246 => "fade out BGS", 251 => "stop SE", 133 => "battle end ME",
+      251 => "stop SE", 133 => "battle end ME",
     }.freeze
 
     # Shared report across everything compiled with one Coverage.
@@ -232,10 +232,12 @@ module PIF
         when 354 then native_call("toTitle", []).op(:POP)
         when 314 then native_call("pbHealAll", []).op(:POP)
         when 241 then audio_call("pbBGMPlay", :bgm, params[0])
+        when 245 then audio_call("pbBGSPlay", :bgs, params[0])
         when 249 then audio_call("pbMEPlay", :me, params[0])
         when 250 then audio_call("pbSEPlay", :se, params[0])
         when 132 then audio_call("$PokemonGlobal.nextBattleBGM=", :bgm, params[0], with_volume: false)
         when 242 then native_call("__bgm_fade", [params[0].to_i]).op(:POP)
+        when 246 then native_call("__bgs_fade", [params[0].to_i]).op(:POP)
         when 247 then native_call("__bgm_memorize", []).op(:POP)
         when 248 then native_call("__bgm_restore", []).op(:POP)
         when 355 then i = script(list, i)

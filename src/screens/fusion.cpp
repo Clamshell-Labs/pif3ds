@@ -168,6 +168,7 @@ void FusionScreen::learn_move(mon::Pokemon* p, uint16_t move) {
       data_->move(p->moves[slot], &old);
       char old_name[48];
       std::snprintf(old_name, sizeof old_name, "%s", old.name);
+      mon::add_learned_move(p, p->moves[slot]);
       p->moves[slot] = move;
       p->pp[slot] = mi.pp;
       p->pp_ups[slot] = 0;

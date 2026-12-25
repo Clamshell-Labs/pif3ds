@@ -1,9 +1,11 @@
 #include "mon/pokemon.h"
 
+#include "mon/breeding.h"
 #include "core/symbol.h"
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 namespace pif::mon {
 
@@ -242,6 +244,11 @@ bool fuse(const MonData& data, const Pokemon& body, const Pokemon& head, bool su
     p.pp[i] = c.pp[i];
     p.pp_ups[i] = 0;
   }
+  // Both halves' memories, and what the choice of moves left out.
+  for (const Pokemon* half : {&body, &head}) {
+    for (int i = 0; i < half->learned_n; ++i) add_learned_move(&p, half->learned[i]);
+    for (uint16_t move : half->moves) add_learned_move(&p, move);
+  }
   p.ability = c.ability;
   p.nature = c.nature;
   p.gender = 2;
@@ -282,6 +289,9 @@ bool unfuse(const MonData& data, Pokemon* p, Pokemon* head_out, Rng& rng) {
   h.hp = h.stats[kHp];
   h.obtain_map = p->obtain_map;
   h.ball = p->ball;
+  // Both halves remember everything the fusion knew.
+  for (uint16_t move : p->moves) add_learned_move(p, move);
+  for (int i = 0; i < p->learned_n; ++i) add_learned_move(&h, p->learned[i]);
   // pokemon.species = poke1.species; .level = poke1.level (Pokemon#level=
   // sets the EXP to that level's minimum); .name; .moves = poke1.moves.
   p->head = 0;
@@ -344,10 +354,53 @@ bool teach_move(const MonData& data, Pokemon* p, uint16_t move, int slot) {
   const int n = move_count(*p);
   if (slot < 0 || slot >= kMaxMoves || !data.move(move, &mi)) return false;
   if (slot > n) slot = n;
+  add_learned_move(p, p->moves[slot]);
   p->moves[slot] = move;
   p->pp[slot] = mi.pp;
   p->pp_ups[slot] = 0;
   return true;
+}
+
+void add_learned_move(Pokemon* p, uint16_t move) {
+  if (move == kNone16) return;
+  for (int i = 0; i < p->learned_n; ++i)
+    if (p->learned[i] == move) return;
+  if (p->learned_n == kMaxLearned) {
+    std::memmove(p->learned, p->learned + 1, sizeof(uint16_t) * (kMaxLearned - 1));
+    --p->learned_n;
+  }
+  p->learned[p->learned_n++] = move;
+}
+
+int remembered_moves(const MonData& data, const Pokemon& p, uint16_t* out, int cap) {
+  // LRNM only has the moves of tutors and machines, so the species' own moves
+  // come from its learnset and egg moves.
+  Species s;
+  if (!p.learned_n || !compose(data, p.body, p.head, &s)) return 0;
+  uint16_t eggs[64];
+  const int n_eggs = egg_moves(data, p, eggs, 64);
+  int n = 0;
+  for (int i = 0; i < p.learned_n && n < cap; ++i) {
+    const TeachCheck check = can_teach(data, p, p.learned[i]);
+    bool ok = check == TeachCheck::Ok;
+    for (int k = 0; !ok && k < learnset_size(s); ++k) ok = learnset_move(s, k).move == p.learned[i];
+    for (int k = 0; !ok && k < n_eggs; ++k) ok = eggs[k] == p.learned[i];
+    if (ok && check != TeachCheck::Knows) out[n++] = p.learned[i];
+  }
+  return n;
+}
+
+void seed_learned_moves(const MonData& data, Pokemon* p) {
+  Species s;
+  if (!p->exists() || p->egg() || !p->obtain_level || !compose(data, p->body, p->head, &s)) return;
+  Pokemon young = *p;
+  if (young.obtain_level < young.level) young.level = young.obtain_level;
+  reset_moves(data, s, &young);
+  for (uint16_t move : young.moves) {
+    bool known = false;
+    for (uint16_t m : p->moves) known |= m == move;
+    if (!known) add_learned_move(p, move);
+  }
 }
 
 }  // namespace pif::mon
