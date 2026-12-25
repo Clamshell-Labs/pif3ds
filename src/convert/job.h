@@ -13,7 +13,7 @@ namespace pif::convert {
 
 // Bump when any converter output changes, so packs from an older app version
 // are made again (convert.stamp records it).
-constexpr int kConverterVersion = 35;
+constexpr int kConverterVersion = 36;
 
 // Bump when the sprite converter's own output changes for the same species
 // (sprite_export.cpp, png). Otherwise a newer app copies the sprites it already

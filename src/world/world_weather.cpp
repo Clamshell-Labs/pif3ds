@@ -124,7 +124,7 @@ const char* World::roamer_map_name(int i) {
 // The EncounterModifier: a roaming Pokémon on this map takes the place of the
 // wild one that was about to appear.
 bool World::meet_roamer(int type, WildEncounter* e) {
-  if (gs_->roamed_already || !mons_) return false;
+  if (gs_->roamed_already || gs_->partner.type || !mons_) return false;
   const bool walking = type >= kEncLand && type < kEncWater, water = type >= kEncWater && type < kEncOldRod;
   const bool fishing = type >= kEncOldRod && type <= kEncSuperRod;
   int here[GameState::kRoamers], n = 0;

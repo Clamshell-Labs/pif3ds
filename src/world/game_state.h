@@ -498,6 +498,16 @@ class GameState {
   };
   Frontier frontier;
 
+  // $PokemonGlobal.partner: a trainer who fights beside the player for a while.
+  // Their party is made for the first battle and kept with the save.
+  struct Partner {
+    uint32_t type = 0;  // trainer type symbol hash; 0 = nobody
+    char name[32] = {};
+    int version = 0;
+    mon::Party party;
+  };
+  Partner partner;
+
   // The Pinkan Island trip: PokemonSelection.saveParty and saveBagAndClear put
   // everything away until the player leaves the island. Saved with the game.
   bool trip_party_kept = false, trip_bag_kept = false;

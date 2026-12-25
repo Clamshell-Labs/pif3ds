@@ -270,6 +270,7 @@ bool World::wild_battle(int type) {
   WildEncounter e;
   if (type < 0 || c.able_count == 0 || !encounters_.choose(type, c, &e)) return false;
   meet_roamer(type, &e);
+  add_second_wild(type, c, &e);
   encounters_.reset_step_count();
   wild_ = e;
   wild_pending_ = true;

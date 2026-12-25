@@ -28,6 +28,7 @@ struct BattleSetup {
   bool can_run = true;
   bool no_balls = false;  // "It's too agitated to aim!"
   bool internal = true;   // false: no EXP, money or items (the Battle Tower)
+  bool money_gain = true, exp_gain = true;  // the battle rules "noMoney" and "noExp"
   Weather weather = Weather::None;  // outside
   bool foe_flees = false;  // a roaming Pokémon
   int safari_balls = 0;  // > 0: a Safari Zone battle with this many balls

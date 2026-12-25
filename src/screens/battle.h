@@ -87,6 +87,7 @@ class BattleScreen : public ui::Screen {
   battle::FxPoint stands_at(int idx) const;
   ui::Result answer(ui::Ui& ui);
   void start_effect(const battle::BattleSession::Request& r);
+  int trio_part(int battler) const;
   void draw_effect(ui::Painter& p);
   void draw_ball(ui::Painter& p, const BallThrow::Pose& pose) const;
   void wrap_message(ui::Painter& p, const char* text);

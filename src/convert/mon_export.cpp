@@ -189,6 +189,13 @@ void MonExport::referenced_species(std::map<int64_t, bool>* out) {
       "TrainerBattle\\w*\\((?:PBTrainers::|:)(\\w+),\\s*\"([^\"]+)\".*?\\),\\s*(?:false|true),\\s*(\\d+)");
   static const std::regex r2(
       "TrainerBattle\\((?:PBTrainers::|:)(\\w+),\\s*\"([^\"]+)\"\\s*(?:,\\s*_I\\(\"[^\"]*\"\\))?\\s*\\)");
+  // pbDoubleTrainerBattle(type, name, version, (speech), type, name, version, ...)
+  static const std::regex two(
+      "DoubleTrainerBattle\\((?:PBTrainers::|:)(\\w+),\\s*\"([^\"]+)\",\\s*(\\d+),.*?\\),\\s*(?:PBTrainers::|:)(\\w+),"
+      "\\s*\"([^\"]+)\",\\s*(\\d+)");
+  // pbRegisterPartner, where the type or the name may be in `a`, set the line before.
+  static const std::regex set_a("^a\\s*=\\s*(?:PBTrainers::|:|\")(\\w+)");
+  static const std::regex partner("pbRegisterPartner\\((?:PBTrainers::)?(\\w+),\\s*\"?(\\w+)\"?,\\s*(\\d+)\\)");
   static const std::regex r3("type_expert_battle\\(:(\\w+)\\)");
   std::vector<TrainerKey> trainers;
   std::set<int64_t> called;  // common events
@@ -197,6 +204,7 @@ void MonExport::referenced_species(std::map<int64_t, bool>* out) {
     if (!mm) continue;
     for (const auto& ev : mm->ivar(mm->root(), "events").pairs) {
       for (int pg : mm->ivar(mm->at(ev.second), "pages").items) {
+        std::string a;
         for (int ci : mm->ivar(mm->at(pg), "list").items) {
           const MNode& c = mm->at(ci);
           const int64_t code = to_i(mm->ivar(c, "code"));
@@ -218,6 +226,16 @@ void MonExport::referenced_species(std::map<int64_t, bool>* out) {
             trainers.push_back({(*it)[1].str(), (*it)[2].str(), std::atoll((*it)[3].str().c_str())});
           for (std::sregex_iterator it(text.begin(), text.end(), r2), end; it != end; ++it)
             trainers.push_back({(*it)[1].str(), (*it)[2].str(), 0});
+          for (std::sregex_iterator it(text.begin(), text.end(), two), end; it != end; ++it) {
+            trainers.push_back({(*it)[1].str(), (*it)[2].str(), std::atoll((*it)[3].str().c_str())});
+            trainers.push_back({(*it)[4].str(), (*it)[5].str(), std::atoll((*it)[6].str().c_str())});
+          }
+          std::smatch am;
+          if (std::regex_search(text, am, set_a)) a = am[1].str();
+          for (std::sregex_iterator it(text.begin(), text.end(), partner), end; it != end; ++it) {
+            const std::string type = (*it)[1].str(), name = (*it)[2].str();
+            trainers.push_back({type == "a" ? a : type, name == "a" ? a : name, std::atoll((*it)[3].str().c_str())});
+          }
           // type_expert_battle(:TYPE): the type's only trainer.
           for (std::sregex_iterator it(text.begin(), text.end(), r3), end; it != end; ++it) {
             const std::string type = "TYPE_EXPERT_" + (*it)[1].str();

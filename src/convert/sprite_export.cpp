@@ -260,8 +260,8 @@ bool SpriteExport::read_cells(const std::string& rel, int cols, const std::vecto
 
 std::vector<uint8_t> SpriteExport::triple_art(int species) {
   // Giovanni's three birds and Mt. Silver's three are each drawn as one picture
-  // (BattleSpriteLoader puts it on the middle one); they fight one at a time
-  // here, so each shows it.
+  // (BattleSpriteLoader puts it on the middle one); every one
+  // of them carries it, and the battle screen draws only the middle one's.
   std::vector<uint8_t> buf, out;
   if (species < kTripleId + 20 || species > kTripleId + 25) return out;
   const char* path = species <= kTripleId + 22 ? "Graphics/Battlers/special/BIRDBOSS.png"

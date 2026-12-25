@@ -378,13 +378,13 @@ class ExporterTest < Minitest::Test
 
   def test_golden_hash
     bytes = PIF::MapExport.new(@game, 1).build.to_s
-    data = PIF::DataExport.new(@game, maps: [1, 2], common_events: [1]).build.to_s
+    data = PIF::DataExport.new(@game, maps: [1, 2, 3], common_events: [1]).build.to_s
     if (out = ENV["PIF_FIXTURE_OUT"])
       FileUtils.mkdir_p(out)
       File.binwrite(File.join(out, "map_001.pak"), bytes)
       File.binwrite(File.join(out, "data.pak"), data)
       File.binwrite(File.join(out, "wear.pak"), PIF::WearExport.pack(@game).to_s)
-      File.binwrite(File.join(out, "map_002.pak"), PIF::MapExport.new(@game, 2).build.to_s)
+      [2, 3].each { |id| File.binwrite(File.join(out, format("map_%03d.pak", id)), PIF::MapExport.new(@game, id).build.to_s) }
       File.binwrite(File.join(out, "mons.pak"), PIF::SpriteExport.new(@game, [1, 2, 3], jobs: 1).build.to_s)
       FileUtils.rm_rf(File.join(out, "game")) # for the C++ converter's tests
       FileUtils.cp_r(@dir, File.join(out, "game"))

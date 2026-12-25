@@ -769,13 +769,23 @@ void BattleScreen::backdrop_pixel(ui::Painter& p) const {
   p.pixmap(near, 8, 166, 0.51f);
 }
 
+// Giovanni's three birds and Mt. Silver's three share one picture, and only the
+// middle one shows it (BattleSpriteLoader). -1 = not one of them, 1 = the middle.
+int BattleScreen::trio_part(int battler) const {
+  constexpr int kFirst = mon::kTripleBase + 20;  // birdBoss left
+  const battle::Battle& b = s_->battle();
+  if (is_mine(battler) || b.side_size[1] < 2 || !b.battlers[battler].pokemon) return -1;
+  const int body = b.battlers[battler].pokemon->body;
+  return body >= kFirst && body < kFirst + 6 ? (body - kFirst) % 3 : -1;
+}
+
 void BattleScreen::draw_effect(ui::Painter&) {
   const BattleSession::View& v = s_->view();
   for (battle::FxSprite s : fx_.sprites()) {
     int handle = -1;
     if (s.battler >= 0) {
       const battle::Battler& bt = s_->battle().battlers[s.battler];
-      if (!v.visible[s.battler] || !bt.pokemon || !sprites_) continue;
+      if (!v.visible[s.battler] || !bt.pokemon || !sprites_ || trio_part(s.battler) % 2 == 0) continue;
       const mon::Pokemon* shown = bt.display_pokemon();
       handle = sprites_->battler(shown->body, shown->head, shown->sprite);
       if (handle < 0) continue;
@@ -827,7 +837,20 @@ void BattleScreen::draw_top(ui::Painter& p) {
     // Rows of the sprite shown above its base: send-out rises out of the
     // ground, recall and faint sink into it. A reveal at 1x, never a zoom.
     int rows = 96;
-    if (anim && r.target == idx) {
+    int acts = r.target;  // whose animation moves this picture
+    const int part = trio_part(idx);
+    if (part == 0 || part == 2) continue;
+    if (part == 1) {  // it stands until the last of the three goes down
+      int left = 0;
+      visible = false;
+      for (int i = 1; i < battle::kMaxBattlers; i += 2) {
+        if (trio_part(i) < 0 || !v.visible[i]) continue;
+        visible = bt.pokemon != nullptr;
+        left += !(anim && r.anim == Anim::Faint && r.target == i);
+      }
+      if (anim && r.anim == Anim::Faint) acts = left ? -1 : idx;
+    }
+    if (anim && acts == idx) {
       const int n = anim_frames(r, bt.totalhp);
       const float t = static_cast<float>(frame_ < n ? frame_ : n) / n;
       switch (r.anim) {

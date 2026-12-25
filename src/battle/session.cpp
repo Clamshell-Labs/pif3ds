@@ -49,6 +49,8 @@ bool BattleSession::begin(const BattleSetup& s) {
   battle_.peer = s.peer;
   battle_.player_id = s.player_id;
   battle_.money = s.money;
+  battle_.money_gain = s.money_gain;
+  battle_.exp_gain = s.exp_gain;
   battle_.badge_count = s.badge_count;
   battle_.map_id = s.map_id;
   battle_.time_of_day = s.time_of_day;

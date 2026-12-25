@@ -243,6 +243,14 @@ struct SaveCodec {
         w.u16(gs.trip_qty_[i]);
       }
     }
+    if (gs.partner.type) {
+      Section s(w, "PRTN");
+      w.u32(gs.partner.type);
+      w.str(gs.partner.name, sizeof gs.partner.name);
+      w.i32(gs.partner.version);
+      w.u8(static_cast<uint32_t>(gs.partner.party.count));
+      for (int i = 0; i < gs.partner.party.count; ++i) write_pokemon(w, gs.partner.party.mons[i]);
+    }
     {
       Section s(w, "FELD");
       w.u16(static_cast<uint32_t>(gs.repel));
@@ -496,6 +504,15 @@ struct SaveCodec {
           if (gs.trip_n_ >= GameState::kBagSlots) continue;
           gs.trip_item_[gs.trip_n_] = item;
           gs.trip_qty_[gs.trip_n_++] = qty;
+        }
+      } else if (tag == fourcc("PRTN")) {
+        gs.partner.type = r.u32();
+        r.str(gs.partner.name, sizeof gs.partner.name);
+        gs.partner.version = r.i32();
+        for (int n = static_cast<int>(r.u8()); n > 0 && r.ok(); --n) {
+          mon::Pokemon p;
+          read_pokemon(r, &p);
+          gs.partner.party.add(p);
         }
       } else if (tag == fourcc("CARE")) {
         for (GameState::DayCareSlot& slot : gs.daycare) {

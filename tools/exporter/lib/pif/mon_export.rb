@@ -349,6 +349,7 @@ module PIF
       end
       trainers = []
       @maps.each do |id|
+        a = ""
         each_script_text(@game.map(id)) do |text|
           text.scan(/:([A-Za-z][A-Za-z0-9_]*)/).flatten.each { |n| add_sym.call(n.to_sym, "script map #{id}") }
           text.scan(/TrainerBattle\w*\((?:PBTrainers::|:)(\w+),\s*"([^"]+)".*?\),\s*(?:false|true),\s*(\d+)/) do |t, n, v|
@@ -357,6 +358,15 @@ module PIF
           # Calls without a version (or end speech) battle version 0.
           text.scan(/TrainerBattle\((?:PBTrainers::|:)(\w+),\s*"([^"]+)"\s*(?:,\s*_I\("[^"]*"\))?\s*\)/) do |t, n|
             trainers << [t.to_sym, n, 0]
+          end
+          # pbDoubleTrainerBattle(type, name, version, (speech), type, name, version, ...)
+          text.scan(/DoubleTrainerBattle\((?:PBTrainers::|:)(\w+),\s*"([^"]+)",\s*(\d+),.*?\),\s*(?:PBTrainers::|:)(\w+),\s*"([^"]+)",\s*(\d+)/) do |m|
+            trainers << [m[0].to_sym, m[1], m[2].to_i] << [m[3].to_sym, m[4], m[5].to_i]
+          end
+          # pbRegisterPartner, where the type or the name may be in `a`, set the line before.
+          a = $1 if text =~ /\Aa\s*=\s*(?:PBTrainers::|:|")(\w+)/
+          text.scan(/pbRegisterPartner\((?:PBTrainers::)?(\w+),\s*"?(\w+)"?,\s*(\d+)\)/) do |t, n, v|
+            trainers << [(t == "a" ? a : t).to_sym, n == "a" ? a : n, v.to_i]
           end
           # type_expert_battle(:TYPE): the type's only trainer.
           text.scan(/type_expert_battle\(:(\w+)\)/) do |(t)|

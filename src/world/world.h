@@ -184,6 +184,19 @@ struct ExitWalk {
 // The message box contents the app should show (pbMessage).
 // A battle an event script or a grass step asked for; the app runs it and
 // reports back with World::finish_battle (pbWildBattle, pbTrainerBattle).
+//
+// What setBattleRule asked of the next battle ($PokemonTemp.battleRules).
+struct BattleRules {
+  uint8_t mine = 0, foes = 0;  // how many fight on each side; 0 = not said
+  bool trio = false;           // "birdboss": Giovanni's three birds against one
+  bool no_partner = false, no_money = false, no_exp = false;
+  bool can_lose = false, cannot_run = false;
+  uint32_t moves[2][4] = {};  // of two wild Pokémon (setPokemonMoves)
+  uint32_t ability = 0;       // of both
+  // "double", "1v3" and so on. False if it is no size.
+  bool set_size(const char* name);
+};
+
 struct BattleRequest {
   enum class Kind : uint8_t { None, Wild, Trainer };
   Kind kind = Kind::None;
@@ -201,7 +214,7 @@ struct BattleRequest {
   uint32_t custom[mon::kPartySize] = {};
   int custom_count = 0;
   int outcome_var = 1;
-  uint32_t more[2] = {};  // wild: fought right after, one at a time (pb1v3WildBattle)
+  uint32_t more[2] = {};  // wild: the ones beside it (pbDoubleWildBattle, pb1v3WildBattle)
   int more_level[2] = {};
   bool no_balls = false;  // "It's too agitated to aim!"
   bool team = false;      // trainer: World::foe_team() (League rematches)
@@ -209,11 +222,19 @@ struct BattleRequest {
   bool frontier = false;  // against GameState::frontier.foe: no EXP, money or items
   bool safari = false;  // the app sets it for a Safari Zone battle
   bool from_event = false;  // an event waits for the result
-  // pbDoubleTrainerBattle: the partner, fought right after a win (D-046).
-  uint32_t next_type = 0;
-  char next_name[32] = {};
-  int next_version = 0;
-  char next_speech[192] = {};
+  // A second trainer beside the first (pbDoubleTrainerBattle, or two who
+  // spotted the player at once).
+  uint32_t second_type = 0;
+  char second_name[32] = {};
+  int second_version = 0;
+  char second_speech[192] = {};
+  int waited = 0;  // the event of the first of two such trainers: beaten too
+  BattleRules rules;
+  bool with_partner = false;  // the partner fights along (settle)
+
+  // The sizes and the partner's part, once the foes are counted
+  // (pbWildBattleCore, pbTrainerBattleCore).
+  void settle(bool has_partner, int foe_count);
 };
 
 // Text an event asks the player to type (pbEnterNPCName); the app shows the
@@ -442,6 +463,8 @@ class World : public ScriptHost, public SwitchSource {
   const mon::Party& foe_team() const { return foe_team_; }
   // A battle with a roaming Pokémon (WildEncounter::roamer): `fresh` is what it
   // is when met for the first time, *out what the player faces.
+  // The battle a grass step starts.
+  static BattleRequest wild_request(const WildEncounter& e);
   void start_roamer_battle(int i, const mon::Pokemon& fresh, mon::Pokemon* out);
   void end_roamer_battle(int i, int decision, const mon::Pokemon& left);
   Encounters& encounters() { return encounters_; }
@@ -741,6 +764,11 @@ class World : public ScriptHost, public SwitchSource {
   bool wild_pending_ = false;
   BattleRequest battle_;
   bool battle_taken_ = false;
+  BattleRules rules_;
+  // $PokemonTemp.waitingTrainer: spotted the player together with another one,
+  // whose event (queued_) runs next and starts the battle with both.
+  BattleRequest waiting_;
+  int queued_ = 0;
   TextRequest text_req_;
   bool text_pending_ = false, text_taken_ = false;
   MartRequest mart_req_;
@@ -807,8 +835,13 @@ class World : public ScriptHost, public SwitchSource {
   bool start_over_pending_ = false;  // transfer once the start-over message closes
   Interpreter* after_start_over_ = nullptr;
   bool after_start_over_result_ = false;
+  bool trainer_battle(Interpreter& in, BattleRequest r, Value* ret);
+  void battle_rule(const Value* args, int argc);
+  void add_second_wild(int type, const EncounterContext& c, WildEncounter* e);
+  int other_trainer_watching() const;
   bool request_battle(Interpreter& in, const BattleRequest& r, Value* ret);
   void heal_party();
+  void heal(mon::Party* party) const;
 
   // The slots' shared memory, and each slot's part of it.
   struct Room {

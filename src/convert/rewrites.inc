@@ -165,7 +165,7 @@ PIF_REWRITE(W, R"~(get_city_numerical_id(city))~", R"~(city= ?:(\w+) pbSet\(VAR_
 PIF_REWRITE(W, R"~(city= :CELADON pbPokemonMart)~", R"~(city= :CELADON pbPokemonMart\(get_mart_exclusive_items\(city\)\))~", R"~(pbPokemonMart([:GRASSGEM, :FLYINGGEM, :QUICKBALL, :TIMERBALL]))~")
 PIF_REWRITE(W, R"~(isSinnohPokemon)~", R"~(pbChoosePokemon\((\d+), ?(\d+), ?proc \{\|poke\| .* isSinnohPokemon\(poke\.species\) \}\))~", R"~(pbChoosePokemon(${1}, ${2}, "Nsinnoh"))~")
 PIF_REWRITE(S, R"~(basicTypeShirts)~", R"~(basicTypeShirts\(@event_id, ?\d+\))~", R"~(false)~")
-PIF_REWRITE(W, R"~(pbTripleWildBattle)~", R"~(pbTripleWildBattle\((:\w+), ?(\d+), ?(:\w+), ?(\d+), ?:\w+, ?\d+, ?(\d+), ?(\w+), ?(\w+) ?\))~", R"~(pbDoubleWildBattle(${1}, ${2}, ${3}, ${4}, ${5}, ${6}))~")
+PIF_REWRITE(W, R"~(pbTripleWildBattle)~", R"~(pbTripleWildBattle\((:\w+), ?(\d+), ?(:\w+), ?(\d+), ?(:\w+), ?(\d+), ?(\d+), ?(\w+), ?(\w+) ?\))~", R"~(pbDoubleWildBattle(${1}, ${2}, ${3}, ${4}, ${7}, ${8}, ${9}, ${5}, ${6}))~")
 PIF_REWRITE(W, R"~($game_variables[3]=pbGetPokemon)~", R"~(pbChoosePokemon\((\d+), ?(\d+), ?proc \{\|poke\| !poke\.egg\? && !\(poke\.isShadow\? rescue false\) \}\) \$game_variables\[4\]=pbGetPokemon\(1\) \$game_variables\[3\]=pbGetPokemon\(1\)\.species)~", R"~(pbChoosePokemon(${1}, ${2})~pbSet(3, partySpecies(pbGet(${1}))))~")
 PIF_REWRITE(S, R"~(pbGet(4).hasType?)~", R"~(pbGet\(4\)\.hasType\?\("(\w+)"\))~", R"~(partyHasType(pbGet(1), :${1}))~")
 PIF_REWRITE(W, R"~(:EXEGGCUTE)~", R"~(pbChoosePokemon\((\d+), ?(\d+), ?proc \{\|poke\| poke\.egg\? \|\| poke\.species==:(\w+) \|\| poke\.species==:(\w+)\} ?\) \$game_variables\[4\]=pbGetPokemon\(1\))~", R"~(pbChoosePokemon(${1}, ${2}, "O${3},${4}"))~")
@@ -298,7 +298,7 @@ PIF_REWRITE(W, R"~(pbStartTrade)~", R"~(name= getPokemon\(pbGet\((\d+)\)\[0\]\)\
 PIF_REWRITE(W, R"~(path="Followers)~", R"~(events = \[5,7,8\] species= .*event\.refresh end)~", R"~(pbWait(0))~")
 PIF_REWRITE(S, R"~(getGenericPokemonCryText()~", R"~(getGenericPokemonCryText\()~", R"~(cryText()~")
 // Knot Island's Triple Battle Lounge: random fusions without the egg group
-// theme, fought one at a time (D-081).
+// theme (D-081).
 PIF_REWRITE(W, R"~(get_random_battle_lounge_prize)~", R"~(group= get_random_battle_lounge_egg_group prize= get_random_battle_lounge_prize\(group\) pbSet\((\d+),group\) pbSet\((\d+),prize\))~", R"~(pbSet(${1}, 1)~pbSet(${2}, pickOne([:HEARTSCALE, :HEARTSCALE, :LEMONADE, :PERFECTBALL, :TRADEBALL, :ABILITYBALL, :SHINYBALL, :RARECANDY, :PPUP, :FOCUSSASH, :HPUP])))~")
 PIF_REWRITE(W, R"~(get_egg_group_name)~", R"~(group = pbGet\(\d+\) pbSet\((\d+),get_egg_group_name\(group\)\))~", R"~(pbSet(${1}, "Mixed Pokémon"))~")
 PIF_REWRITE(W, R"~(GENERIC_PRIZES_MULTI)~", R"~(prize = pbGet\((\d+)\) if GENERIC_PRIZES_MULTI.* pbSet\((\d+),name\))~", R"~(pbSet(${2}, itemName(pbGet(${1}))))~")
@@ -314,7 +314,7 @@ PIF_REWRITE(W, R"~(hairShop(list))~", R"~(leader_hair = \[\] .*hairShop\(list\))
 PIF_REWRITE(W, R"~(pbCheckRareTutorCompatibleMoves)~", R"~(pbChoosePokemon\((\d+), ?\d+, ?proc.*pbCheckRareTutorCompatibleMoves.*\}\))~", R"~(pbMessage("The Move Expert can't teach moves in this version yet.")~pbSet(${1}, -1))~")
 PIF_REWRITE(W, R"~(pbShowRareTutorFullList)~", R"~(pbShowRareTutorFullList\(\w+\))~", R"~(pbMessage("The Move Expert can't teach moves in this version yet."))~")
 PIF_REWRITE(S, R"~(!pbGetSelfSwitch(@event_id,)~", R"~(!pbGetSelfSwitch\(@event_id, ?"A"\))~", R"~(!mapSelfSwitch($game_map.map_id, @event_id, "A"))~")
-PIF_REWRITE(W, R"~(pbWildDoubleBattleSpecific)~", R"~(maro = Pokemon\.new\(:(\w+),(\d+)\) ori = Pokemon\.new\(:(\w+),(\d+)\) .*pbWildDoubleBattleSpecific\(maro,ori\))~", R"~(pbDoubleWildBattle(:${1}, ${2}, :${3}, ${4}))~")
+PIF_REWRITE(W, R"~(pbWildDoubleBattleSpecific)~", R"~(maro = Pokemon\.new\(:(\w+),(\d+)\) ori = Pokemon\.new\(:(\w+),(\d+)\) moves_maro = \[(:\w+(?:, ?:\w+)*)\] moves_ori = \[(:\w+(?:, ?:\w+)*)\] .*ori\.ability=(:\w+) pbWildDoubleBattleSpecific\(maro,ori\))~", R"~(setBattleRule("moves", 0, ${5})~setBattleRule("moves", 1, ${6})~setBattleRule("ability", ${7})~pbDoubleWildBattle(:${1}, ${2}, :${3}, ${4}))~")
 PIF_REWRITE(W, R"~(steps_to_hatch)~", R"~(\$Trainer\.party\.each \{\|pkmn\| if pkmn\.steps_to_hatch.*\})~", R"~(pbWait(0))~")
 // A hole in the floor: the map below isn't loaded yet, so the open tile is
 // looked for after the fall.

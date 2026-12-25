@@ -202,7 +202,11 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   void debug_add_pokemon();
   // Battles (M6d): a grass encounter or an event's battle request opens the
   // battle screen; afterwards evolutions run, then the world gets the result.
-  bool start_battle(const world::BattleRequest& r);
+  bool start_battle(const world::BattleRequest& request);
+  bool make_wild(uint32_t species, int level, mon::Pokemon* out);
+  void name_trainer(battle::Trainer* out, uint32_t type, const char* name, const char* type_name) const;
+  void equip_trainer(const mon::TrainerInfo& t, const char* end_speech, battle::Trainer* out);
+  bool ready_partner(battle::Trainer* out);
   void after_battle();
   static uint32_t placeholder_species(void* self, int variable);
   // M7: the start-up screen, menus and text entry.
@@ -311,7 +315,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   uint32_t frames_ = 0;
   char map_name_[96] = "";
   const char* place_line(char* buf, size_t size) const;
-  battle::Trainer foe_trainer_;
+  battle::Trainer foe_trainer_, foe_trainer2_, partner_;
   mon::TrainerData trainers_;
   GamePeer peer_;
   world::BattleRequest battle_req_;
