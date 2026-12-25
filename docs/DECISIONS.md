@@ -194,6 +194,7 @@ Each entry: decision, alternatives, why. Newest last.
 - **Why:** the engine is a line-for-line port of upstream, which calls the scene and waits for answers deep inside its phases (`pbCommandMenu`, `pbForgetMove`, `pbDisplayConfirm`). Turning that into a state machine would mean rewriting the engine and losing the golden-test correspondence; a coroutine keeps the code identical to what the golden test checks. Both threads sit on the app core, so it costs nothing while parked.
 
 ## D-046 What the battle hookup leaves out for now
+- **Update:** double and triple battles, pairs of trainers and partners are real since D-114.
 - **Decision:** double battles are fought as single battles (`pbDoubleWildBattle` fights the first Pokémon only: the Viridian Forest Beedrill pair; `pbTrainerBattle`'s double flag and the two-trainer pairing are ignored; `pbDoubleTrainerBattle` is skipped and counted as won, and no in-scope map uses it). IF asks for no nickname after a catch (see FINDINGS §14); its "Your team is full!" menu came in M7 (D-049). Battle messages all wait for input or close after 1.5 s (upstream closes plain messages after 1 s, shows "paused" ones for 3 s and lets "brief" ones linger while the next animation plays). No battle backgrounds or trainer sprites yet: a plain sky and ground.
 - **Why:** the engine is single-battle only (D-037), and the rest needs screens from M7. Each item is listed so it can be done when its piece arrives.
 
@@ -792,3 +793,14 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - `kConverterVersion` is 35. Only `audio.pak` and `convert.stamp` differ.
 - **D-pad:** the 45° cone from a button's centre jumped over buttons: Down on the character screen went from Name to Confirm, and in battle from Fight to Run. A move now goes to the nearest row that shares some width with the button, there to the one most in line, and the opposite direction goes back where the move came from. Left and Right stay in their row.
 - **Lists** (Bag, Mart, Trainer Card, clothes): Down on the last entry goes on to the buttons below instead of back to the top. Before, Give in the Bag could only be touched.
+
+## D-114 Double, triple and partner battles
+- **Decision:** the engine now holds up to three Pokémon on each side, two trainers per side and twelve party members per side, instead of fighting such battles one Pokémon at a time (D-037, D-046). Even battlers are the player's side, odd ones the foe's, as upstream.
+- **Checked against the game:** `battle_golden.rb --sides` plays battles of one to three a side, with partners and paired trainers, in the game's own engine. Every move and ability was run this way, with the trainer AI, items, EXP, catching and weather: no differences.
+- **Which battles:** `setBattleRule` sizes, `pbTrainerBattle`'s double flag, `pbDoubleTrainerBattle`, `pbDoubleWildBattle`, `pbTripleWildBattle`, `pb1v3WildBattle`, Giovanni's birds ("birdboss"), the Tower's and Factory's double modes, the Triple Battle Lounge, and two trainers who spot the player at once: the first waits, the second one's event starts the battle, and both count as beaten. In tall grass a second wild Pokémon joins three times in ten.
+- **Partners** (`pbRegisterPartner`: Lance, Erika, Fuji, the rival) fight along in every battle with two or more foes, and in all wild ones. They pick their own moves. Everyone is healed after each battle. The partner and their party are in the save (`PRTN`, only while there is one), so `kSaveVersion` stays 1.
+- **Screen:** three smaller HP boxes per side, sprites staggered at 1x, and a page that asks who to aim at when a move can choose. The second Pokémon's Run button is Back. The middle Pokémon of a triple can be swapped with Shift.
+- **Shared pictures:** Giovanni's birds and Mt. Silver's three are one drawing each. The middle one carries it, and it stands until the last of the three is down.
+- **Different on purpose:** a foe's used-up held item is not taken from the player's Bag (a bug in the game), the rival is called what the player named him when he is the partner, and a partner sits out a battle that has only one place on the player's side, where the game stops with an error.
+- **Not here:** partners and followers do not walk behind the player.
+- **Packs:** `TRNR` has the partners and the second trainer of each pair, who were missing. `kConverterVersion` is 36. Packs from before still work, but those trainers are then not found.
