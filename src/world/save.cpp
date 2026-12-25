@@ -31,7 +31,7 @@ void write_pokemon(ByteWriter& w, const mon::Pokemon& p) {
   w.bytes(p.ev, mon::kStatCount);
   w.u16(p.ability);
   w.u8(p.ability_index);
-  w.u8(static_cast<uint8_t>((p.shiny ? 1 : 0) | (p.sprite ? 0x80 : 0)));  // bit 7: D-101
+  w.u8(static_cast<uint8_t>((p.shiny ? 1 : 0) | (p.learned_n ? 0x40 : 0) | (p.sprite ? 0x80 : 0)));  // bit 6: learned moves, bit 7: D-101
   for (int i = 0; i < mon::kMaxMoves; ++i) w.u16(p.moves[i]);
   w.bytes(p.pp, mon::kMaxMoves);
   w.bytes(p.pp_ups, mon::kMaxMoves);
@@ -48,6 +48,10 @@ void write_pokemon(ByteWriter& w, const mon::Pokemon& p) {
   w.str(p.nickname, mon::kNicknameBytes);
   if (p.egg()) w.u16(p.egg_steps);
   if (p.sprite) w.u8(p.sprite);
+  if (p.learned_n) {
+    w.u8(p.learned_n);
+    for (int i = 0; i < p.learned_n; ++i) w.u16(p.learned[i]);
+  }
 }
 
 void read_pokemon(ByteReader& r, mon::Pokemon* p) {
@@ -85,6 +89,8 @@ void read_pokemon(ByteReader& r, mon::Pokemon* p) {
   r.str(p->nickname, mon::kNicknameBytes);
   p->egg_steps = gender & 0x80 ? static_cast<uint16_t>(r.u16()) : 0;
   p->sprite = shiny & 0x80 ? static_cast<uint8_t>(r.u8()) : 0;
+  p->learned_n = 0;
+  for (int n = shiny & 0x40 ? static_cast<int>(r.u8()) : 0; n > 0; --n) mon::add_learned_move(p, static_cast<uint16_t>(r.u16()));
 }
 
 // Sections are begun with begin() and closed with end(), which patches the size.
@@ -262,6 +268,9 @@ struct SaveCodec {
         w.u32(gs.quests[i].id);
         w.u8(gs.quests[i].done);
       }
+    }
+    {
+      Section s(w, "LRND");  // the Pokémon have their learned moves
     }
     {
       Section s(w, "COIN");
@@ -470,6 +479,8 @@ struct SaveCodec {
           text[len] = 0;
           gs.set_variable_str(id, text);
         }
+      } else if (tag == fourcc("LRND")) {
+        gs.moves_kept = true;
       } else if (tag == fourcc("COIN")) {
         gs.coins = r.i32();
       } else if (tag == fourcc("SAFA")) {

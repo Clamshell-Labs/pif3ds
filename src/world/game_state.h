@@ -307,7 +307,18 @@ class GameState {
     ++revision_;
   }
 
-  // The bag in the order items were obtained.
+  // Puts the n items of the slots (in rising order) in the order given: the
+  // k-th of these slots gets what order[k] held. The rest of the Bag stays.
+  void reorder_bag(const int* slots, const int* order, int n) {
+    static uint32_t item[kBagSlots];
+    static uint16_t qty[kBagSlots];
+    if (n > kBagSlots) return;
+    for (int k = 0; k < n; ++k) item[k] = bag_item_[order[k]], qty[k] = bag_qty_[order[k]];
+    for (int k = 0; k < n; ++k) bag_item_[slots[k]] = item[k], bag_qty_[slots[k]] = qty[k];
+    ++revision_;
+  }
+
+  // The bag in the order items were obtained, or last sorted.
   int bag_count() const { return bag_n_; }
   uint32_t bag_item(int i) const { return i >= 0 && i < bag_n_ ? bag_item_[i] : 0; }
   int bag_quantity(int i) const { return i >= 0 && i < bag_n_ ? bag_qty_[i] : 0; }
@@ -362,11 +373,21 @@ class GameState {
   // Saves from before gifts were registered (the starter too): enters every
   // Pokémon in the party, the PC and the Day Care. Rentals don't count.
   void register_kept_pokemon(int nb_pokemon) {
-    const mon::Party& own_party = frontier.in_progress ? frontier.own : party;
-    for (const mon::Party* team : {&own_party, const_cast<const mon::Party*>(&trip_party)})
-      for (int i = 0; i < team->count; ++i) register_owned(team->mons[i], nb_pokemon);
-    for (const mon::Pokemon& p : pc) register_owned(p, nb_pokemon);
-    for (const DayCareSlot& d : daycare) register_owned(d.mon, nb_pokemon);
+    each_kept_pokemon([&](mon::Pokemon& p) { register_owned(p, nb_pokemon); });
+  }
+  template <class F>
+  void each_kept_pokemon(F f) {
+    for (mon::Party* team : {frontier.in_progress ? &frontier.own : &party, &trip_party})
+      for (int i = 0; i < team->count; ++i) f(team->mons[i]);
+    for (mon::Pokemon& p : pc) f(p);
+    for (DayCareSlot& d : daycare) f(d.mon);
+  }
+  // False for saves from before Pokémon kept the moves they forgot: call
+  // seed_learned_moves then.
+  bool moves_kept = false;
+  void seed_learned_moves(const mon::MonData& data) {
+    if (!moves_kept) each_kept_pokemon([&](mon::Pokemon& p) { mon::seed_learned_moves(data, &p); });
+    moves_kept = true;
   }
   int dex_owned_count() const { return owned_count_; }
   int dex_seen_count() const {

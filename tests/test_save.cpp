@@ -116,6 +116,8 @@ PIF_TEST(save_round_trip_keeps_state) {
   g_a.daycare[1].mon.body = 25;
   g_a.daycare[1].mon.shiny = 1;
   g_a.daycare[1].mon.sprite = 28;
+  pif::mon::add_learned_move(&g_a.daycare[1].mon, 33);
+  pif::mon::add_learned_move(&g_a.daycare[1].mon, 45);
   g_a.flash_used = true;
   g_a.town_x = 37;
   g_a.town_y = 7;
@@ -205,6 +207,9 @@ PIF_TEST(save_round_trip_keeps_state) {
   PIF_EXPECT_EQ(g_b.daycare[0].mon.exists(), false);
   PIF_EXPECT_EQ(g_b.daycare[1].mon.level, 12);
   PIF_EXPECT_EQ(int(g_b.daycare[1].mon.sprite), 28);
+  PIF_EXPECT_EQ(int(g_b.daycare[1].mon.learned_n), 2);
+  PIF_EXPECT_EQ(int(g_b.daycare[1].mon.learned[1]), 45);
+  PIF_EXPECT_EQ(g_b.moves_kept, true);
   PIF_EXPECT_EQ(int(g_b.daycare[1].mon.shiny), 1);
   PIF_EXPECT_EQ(g_b.weather == Weather::Storm && g_b.weather_power == 4 && g_b.roamed_already, true);
   PIF_EXPECT_EQ(g_b.roamers[1].map == 288 && g_b.roamers[1].mon.hp == 71 && g_b.roamers[1].mon.body == 245, true);
@@ -249,6 +254,8 @@ PIF_TEST(full_pc_and_box_names_fit_the_save) {
   p.head = 7;
   p.sprite = 3;
   p.egg_steps = 9;
+  p.learned_n = 0;
+  for (int i = 0; i < pif::mon::kMaxLearned; ++i) pif::mon::add_learned_move(&p, static_cast<uint16_t>(600 + i));
   std::snprintf(p.nickname, sizeof p.nickname, "%s", "ABCDEFGHIJKLMNOPQRSTUVW");
   for (pif::mon::Pokemon& slot : g_a.pc) slot = p;
   g_a.pc[1199].level = 88;
@@ -262,6 +269,7 @@ PIF_TEST(full_pc_and_box_names_fit_the_save) {
   PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), static_cast<int>(SaveError::None));
   PIF_EXPECT_EQ(g_b.pc_count(), 1200);
   PIF_EXPECT_EQ(int(g_b.pc[1199].level), 88);
+  PIF_EXPECT_EQ(int(g_b.pc[1199].learned[31]), 631);
   PIF_EXPECT_EQ(std::strcmp(g_b.box_names[39], "Twenty letters long!"), 0);
   PIF_EXPECT_EQ(int(g_b.current_box), 39);
 }

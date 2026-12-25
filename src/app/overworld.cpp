@@ -428,6 +428,7 @@ void Overworld::after_screens() {
       }
       has_save_ = true;
       state_.register_kept_pokemon(mons_.nb_pokemon());
+      state_.seed_learned_moves(mons_);
       if (state_.variable(99) == 0) {  // saves from before the house stairs fix
         state_.set_variable(99, 10);
         state_.set_variable(52, state_.player_character == 1 ? 0 : 1);

@@ -153,6 +153,53 @@ PIF_TEST(party_screen_switches_and_opens_summary) {
   PIF_EXPECT_EQ(dr.stack.empty(), true);
 }
 
+// Change moves: offered once a move was forgotten, and what it forgot comes back.
+PIF_TEST(party_changes_to_forgotten_moves) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  mon::Rng rng;
+  mon::Pokemon a;
+  mon::create_pokemon(d, 1, 9, 1, rng, &a);
+  const uint16_t first = a.moves[0];
+  uint16_t other = mon::kNone16;
+  for (uint16_t m = 0; m < d.move_total() && other == mon::kNone16; ++m)
+    if (mon::can_teach(d, a, m) == mon::TeachCheck::Ok) other = m;
+  if (first == mon::kNone16 || other == mon::kNone16) return;
+  static mon::Party party;
+  party = mon::Party{};
+  party.add(a);
+  static screens::PartyScreen scr;
+  scr.open(&d, &party, nullptr, nullptr, "Red", 1);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  dr.tap(screens::PartyScreen::card_rect(0));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Change moves"), false);
+  dr.step(Act::Cancel);
+  mon::teach_move(d, &party.mons[0], other, 0);
+  PIF_EXPECT_EQ(static_cast<int>(party.mons[0].learned_n), 1);
+  dr.tap(screens::PartyScreen::card_rect(0));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Change moves"), true);
+  dr.tap(screens::PartyScreen::change_rect(1));
+  PIF_EXPECT_EQ(dr.stack.size(), 2);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Remember which move?"), true);
+  dr.step(Act::Confirm);  // the only move
+  dr.step();
+  dr.step(Act::Confirm);  // Yes, or the first of four
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("learned"), true);
+  bool knows = false;
+  for (uint16_t m : party.mons[0].moves) knows |= m == first;
+  PIF_EXPECT_EQ(knows, true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.size(), 1);
+}
+
 PIF_TEST(bag_uses_a_potion_on_the_chosen_pokemon) {
   static std::vector<uint8_t> bytes;
   PackView pack;
@@ -205,6 +252,61 @@ PIF_TEST(bag_uses_a_potion_on_the_chosen_pokemon) {
   dr.step(Act::Cancel);
   dr.step(Act::Cancel);
   PIF_EXPECT_EQ(dr.stack.empty(), true);
+}
+
+PIF_TEST(bag_sorts_a_pocket_and_tosses) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  static world::ScriptData sd;
+  sd.load(pack);
+  static world::GameState gs;
+  gs = world::GameState{};
+  const uint32_t oran = symbol_hash("ORANBERRY"), left = symbol_hash("LEFTOVERS"), ball = symbol_hash("POKEBALL");
+  gs.add_item(oran, 5);
+  gs.add_item(ball, 2);
+  gs.add_item(left, 9);
+  static screens::PartyScreen party;
+  static screens::BagScreen bag;
+  bag.open(&gs, &sd, &d, &party, nullptr);
+  PIF_EXPECT_EQ(bag.shown(), 2);
+  Driver dr;
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  auto sort = [&](int downs) {
+    dr.tap(screens::BagScreen::button_rect(1));
+    dr.step();
+    PIF_EXPECT_EQ(dr.p.has("How to sort?"), true);
+    for (int i = 0; i < downs; ++i) dr.step(Act::Down);
+    dr.step(Act::Confirm);
+    dr.step();
+  };
+  sort(0);  // by name
+  PIF_EXPECT_EQ(bag.selected_item(), left);
+  PIF_EXPECT_EQ(gs.item_quantity(left), 9);
+  PIF_EXPECT_EQ(gs.item_quantity(oran), 5);
+  PIF_EXPECT_EQ(gs.item_quantity(ball), 2);
+  sort(0);  // again: the other way round
+  PIF_EXPECT_EQ(bag.selected_item(), oran);
+  sort(1);  // by quantity
+  PIF_EXPECT_EQ(bag.selected_item(), oran);
+  sort(1);
+  PIF_EXPECT_EQ(bag.selected_item(), left);
+  // Toss 3 of the 9: Up twice, then Toss and Yes.
+  dr.tap(screens::BagScreen::button_rect(3));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Toss out how many?"), true);
+  dr.step(Act::Up);
+  dr.step(Act::Up);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Is it OK to throw away"), true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Threw away 3"), true);
+  PIF_EXPECT_EQ(gs.item_quantity(left), 6);
 }
 
 // Give in the Bag, the switch question, and Take in the party.

@@ -211,6 +211,16 @@ PIF_TEST(mon_create_stats_moves_and_fuse) {
   PIF_EXPECT_EQ(head.hp, head.stats[kHp]);
   PIF_EXPECT_EQ(body.iv[kSpeed], fused.iv[kSpeed]);
   PIF_EXPECT_EQ(body.stats[kHp] - body.hp, 3);
+  // Each half remembers what both knew, as far as it can learn it.
+  for (const Pokemon* half : {&body, &head}) {
+    PIF_EXPECT_EQ(half->learned_n >= move_count(fused), true);
+    uint16_t old[kMaxLearned];
+    for (int i = 0, n = remembered_moves(d, *half, old, kMaxLearned); i < n; ++i)
+      PIF_EXPECT_EQ(can_teach(d, *half, old[i]) == TeachCheck::Ok, true);
+  }
+  for (int i = 0; i < 2 * kMaxLearned; ++i) add_learned_move(&head, static_cast<uint16_t>(1000 + i));
+  PIF_EXPECT_EQ(static_cast<int>(head.learned_n), kMaxLearned);
+  PIF_EXPECT_EQ(static_cast<int>(head.learned[0]), 1000 + kMaxLearned);  // the oldest go first
   PIF_EXPECT_EQ(unfuse(d, &body, &head, rng), false);  // not fused
 }
 

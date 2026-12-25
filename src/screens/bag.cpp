@@ -1,5 +1,7 @@
 #include "screens/bag.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/symbol.h"
@@ -7,6 +9,7 @@
 #include "mon/medicine.h"
 #include "screens/storage.h"
 #include "ui/wrap.h"
+#include "world/mart.h"
 #include "world/world.h"
 
 namespace pif::screens {
@@ -20,6 +23,7 @@ const char* const kPocketTabs[BagScreen::kPockets] = {"Items", "Med", "Balls", "
 const char* const kPocketNames[BagScreen::kPockets] = {"Items", "Medicine", "Pok\xC3\xA9 Balls", "TMs & HMs",
                                                        "Berries", "Mail", "Battle Items", "Key Items"};
 
+constexpr int kMachines = 4, kKeyItems = 8;  // pockets
 constexpr uint32_t kDnaReverser = symbol_hash("DNAREVERSER"), kInfiniteReversers = symbol_hash("INFINITEREVERSERS");
 bool is_reverser(uint32_t item) { return item == kDnaReverser || item == kInfiniteReversers; }
 
@@ -47,7 +51,7 @@ void BagScreen::open(world::GameState* gs, const world::ScriptData* items, const
   party_ = party;
   sprites_ = sprites;
   using_ = 0;
-  choosing_ = false;
+  choosing_ = tossing_ = false;
   chosen_ = 0;
   msg_.clear();
   cursor_ = scroll_ = 0;
@@ -322,6 +326,126 @@ void BagScreen::change_ability(int choice) {
   msg_.show(text);
 }
 
+int BagScreen::sort_orders(Order* out) const {
+  int n = 0;
+  out[n++] = Order::Name;
+  if (pocket_ == kMachines) out[n++] = Order::Number, out[n++] = Order::Type;
+  else if (pocket_ != kKeyItems) out[n++] = Order::Quantity;
+  return n;
+}
+
+void BagScreen::sort_pocket(Order by) {
+  descending_ = by == sorted_by_ && pocket_ == sorted_pocket_ && !descending_;
+  sorted_by_ = by;
+  sorted_pocket_ = pocket_;
+  struct Key {
+    int slot = 0, first = 0, second = 0;
+    char text[48] = {};
+  };
+  static Key keys[kMaxShown];
+  for (int i = 0; i < n_; ++i) {
+    Key& k = keys[i];
+    k = Key{};
+    k.slot = index_[i];
+    const uint32_t item = gs_->bag_item(index_[i]);
+    const char* name = items_ ? items_->item_name(item) : nullptr;
+    if (!name) name = "";
+    const uint16_t move = data_ ? data_->machine_move(item) : mon::kNone16;
+    mon::MoveInfo mi;
+    const bool machine = move != mon::kNone16 && data_->move(move, &mi);
+    const int turn = descending_ ? -1 : 1;
+    switch (by) {
+      case Order::Quantity: k.first = turn * gs_->bag_quantity(index_[i]); break;
+      case Order::Number:  // HMs first, either way round
+        k.first = !std::strncmp(name, "HM", 2) ? 1 : !std::strncmp(name, "TM", 2) ? 2 : 3;
+        k.second = k.first < 3 ? turn * std::atoi(name + 2) : 0;
+        break;
+      case Order::Type:
+        std::snprintf(k.text, sizeof k.text, "%s", machine ? data_->type_name(mi.type) : "");
+        k.first = !machine;
+        k.second = machine ? mi.power : 0;
+        break;
+      default: std::snprintf(k.text, sizeof k.text, "%s", machine ? mi.name : name); break;
+    }
+  }
+  const bool down = descending_;
+  std::stable_sort(keys, keys + n_, [down](const Key& a, const Key& b) {
+    if (a.first != b.first) return a.first < b.first;
+    if (const int c = std::strcmp(a.text, b.text)) return down ? c > 0 : c < 0;
+    return a.second < b.second;
+  });
+  int order[kMaxShown];
+  for (int i = 0; i < n_; ++i) order[i] = keys[i].slot;
+  gs_->reorder_bag(index_, order, n_);
+  cursor_ = scroll_ = 0;
+  refresh();
+}
+
+bool BagScreen::can_toss(uint32_t item) const { return item && items_ && !world::item_important(*items_, item); }
+
+void BagScreen::start_toss() {
+  asked_item_ = selected_item();
+  toss_n_ = 1;
+  tossing_ = gs_->item_quantity(asked_item_) > 1;
+  if (!tossing_) ask_toss();
+}
+
+void BagScreen::ask_toss() {
+  tossing_ = false;
+  const char* name = items_->item_name(asked_item_, toss_n_ > 1);
+  std::snprintf(question_, sizeof question_, "%d %s?", toss_n_, name ? name : "???");
+  start_ask(Ask::Toss);
+}
+
+void BagScreen::toss() {
+  const char* name = items_->item_name(asked_item_, toss_n_ > 1);
+  char text[128];
+  if (!gs_->add_item(asked_item_, -toss_n_)) return;
+  std::snprintf(text, sizeof text, "Threw away %d %s.", toss_n_, name ? name : "???");
+  msg_.show(text);
+}
+
+// "Toss out how many?" (pbChooseNumber): Up and Down change it by one, Left and Right by ten.
+void BagScreen::update_quantity(ui::Ui& ui) {
+  ui::Painter& p = ui.painter();
+  const ui::Theme& th = ui::theme();
+  const int max = gs_->item_quantity(asked_item_);
+  if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, 0xF8F8F8FFu, 0.2f);
+  p.text(160, 54, "Toss out how many?", 0.5f, th.text, Align::Center, 0.5f);
+  const int d = ui.act(Act::Up) ? 1 : ui.act(Act::Down) ? -1 : ui.act(Act::Right) ? 10 : ui.act(Act::Left) ? -10 : 0;
+  if (d) {
+    ui.consume();
+    const int q = toss_n_ + d;
+    if (d == 1 || d == -1) toss_n_ = q > max ? 1 : q < 1 ? max : q;
+    else toss_n_ = q > max ? max : q < 1 ? 1 : q;
+  }
+  ui::Style step;
+  if (th.pixel) step.colour = 0x687880FFu;
+  if (ui.button(kMinusId, rect_of(40, 90, 56, 40), "-", step)) toss_n_ = toss_n_ > 1 ? toss_n_ - 1 : max;
+  if (ui.button(kPlusId, rect_of(224, 90, 56, 40), "+", step)) toss_n_ = toss_n_ < max ? toss_n_ + 1 : 1;
+  char q[16];
+  std::snprintf(q, sizeof q, "x%d", toss_n_);
+  p.text(160, 100, q, 0.8f, th.text, Align::Center, 0.5f);
+  ui::draw_footer(p, {0, 204, 320, 36});
+  ui::Style cancel, ok;
+  cancel.glyph = "B";
+  ok.primary = true;
+  ok.glyph = "A";
+  if (ui.button(kBackId, rect_of(8, 208, 96, 28), "Cancel", cancel) || ui.act(Act::Cancel)) {
+    ui.consume();
+    tossing_ = false;
+    ui.focus(static_cast<ui::Id>(kRow0 + (cursor_ - scroll_)));
+    return;
+  }
+  const bool pressed = ui.button(kOkId, rect_of(216, 208, 96, 28), "Toss", ok);
+  const ui::Id f = ui.focused();
+  if (f != kOkId && f != kBackId && f != kMinusId && f != kPlusId) ui.focus(kOkId);
+  if (pressed) {
+    ui.consume();
+    ask_toss();
+  }
+}
+
 void BagScreen::start_ask(Ask a) {
   asking_ = a;
   ++ask_serial_;
@@ -496,7 +620,12 @@ ui::Result BagScreen::update(ui::Ui& ui) {
     }
     return ui::Result::Stay;
   }
+  if (tossing_) {
+    update_quantity(ui);
+    return ui::Result::Stay;
+  }
   if (asking_ != Ask::None) {
+    Order orders[4];
     Prompt ask;
     ask.mode = Prompt::Mode::Choices;
     ask.serial = ask_serial_;
@@ -507,7 +636,14 @@ ui::Result BagScreen::update(ui::Ui& ui) {
       ask.choices[ability_n_] = "Cancel";
       ask.count = ability_n_ + 1;
       ask.cancel_value = ability_n_;
-    } else if (asking_ == Ask::SwitchItems || asking_ == Ask::Reverse || asking_ == Ask::Ability) {
+    } else if (asking_ == Ask::Sort) {
+      static const char* const kOrders[] = {"", "Alphabetically", "By quantity", "By number", "By move type"};
+      const int n = sort_orders(orders);
+      for (int i = 0; i < n; ++i) ask.choices[i] = kOrders[static_cast<int>(orders[i])];
+      ask.choices[n] = "Cancel";
+      ask.count = n + 1;
+      ask.cancel_value = n;
+    } else if (asking_ == Ask::SwitchItems || asking_ == Ask::Reverse || asking_ == Ask::Ability || asking_ == Ask::Toss) {
       ask.choices[0] = "Yes";
       ask.choices[1] = "No";
       ask.count = 2;
@@ -527,6 +663,8 @@ ui::Result BagScreen::update(ui::Ui& ui) {
       ui.consume();
       if (was == Ask::Forget) finish_teaching(r.value);
       else if (was == Ask::SwitchItems && r.value == 0) finish_giving();
+      else if (was == Ask::Sort && r.value < ask.cancel_value) sort_pocket(orders[r.value]);
+      else if (was == Ask::Toss && r.value == 0) toss();
       else if (was == Ask::Ability && r.value < ability_n_) change_ability(r.value);
       else if (was == Ask::Reverse && r.value == 0 && reverse_fusion()) return ui::Result::Push;
       else if (was == Ask::MedicineMove && r.value + 1 < ask.count) finish_medicine(r.value);
@@ -614,17 +752,31 @@ ui::Result BagScreen::update(ui::Ui& ui) {
   ui::draw_footer(p, {0, 204, 320, 36});
   ui::Style back;
   back.glyph = "B";
-  if (ui.button(kBackId, rect_of(8, 208, 96, 28), "Back", back) || ui.act(Act::Cancel)) {
+  if (ui.button(kBackId, choosing_ ? rect_of(8, 208, 96, 28) : button_rect(0), "Back", back) || ui.act(Act::Cancel)) {
     ui.consume();
     return ui::Result::Pop;
   }
-  if (!choosing_ && can_give(selected_item())) {
-    if (ui.button(kGiveId, rect_of(112, 208, 96, 28), "Give") && give_selected() == Go::Push) return ui::Result::Push;
+  if (!choosing_) {
+    ui::Style sort, give, toss;
+    sort.disabled = n_ < 2;
+    give.disabled = !can_give(selected_item());
+    toss.disabled = !can_toss(selected_item());
+    if (ui.button(kSortId, button_rect(1), "Sort", sort)) {
+      ui.consume();
+      start_ask(Ask::Sort);
+      return ui::Result::Stay;
+    }
+    if (ui.button(kGiveId, button_rect(2), "Give", give) && give_selected() == Go::Push) return ui::Result::Push;
+    if (ui.button(kTossId, button_rect(3), "Toss", toss)) {
+      ui.consume();
+      start_toss();
+      return ui::Result::Stay;
+    }
   }
   ui::Style use;
   use.primary = true;
   use.disabled = n_ == 0;
-  if (ui.button(kUseId, rect_of(216, 208, 96, 28), choosing_ ? "Give" : "Use", use) && (go = use_selected()) != Go::Stay)
+  if (ui.button(kUseId, choosing_ ? rect_of(216, 208, 96, 28) : button_rect(4), choosing_ ? "Give" : "Use", use) && (go = use_selected()) != Go::Stay)
       return go == Go::Push ? ui::Result::Push : ui::Result::Pop;
   return ui::Result::Stay;
 }
@@ -635,7 +787,14 @@ void BagScreen::draw_top(ui::Painter& p) {
     ui::draw_top_sheet(p, 0x101420E0);
     mon::MoveInfo mi;
     char line[96];
-    if (asking_ == Ask::Forget)
+    if (asking_ == Ask::Toss) {
+      p.text(200, 76, "Is it OK to throw away", 0.6f, t.text, Align::Center, 0.8f);
+      p.text(200, 100, question_, 0.6f, t.text, Align::Center, 0.8f);
+      return;
+    }
+    if (asking_ == Ask::Sort)
+      std::snprintf(line, sizeof line, "How to sort?");
+    else if (asking_ == Ask::Forget)
       std::snprintf(line, sizeof line, "Forget which move for %s?", data_->move(teach_move_, &mi) ? mi.name : "it");
     else if (asking_ == Ask::Reverse || asking_ == Ask::Ability)
       std::snprintf(line, sizeof line, "%s", question_);

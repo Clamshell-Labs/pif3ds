@@ -12,6 +12,7 @@ constexpr int kMaxMoves = 4;
 constexpr int kIvMax = 31;
 constexpr int kNicknameBytes = 24;
 constexpr int kPartySize = 6;
+constexpr int kMaxLearned = 32;
 
 enum class Status : uint8_t { None, Sleep, Poison, Burn, Paralysis, Frozen };
 
@@ -47,6 +48,10 @@ struct Pokemon {
   uint32_t body_exp = 0;      // the halves' EXP, for unfusing (pbUnfuse)
   uint32_t head_exp = 0;
   char nickname[kNicknameBytes] = {};  // empty = species name
+  // Pokemon#learned_moves, oldest first: the moves it has forgotten. It may
+  // know some of them again; remembered_moves sorts that out.
+  uint16_t learned[kMaxLearned] = {};
+  uint8_t learned_n = 0;
 
   bool exists() const { return body != 0; }
   bool egg() const { return egg_steps != 0; }
@@ -108,6 +113,14 @@ enum class TeachCheck : uint8_t { Ok, Knows, Incompatible };
 TeachCheck can_teach(const MonData& data, const Pokemon& p, uint16_t move);
 int move_count(const Pokemon& p);
 bool teach_move(const MonData& data, Pokemon* p, uint16_t move, int slot);
+// Pokemon#add_learned_move, called with a move that makes way for another.
+// A full list drops its oldest.
+void add_learned_move(Pokemon* p, uint16_t move);
+// The moves it can take up again (pbRememberMoves): those it once knew, still
+// may learn and doesn't know now. Returns how many, at most cap.
+int remembered_moves(const MonData& data, const Pokemon& p, uint16_t* out, int cap);
+// Pokémon from saves that didn't keep learned moves: the ones it came with.
+void seed_learned_moves(const MonData& data, Pokemon* p);
 // Pokemon#name=: an empty name or the species' own clears the nickname.
 constexpr int kMaxNameSize = 16;  // Pokemon::MAX_NAME_SIZE
 void set_nickname(Pokemon* p, const Species& s, const char* name);

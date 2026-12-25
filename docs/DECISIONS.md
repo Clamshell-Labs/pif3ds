@@ -792,3 +792,9 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - `kConverterVersion` is 35. Only `audio.pak` and `convert.stamp` differ.
 - **D-pad:** the 45° cone from a button's centre jumped over buttons: Down on the character screen went from Name to Confirm, and in battle from Fight to Run. A move now goes to the nearest row that shares some width with the button, there to the one most in line, and the opposite direction goes back where the move came from. Left and Right stay in their row.
 - **Lists** (Bag, Mart, Trainer Card, clothes): Down on the last entry goes on to the buttons below instead of back to the top. Before, Give in the Bag could only be touched.
+
+## D-117 Forgotten moves, sorting and tossing
+- **Change moves** in the party (`pbRememberMoves`): a Pokémon keeps the moves it forgot (`mon::Pokemon::learned`, up to 32) and can take them up again anywhere, for free. The button only shows for a Pokémon with something to remember. The Move Relearner offers them too.
+- **Fusions** remember what both halves knew. After unfusing, each half remembers everything the fusion knew, and is offered what it can learn itself.
+- **Saves:** the list is behind bit 6 of the shiny byte, so older saves load as they are. Those Pokémon are given the moves they came with; what they forgot since then was never recorded. The empty section `LRND` marks a save that has the lists.
+- **Bag:** Sort and Toss join Back, Give and Use. Sorting offers what the PC game offers for each pocket. Sorting the same way again turns the order round; on the PC any second sort does. Key items and machines can't be tossed.

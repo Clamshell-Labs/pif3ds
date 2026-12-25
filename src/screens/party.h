@@ -5,6 +5,7 @@
 #include "mon/pokemon.h"
 #include "screens/common.h"
 #include "screens/keyboard.h"
+#include "screens/relearn.h"
 #include "screens/summary.h"
 #include "screens/town_map.h"
 #include "ui/screen.h"
@@ -13,14 +14,14 @@
 // Party (docs/TOUCH_UI.md 5.5): 2x3 cards on the bottom, the focused
 // Pokémon large on the top screen. Tapping a card (or A) opens its actions
 // (Summary, Switch, Nickname, and above them Fly, Teleport, Dig and Flash
-// for who knows them); Switch then waits for the card to swap with. In
+// for who knows them, and Change moves for who has forgotten some); Switch then waits for the card to swap with. In
 // Choose mode (an item from the Bag, IF's team-full swap) a tap picks.
 namespace pif::screens {
 
 class PartyScreen : public ui::Screen {
  public:
   enum class Mode : uint8_t { Browse, Choose };
-  enum : ui::Id { kCard0 = 1, kBackId = 10, kSummaryId, kSwitchId, kCancelId, kFlashId, kNicknameId, kTakeId, kMove0 };
+  enum : ui::Id { kCard0 = 1, kBackId = 10, kSummaryId, kSwitchId, kCancelId, kFlashId, kNicknameId, kTakeId, kMove0, kChangeId = kMove0 + 4 };
 
   void open(const mon::MonData* data, mon::Party* party, ui::SpriteSource* sprites, SummaryScreen* summary,
             const char* trainer, uint32_t trainer_id, Mode mode = Mode::Browse, const char* prompt = nullptr);
@@ -37,6 +38,7 @@ class PartyScreen : public ui::Screen {
   void draw_top(ui::Painter& p) override;
   ui::Screen* next() override {
     if (flying_) return town_map_;
+    if (relearning_) return &relearn_;
     return naming_ >= 0 ? static_cast<ui::Screen*>(&keyboard_) : summary_;
   }
 
@@ -45,7 +47,13 @@ class PartyScreen : public ui::Screen {
   int cursor() const { return cursor_; }
   bool sheet_open() const { return sheet_; }
   int moving() const { return moving_; }
-  static ui::Rect move_rect(int i) { return rect_of(4 + i * 79, 172, 75, 28); }
+  // The row above the footer: field moves, then Change moves, n in all.
+  static ui::Rect move_rect(int i, int n = 1) { return rect_of(4 + i * (n > 4 ? 63 : 79), 172, n > 4 ? 59 : 75, 28); }
+  static ui::Rect change_rect(int n) {
+    ui::Rect r = move_rect(n - 1, n);
+    if (n <= 3) r.w = 116;
+    return r;
+  }
   static ui::Rect card_rect(int i) { return rect_of(8 + (i & 1) * 156, 28 + (i >> 1) * 60, 148, 56); }
 
  private:
@@ -62,6 +70,8 @@ class PartyScreen : public ui::Screen {
   int moving_ = -1;  // Switch: the card being moved
   bool sheet_ = false;
   KeyboardScreen keyboard_;
+  RelearnScreen relearn_;
+  bool relearning_ = false;
   int naming_ = -1;  // the member the keyboard is naming
   bool can_flash() const;
   // The moves of the focused Pokémon that work on the map, in its own order.

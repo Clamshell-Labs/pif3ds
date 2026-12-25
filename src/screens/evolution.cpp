@@ -129,6 +129,7 @@ void EvolutionScreen::learn_move(uint16_t move) {
       data_->move(p_->moves[slot], &old);
       char old_name[48];
       std::snprintf(old_name, sizeof old_name, "%s", old.name);
+      mon::add_learned_move(p_, p_->moves[slot]);
       p_->moves[slot] = move;
       p_->pp[slot] = mi.pp;
       p_->pp_ups[slot] = 0;
