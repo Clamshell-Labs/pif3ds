@@ -88,6 +88,8 @@ code{font:inherit;font-weight:800;color:var(--aqua)}
 .tile[aria-pressed=true] .icon{box-shadow:inset 0 2px 0 rgb(255 255 255/.45),0 0 0 4px #fff,0 0 0 8px #18a7b9}
 
 /* Converters, needs, source, footer */
+.scan{margin-top:24px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:24px clamp(24px,4vw,56px)}
+.scan img{flex:none;border:1px solid var(--line);border-radius:14px}.scan .words{flex:1 1 280px}
 .shot{display:grid;place-items:center;padding:clamp(12px,3vw,40px);border-radius:28px;background:#17191b}
 .shot img{border-radius:6px}
 .way{display:flex;flex-direction:column}.way .pad{flex:1}.way h3{font-size:28px}

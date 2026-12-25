@@ -69,6 +69,7 @@ ol.nums li::before{content:counter(n);position:absolute;left:0;top:-2px;width:32
 .drop main{outline:4px dashed #fff;outline-offset:-8px}
 /* The app download, and the how-to below the converter */
 .get{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px 28px}
+.get p{flex:1}.get img{flex:none}
 #version{display:block;color:#187f88}
 .how{grid-column:1/-1;display:grid;gap:12px}
 .how>ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;counter-reset:how}
@@ -81,4 +82,4 @@ ol.nums li::before{content:counter(n);position:absolute;left:0;top:-2px;width:32
 .how dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
 .how dt,.how dd{margin:0}.how dt{color:#c83030}
 @media(max-width:900px){.how>ol,.how dl{grid-template-columns:minmax(0,1fr)}.how dl{gap:4px}.how dd{margin-bottom:12px}main{grid-template-columns:minmax(0,1fr);max-width:560px;padding:12px}header div{max-width:560px;padding:0 16px}.msg{order:-1}.help{min-height:0}}
-@media(max-width:460px){.get{flex-direction:column;align-items:stretch}.act{flex-direction:column}.do{width:100%}.tabs{gap:8px}.line{flex-wrap:wrap}.field{flex:1 0 100%}.line .key{flex:1}.card{padding-inline:0}}
+@media(max-width:460px){.get{flex-direction:column;align-items:stretch}.get img{align-self:center}.act{flex-direction:column}.do{width:100%}.tabs{gap:8px}.line{flex-wrap:wrap}.field{flex:1 0 100%}.line .key{flex:1}.card{padding-inline:0}}

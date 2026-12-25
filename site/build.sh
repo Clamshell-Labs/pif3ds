@@ -20,7 +20,7 @@ rm -rf $out && mkdir -p $out/art $out/fonts $out/model $out/convert build/webobj
 site/node_modules/.bin/esbuild site/viewer.js --bundle --minify --format=esm --outfile=$out/viewer.js --log-level=warning
 site/node_modules/.bin/esbuild site/main.js site/phone.js site/style.css --minify --outdir=$out --log-level=warning
 cp -r "$art"/*.png "$art"/*.webp "$art"/*.jpg "$art"/phone $out/art/
-cp site/clam.svg $out/
+cp site/clam.svg site/qr.svg $out/
 cp site/model/* $out/model/
 cp site/fonts/* $out/fonts/
 cp site/node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2 $out/fonts/nunito.woff2

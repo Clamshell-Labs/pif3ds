@@ -59,7 +59,7 @@
         <li class="pick">Put the 3DS’s SD card in this computer and pick it.</li>
         <li>Press <b>Convert</b>.</li>
         <li class="zip">Unzip the download onto the SD card, so it has <b>3ds/pif3ds/packs</b>.</li>
-        <li>Copy <a href="__REPO__/releases/latest/download/pif3ds.cia"><b>pif3ds.cia</b></a> into the card’s <b>cias</b> folder.</li>
+        <li>Copy <a href="__REPO__/releases/latest/download/pif3ds.cia"><b>pif3ds.cia</b></a> into the card’s <b>cias</b> folder, or <a href="#qr">scan the QR code</a> later.</li>
         <li>Eject the card. Put it back in the 3DS.</li>
         <li>In <b>FBI</b>: <b>SD</b>, <b>cias</b>, <b>pif3ds.cia</b>, then <b>Install and delete CIA</b>.</li>
         <li>Press <b>HOME</b>, open the gift and play!</li>
@@ -95,6 +95,8 @@
   <p class="card msg" id="msg" role="status">Hi! Pick your copy of Infinite Fusion to begin. Your files stay on this computer: this page reads them here and sends nothing.</p>
   <section class="card get" aria-label="Get the app">
     <p><b>pif3ds.cia</b> is the app you install on the 3DS. <span id="version">Latest version</span></p>
+    <p>Or scan the code on your 3DS with <b>FBI</b> or <b>3DS-DL</b>. It always gets the latest release.</p>
+    <img id="qr" src="../qr.svg" alt="QR code that installs the newest pif3ds.cia" width="164" height="164">
     <a class="key blue" href="__REPO__/releases/latest/download/pif3ds.cia">Download</a>
     <!-- Asks GitHub for the version number, in a frame that can't see this page or your files. -->
     <iframe id="ask" src="version.html" sandbox="allow-scripts" title="Version check" hidden></iframe>
@@ -131,9 +133,11 @@
         <p>The files must end up in <b>3ds/pif3ds/packs</b>, not in a folder inside it.</p></li>
       <li class="card"><h3>Add the app</h3>
         <p><a href="__REPO__/releases/latest/download/pif3ds.cia">Download pif3ds.cia</a> and copy it into the <b>cias</b> folder on the SD card. If there is no such folder, make one.</p>
+        <p>Or skip the copying and install with the <a href="#qr">QR code</a> above. The 3DS needs Wi-Fi for that.</p>
         <p>Eject the card and put it back in the 3DS.</p></li>
       <li class="card"><h3>Install and play</h3>
         <p>On the 3DS, open <b>FBI</b>. Go to <b>SD</b>, <b>cias</b>, <b>pif3ds.cia</b>, and choose <b>Install and delete CIA</b>.</p>
+        <p>With the QR code instead: in <b>FBI</b>, go to <b>Remote Install</b>, then <b>Scan QR Code</b>. <b>3DS-DL</b> can scan it too.</p>
         <p>Press <b>HOME</b>, open the gift and start the game. When a new version comes out, the game tells you and can update itself.</p></li>
     </ol>
     <div class="card"><h2>If something goes wrong</h2>

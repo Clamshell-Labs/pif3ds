@@ -21,6 +21,7 @@ works at a domain's root or in a folder.
 |---|---|
 | `index.html`, `style.css`, `main.js` | The launch page, the scroll story and the feature menu |
 | `clam.svg` | The Clamshell Labs logo, as the browser tab icon. The page has the same drawing inline. |
+| `qr.svg` | QR code for `releases/latest/download/pif3ds.cia`, so it always gets the newest release. It holds the full address: if the repository moves, make it again with `segno --error l --no-error-boost`. |
 | `viewer.js` | The 3DS and DNA Splicer in 3D (three.js) |
 | `phone.js`, `phone-frames.js` | The same scene for phones, played from pictures, and the script that makes them |
 | `share-image.js` | Makes the picture that link previews show |

@@ -34,7 +34,8 @@ The port is based on Infinite Fusion **6.9.5**. Other versions usually work.
 - Your own copy of Infinite Fusion. [Getting the official game files](docs/GETTING_GAME_FILES.md)
   lists the safe places to download it.
 - `pif3ds.cia` from the [Releases page](https://github.com/clamshell-labs/pif3ds/releases). If
-  nothing is there yet, [build it yourself](docs/DEVELOPMENT.md#build).
+  nothing is there yet, [build it yourself](docs/DEVELOPMENT.md#build). Or scan the
+  [QR code](#install-with-a-qr-code).
 - A Windows or Linux PC to convert the game, and about 780 MB free on the SD card for the packs.
 - For sound, the file `sd:/3ds/dspfirm.cdc`. If you don't have it, run the DSP1 homebrew app once to
   create it. Without it the game is silent.
@@ -107,6 +108,14 @@ If the app says *"No converted packs or game files were found"*, check that the 
 `sd:/3ds/pif3ds/packs/`, not in a folder inside it.
 
 Packs contain game data, so keep them to yourself and don't share or upload them.
+
+## Install with a QR code
+
+<img src="site/qr.svg" alt="QR code that installs the newest pif3ds.cia" width="246">
+
+Scan this on your 3DS with FBI (*Remote Install* → *Scan QR Code*) or 3DS-DL. It always gets the latest
+release. It installs only the app, so you still need to [convert your game](#convert-and-install) and
+copy the packs to the SD card.
 
 ## Updating
 
