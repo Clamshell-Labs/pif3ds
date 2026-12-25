@@ -25,6 +25,21 @@ constexpr int kW = 320, kH = 240, kTopW = 400;
 // Where the Pokémon stand: the middle of the ground under them.
 constexpr int kMineX = 96, kMineBase = 178, kFoeX = 304, kFoeBase = 98;
 constexpr int kBallGround = kFoeBase - 2;  // the middle of a ball lying there
+
+bool is_mine(int idx) { return (idx & 1) == 0; }
+
+// pbBattlerPosition: how far from the middle of its side a battler stands when
+// there are two or three. A little further apart than on the PC's narrower screen.
+struct Offset {
+  int x, y;
+};
+Offset spread(int idx, int side_size) {
+  static constexpr Offset kTwo[4] = {{-38, -4}, {38, 4}, {38, 4}, {-38, -4}};
+  static constexpr Offset kThree[6] = {{-56, -5}, {52, 5}, {0, 0}, {0, 0}, {56, 5}, {-52, -5}};
+  if (side_size == 2 && idx < 4) return kTwo[idx];
+  if (side_size == 3 && idx < 6) return kThree[idx];
+  return {0, 0};
+}
 constexpr int kSpriteDrop = 10;  // FRONTSPRITE_POSITION_OFFSET, in our pixels
 constexpr const char* kCategory[3] = {"Physical", "Special", "Status"};
 
@@ -76,6 +91,21 @@ const char* status_tag(mon::Status s) {
 Rect BattleScreen::move_rect(int slot) { return R(8 + (slot & 1) * 156, 8 + (slot >> 1) * 84, 148, 78); }
 Rect BattleScreen::member_rect(int i) { return R(8 + (i & 1) * 156, 8 + (i >> 1) * 62, 148, 56); }
 
+Rect BattleScreen::target_rect(int battler, int side_size) {
+  // As they stand: the foes above, right to left; the player's side below, left to right.
+  const int w = side_size == 3 ? 98 : 148, step = w + (side_size == 3 ? 5 : 8);
+  const int column = is_mine(battler) ? battler / 2 : side_size - 1 - battler / 2;
+  const int x = side_size == 1 ? (kW - w) / 2 : 8 + column * step;
+  return R(x, is_mine(battler) ? 106 : 28, w, 64);
+}
+
+Rect BattleScreen::hp_rect(int battler, int side_size) {
+  const bool mine = is_mine(battler);
+  if (side_size <= 1) return mine ? R(212, 120, 176, 46) : R(12, 14, 176, 34);
+  const int h = side_size == 2 ? 34 : 26, row = battler / 2;
+  return mine ? R(216, (side_size == 2 ? 112 : 104) + row * (h + 1), 176, h) : R(8, 5 + row * (h + 1), 176, h);
+}
+
 void BattleScreen::open(BattleSession* session, const mon::MonData* data, ui::SpriteSource* sprites,
                         battle::Peer* peer) {
   s_ = session;
@@ -98,6 +128,7 @@ void BattleScreen::enter(ui::Ui& ui) { ui.focus(kContinueId); }
 
 void BattleScreen::on_new_request(ui::Ui& ui, const BattleSession::Request& r) {
   frame_ = 0;
+  pointed_ = -1;
   switch (r.kind) {
     case Req::Message: panel_ = Panel::Message; break;
     case Req::Anim: panel_ = Panel::Wait; start_effect(r); break;
@@ -112,6 +143,13 @@ void BattleScreen::on_new_request(ui::Ui& ui, const BattleSession::Request& r) {
       ui.focus(kMove0);
       break;
     }
+    case Req::Target:
+      // pbFirstTarget: a foe if one can be hit, the nearest to straight ahead.
+      panel_ = Panel::Target;
+      for (int i = battle::kMaxBattlers - 1; i >= 0; --i)
+        if (r.targets >> i & 1 && (pointed_ < 0 || is_mine(pointed_) || !is_mine(i))) pointed_ = i;
+      ui.focus(static_cast<ui::Id>(kTarget0 + pointed_));
+      break;
     case Req::DexEntry: panel_ = Panel::Wait; break;
     case Req::Party: panel_ = Panel::Party; ui.focus(kMember0); break;
     case Req::Item: {
@@ -151,8 +189,9 @@ void BattleScreen::on_new_request(ui::Ui& ui, const BattleSession::Request& r) {
 battle::FxPoint BattleScreen::stands_at(int idx) const {
   // apply_metrics_to_sprite: how far each picture's feet are from its bottom.
   // Both sides show the front picture, so both go by its numbers.
-  const bool mine = idx != 1;
-  float x = mine ? kMineX : kFoeX, y = (mine ? kMineBase : kFoeBase) + kSpriteDrop;
+  const bool mine = is_mine(idx);
+  const Offset off = spread(idx, s_->battle().side_size[idx & 1]);
+  float x = (mine ? kMineX : kFoeX) + off.x, y = (mine ? kMineBase : kFoeBase) + kSpriteDrop + off.y;
   const battle::Battler& bt = s_->battle().battlers[idx];
   mon::BaseSpecies body;
   if (bt.pokemon && data_ && data_->species(bt.display_pokemon()->body, &body)) {
@@ -168,20 +207,21 @@ void BattleScreen::start_effect(const BattleSession::Request& r) {
   if (r.anim == Anim::Throw) {
     const battle::FxPoint at = stands_at(r.target);
     throw_at_ = r.target;
-    throw_.start(r.ball, r.shakes, r.critical, {at.x, at.y - 48}, kBallGround);
+    throw_.start(r.ball, r.shakes, r.critical, {at.x, at.y - 48}, kBallGround + spread(r.target, s_->battle().side_size[r.target & 1]).y);
     throw_sound();
   }
   if (r.anim != Anim::Move && r.anim != Anim::Common) return;
   fx_.stop();
   const battle::FxPack* pack = art_ ? art_->pack() : nullptr;
   if (!pack) return;
-  battle::FxPoint places[2];
-  for (int i = 0; i < 2; ++i) {
+  battle::FxPoint places[battle::FxPlayer::kPlaces];
+  static_assert(battle::FxPlayer::kPlaces == battle::kMaxBattlers);
+  for (int i = 0; i < battle::kMaxBattlers; ++i) {
     const battle::FxPoint at = stands_at(i);
     places[i] = {at.x, at.y - 48};
   }
   bool swapped = false;
-  const int id = r.anim == Anim::Move ? pack->move(r.fx, r.fx_user == 1, r.fx_hit, &swapped) : pack->common(r.fx);
+  const int id = r.anim == Anim::Move ? pack->move(r.fx, !is_mine(r.fx_user), r.fx_hit, &swapped) : pack->common(r.fx);
   if (id != battle::kNoFx && fx_.start(*pack, id, r.fx_user, r.fx_target, swapped, places) && !art_->prepare(fx_.anim())) fx_.stop();
 }
 
@@ -261,6 +301,7 @@ ui::Result BattleScreen::answer(ui::Ui& ui) {
     }
     case Req::Command: command_panel(ui, r); break;
     case Req::Fight: fight_panel(ui, r); break;
+    case Req::Target: target_panel(ui, r); break;
     case Req::Party: party_panel(ui, r); break;
     case Req::Item: bag_panel(ui); break;
     case Req::Confirm: confirm_panel(ui); break;
@@ -305,7 +346,7 @@ void BattleScreen::command_panel(ui::Ui& ui, const BattleSession::Request& r) {
   if (ui.button(kPartyId, R(164, 128, 148, 60), "Pok\xC3\xA9mon", party)) return s_->reply(2);
   // Quick throw (Y): the last ball thrown, or the first ball in the Bag.
   uint32_t quick = 0;
-  if (b.wild && peer_ && !s_->battle().no_balls) {
+  if (b.wild && r.first && peer_ && !s_->battle().no_balls) {
     if (last_ball_ && peer_->has_item(last_ball_)) quick = last_ball_;
     for (int i = 0; !quick && i < battle::ball_count(); ++i)
       if (peer_->has_item(battle::ball_at(i))) quick = battle::ball_at(i);
@@ -327,6 +368,15 @@ void BattleScreen::command_panel(ui::Ui& ui, const BattleSession::Request& r) {
   ui::Style run;
   run.glyph = "B";
   if (px) run.colour = 0x4888D8FFu;
+  if (!r.first) {
+    // Not the first to be given an order: back to the one before.
+    run.colour = 0;
+    if (ui.button(kBackId, R(112, 196, 96, 38), "Back", run) || ui.act(Act::Cancel)) {
+      ui.consume();
+      return s_->reply(-1);
+    }
+    return;
+  }
   // Run shows in trainer battles too; the engine answers "No! There's no running...".
   if (ui.button(kRunId, quick ? R(8, 196, 96, 38) : R(112, 196, 96, 38), "Run", run)) return s_->reply(3);
   // B moves the cursor to Run first, then picks it (upstream's command menu).
@@ -335,7 +385,6 @@ void BattleScreen::command_panel(ui::Ui& ui, const BattleSession::Request& r) {
     if (ui.focused() == kRunId) return s_->reply(3);
     ui.focus(kRunId);
   }
-  (void)r;
 }
 
 // pbSafariCommandMenu: Ball, Bait, Rock, Run.
@@ -422,6 +471,8 @@ void BattleScreen::fight_panel(ui::Ui& ui, const BattleSession::Request& r) {
     ui.consume();
     return s_->reply(-1);
   }
+  // Triple battles: change places with the one in the middle.
+  if (r.can_shift && ui.button(kShiftId, R(114, 200, 92, 34), "Shift")) return s_->reply(-3);
   ui::Style info;
   info.glyph = "Y";
   if (ui.button(kInfoId, R(212, 200, 100, 34), info_ ? "Hide info" : "Info", info) || ui.act(Act::Aux)) {
@@ -444,11 +495,40 @@ void BattleScreen::fight_panel(ui::Ui& ui, const BattleSession::Request& r) {
   }
 }
 
+void BattleScreen::target_panel(ui::Ui& ui, const BattleSession::Request& r) {
+  ui::Painter& p = ui.painter();
+  const ui::Theme& th = ui::theme();
+  battle::Battle& b = s_->battle();
+  ui::ground_text(p, kW / 2, 6, "Which one?", 0.5f, th.accent, Align::Center);
+  for (int i = 0; i < battle::kMaxBattlers; ++i) {
+    const int size = b.side_size[i & 1];
+    if (i / 2 >= size) continue;
+    const battle::Battler& bt = b.battlers[i];
+    const Rect rr = target_rect(i, size);
+    if (!(r.targets >> i & 1)) {  // still there to show who stands where
+      ui::draw_panel(p, rr, false, 0.3f);
+      p.text(rr.cx(), rr.cy() - 7, bt.pokemon && !bt.fainted() ? bt.name : "-", 0.42f, th.dim, Align::Center, 0.35f);
+      continue;
+    }
+    const ui::Id id = static_cast<ui::Id>(kTarget0 + i);
+    ui::Style st;
+    if (th.pixel) st.colour = is_mine(i) ? 0x4888D8FFu : 0xE85858FFu;
+    if (ui.button(id, rr, bt.name, st)) return s_->reply(i);
+    if (ui.focused() == id) pointed_ = i;
+  }
+  ui::Style back;
+  back.glyph = "B";
+  if (ui.button(kBackId, R(8, 200, 100, 34), "Back", back) || ui.act(Act::Cancel)) {
+    ui.consume();
+    return s_->reply(-1);
+  }
+}
+
 void BattleScreen::party_panel(ui::Ui& ui, const BattleSession::Request& r) {
   ui::Painter& p = ui.painter();
   const ui::Theme& th = ui::theme();
   battle::Battle& b = s_->battle();
-  const int n = b.party_size(r.idx);
+  const int n = b.team_start[0][1];  // the player's own, not a partner's
   for (int i = 0; i < n && i < 6; ++i) {
     const mon::Pokemon& pk = b.party_of(r.idx)[i];
     if (!pk.exists()) continue;
@@ -588,55 +668,66 @@ void BattleScreen::wrap_message(ui::Painter& p, const char* text) {
   line_n_ = ui::wrap_text(p, text, 0.55f, kTopW - 28, &lines_[0][0], kLineChars, kLines);
 }
 
-void BattleScreen::hp_box(ui::Painter& p, int idx, float x, float y, bool player) const {
-  const ui::Theme& th = ui::theme();
+void BattleScreen::hp_box(ui::Painter& p, int idx) const {
   const battle::Battler& b = s_->battle().battlers[idx];
+  const int size = s_->battle().side_size[idx & 1];
+  const Rect r = hp_rect(idx, size);
+  if (ui::theme().pixel) return hp_box_pixel(p, idx, r);
+  const bool player = is_mine(idx), big = size <= 1, low = size == 3;
   const int gender = b.pokemon ? b.display_pokemon()->gender : 2;
-  const float w = 176, h = player ? 52.0f : 40.0f;
-  if (th.pixel) return hp_box_pixel(p, idx, static_cast<int>(x), static_cast<int>(y), player);
+  const float x = r.x, y = r.y, w = r.w, h = big ? (player ? 52.0f : 40.0f) : r.h;
+  const float bar = low ? 17 : big ? 25 : 22, name = low ? 0.42f : 0.5f, top = low ? 1 : big ? 4 : 2;
   p.rect(x, y, w, h, 0xF8F8E8F0, 0.6f);
-  p.outline(x, y, w, h, 2, 0x404858FF, 0.61f);
-  p.text(x + 8, y + 4, b.name, 0.5f, 0x303030FF, Align::Left, 0.62f);
+  p.outline(x, y, w, h, 2, pointed_ == idx ? 0xE04030FF : 0x404858FF, 0.61f);
+  p.text(x + 8, y + top, b.name, name, 0x303030FF, Align::Left, 0.62f);
   char lv[16];
   std::snprintf(lv, sizeof lv, "Lv.%d", b.level);
-  p.text(x + w - 8, y + 4, lv, 0.45f, 0x303030FF, Align::Right, 0.62f);
+  p.text(x + w - 8, y + top, lv, low ? 0.4f : 0.45f, 0x303030FF, Align::Right, 0.62f);
   if (gender == 0 || gender == 1)
-    p.text(x + w - 52, y + 4, gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", 0.45f, gender == 0 ? 0x3060E0FF : 0xE04060FF,
-           Align::Right, 0.62f);
+    p.text(x + w - 52, y + top, gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", low ? 0.4f : 0.45f,
+           gender == 0 ? 0x3060E0FF : 0xE04060FF, Align::Right, 0.62f);
   const int hp = shown_hp(idx);
-  const float bw = 112;
-  p.text(x + 8, y + 22, "HP", 0.4f, 0xE0A020FF, Align::Left, 0.62f);
-  p.rect(x + 32, y + 25, bw, 7, 0x484848FF, 0.62f);
-  p.rect(x + 32, y + 25, b.totalhp > 0 ? bw * hp / b.totalhp : 0, 7, hp_colour(hp, b.totalhp), 0.63f);
-  if (const char* tag = status_tag(b.status)) {
-    p.rect(x + w - 34, y + 22, 28, 13, 0xA05050FF, 0.62f);
-    p.text(x + w - 20, y + 22, tag, 0.38f, 0xFFFFFFFF, Align::Center, 0.63f);
+  const float bw = player && !big ? 72 : big ? 112 : 104;
+  p.text(x + 8, y + bar - 4, "HP", 0.4f, 0xE0A020FF, Align::Left, 0.62f);
+  p.rect(x + 32, y + bar, bw, 7, 0x484848FF, 0.62f);
+  p.rect(x + 32, y + bar, b.totalhp > 0 ? bw * hp / b.totalhp : 0, 7, hp_colour(hp, b.totalhp), 0.63f);
+  const char* tag = status_tag(b.status);
+  if (tag) {
+    // Beside the bar; in place of "HP" where the numbers are there.
+    const float tx = player && !big ? x + 3 : x + w - 34;
+    p.rect(tx, y + bar - 3, 28, 13, 0xA05050FF, 0.625f);
+    p.text(tx + 14, y + bar - 3, tag, 0.38f, 0xFFFFFFFF, Align::Center, 0.63f);
   }
   if (player) {
     char hpt[24];
     std::snprintf(hpt, sizeof hpt, "%d/%d", hp, b.totalhp);
-    p.text(x + 32 + bw, y + 34, hpt, 0.45f, 0x303030FF, Align::Right, 0.62f);
+    if (big) p.text(x + 32 + bw, y + 34, hpt, 0.45f, 0x303030FF, Align::Right, 0.62f);
+    else p.text(x + w - 8, y + bar - 4, hpt, 0.42f, 0x303030FF, Align::Right, 0.62f);
   }
-  (void)th;
 }
 
 // Fusion Lab databox (mock a1): a dark glossy plate, white text with shadow.
-void BattleScreen::hp_box_pixel(ui::Painter& p, int idx, int x, int y, bool player) const {
+void BattleScreen::hp_box_pixel(ui::Painter& p, int idx, Rect r) const {
   const battle::Battler& b = s_->battle().battlers[idx];
+  const int size = s_->battle().side_size[idx & 1];
+  const bool player = is_mine(idx), big = size <= 1, low = size == 3;
   const int gender = b.pokemon ? b.display_pokemon()->gender : 2;
-  const int w = 176, h = player ? 46 : 34;
+  const int x = r.x, y = r.y, w = r.w;
   constexpr uint32_t kInk = 0xF8F8F8FFu, kShadow = 0x283038FFu;
-  ui::draw_capsule(p, {static_cast<int16_t>(x), static_cast<int16_t>(y), w, static_cast<int16_t>(h)}, 0x404C58FFu, false,
-                   false, 0.61f);
-  p.text_ds(x + 8, y + 3, b.name, 0.5f, kInk, kShadow, Align::Left, 0.62f);
+  ui::draw_capsule(p, r, pointed_ == idx ? 0xB84848FFu : 0x404C58FFu, pointed_ == idx, false, 0.61f);
+  const int top = low ? 1 : 3;
+  const float small = low ? 0.4f : 0.45f;
+  p.text_ds(x + 8, y + top, b.name, low ? 0.42f : 0.5f, kInk, kShadow, Align::Left, 0.62f);
   char lv[16];
   std::snprintf(lv, sizeof lv, "Lv%d", b.level);
-  p.text_ds(x + w - 8, y + 3, lv, 0.45f, kInk, kShadow, Align::Right, 0.62f);
+  p.text_ds(x + w - 8, y + top, lv, small, kInk, kShadow, Align::Right, 0.62f);
   if (gender == 0 || gender == 1)
-    p.text_ds(x + w - 44, y + 3, gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", 0.45f,
+    p.text_ds(x + w - 44, y + top, gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", small,
               gender == 0 ? 0x78A8F8FFu : 0xF888A0FFu, kShadow, Align::Right, 0.62f);
   const int hp = shown_hp(idx);
-  const int bw = 120, bx = x + w - 10 - bw, by = y + 20;
+  // Next to others the player's HP is told beside a shorter bar.
+  const bool beside = player && !big;
+  const int bw = beside ? 72 : 120, bx = beside ? x + 38 : x + w - 10 - bw, by = y + (low ? 15 : 20);
   if (!status_tag(b.status)) p.text_ds(bx - 18, by - 3, "HP", 0.4f, 0xF8C048FFu, kShadow, Align::Left, 0.62f);
   p.rect(bx - 1, by - 1, bw + 2, 7, 0x202830FFu, 0.62f);
   p.rect(bx, by, bw, 5, 0x506070FFu, 0.62f);
@@ -651,7 +742,8 @@ void BattleScreen::hp_box_pixel(ui::Painter& p, int idx, int x, int y, bool play
   if (player) {
     char hpt[24];
     std::snprintf(hpt, sizeof hpt, "%d/%d", hp, b.totalhp);
-    p.text_ds(bx + bw, by + 9, hpt, 0.45f, kInk, kShadow, Align::Right, 0.62f);
+    if (big) p.text_ds(bx + bw, by + 9, hpt, 0.45f, kInk, kShadow, Align::Right, 0.62f);
+    else p.text_ds(x + w - 8, by - 4, hpt, 0.42f, kInk, kShadow, Align::Right, 0.62f);
   }
 }
 
@@ -678,17 +770,27 @@ void BattleScreen::backdrop_pixel(ui::Painter& p) const {
   p.pixmap(near, 8, 166, 0.51f);
 }
 
+// Giovanni's three birds and Mt. Silver's three share one picture, and only the
+// middle one shows it (BattleSpriteLoader). -1 = not one of them, 1 = the middle.
+int BattleScreen::trio_part(int battler) const {
+  constexpr int kFirst = mon::kTripleBase + 20;  // birdBoss left
+  const battle::Battle& b = s_->battle();
+  if (is_mine(battler) || b.side_size[1] < 2 || !b.battlers[battler].pokemon) return -1;
+  const int body = b.battlers[battler].pokemon->body;
+  return body >= kFirst && body < kFirst + 6 ? (body - kFirst) % 3 : -1;
+}
+
 void BattleScreen::draw_effect(ui::Painter&) {
   const BattleSession::View& v = s_->view();
   for (battle::FxSprite s : fx_.sprites()) {
     int handle = -1;
     if (s.battler >= 0) {
       const battle::Battler& bt = s_->battle().battlers[s.battler];
-      if (!v.visible[s.battler] || !bt.pokemon || !sprites_) continue;
+      if (!v.visible[s.battler] || !bt.pokemon || !sprites_ || trio_part(s.battler) % 2 == 0) continue;
       const mon::Pokemon* shown = bt.display_pokemon();
       handle = sprites_->battler(shown->body, shown->head, shown->sprite, shown->shiny);
       if (handle < 0) continue;
-      if (s.battler == 0) s.mirror = !s.mirror;  // it faces the foe
+      if (is_mine(s.battler)) s.mirror = !s.mirror;  // it faces the foe
     }
     art_->sprite(s, handle);
   }
@@ -719,13 +821,28 @@ void BattleScreen::draw_top(ui::Painter& p) {
   // The thrown ball, which stays on the ground once it holds the Pokémon.
   const bool thrown = throw_.ball() && ((anim && r.anim == Anim::Throw) || throw_.caught());
   const BallThrow::Pose ball = thrown ? throw_.at(anim && r.anim == Anim::Throw ? frame_ : throw_.frames()) : BallThrow::Pose{};
-  for (int idx = 0; idx < battle::kMaxBattlers; ++idx) {
+  // Whoever stands further back first.
+  static constexpr int kBackToFront[battle::kMaxBattlers] = {5, 3, 1, 0, 2, 4};
+  for (int idx : kBackToFront) {
     const battle::Battler& bt = b.battlers[idx];
     bool visible = v.visible[idx] && bt.pokemon;
     // Rows of the sprite shown above its base: send-out rises out of the
     // ground, recall and faint sink into it. A reveal at 1x, never a zoom.
     int rows = 96;
-    if (anim && r.target == idx) {
+    int acts = r.target;  // whose animation moves this picture
+    const int part = trio_part(idx);
+    if (part == 0 || part == 2) continue;
+    if (part == 1) {  // it stands until the last of the three goes down
+      int left = 0;
+      visible = false;
+      for (int i = 1; i < battle::kMaxBattlers; i += 2) {
+        if (trio_part(i) < 0 || !v.visible[i]) continue;
+        visible = bt.pokemon != nullptr;
+        left += !(anim && r.anim == Anim::Faint && r.target == i);
+      }
+      if (anim && r.anim == Anim::Faint) acts = left ? -1 : idx;
+    }
+    if (anim && acts == idx) {
       const int n = anim_frames(r, bt.totalhp);
       const float t = static_cast<float>(frame_ < n ? frame_ : n) / n;
       switch (r.anim) {
@@ -745,7 +862,7 @@ void BattleScreen::draw_top(ui::Painter& p) {
     if (h < 0) continue;
     if (rows <= 0) continue;
     // The player's side is the front sprite mirrored (IF has no back sprites).
-    const bool mine = idx != 1;
+    const bool mine = is_mine(idx);
     const battle::FxPoint at = stands_at(idx);
     const float x = at.x - 48, base = at.y;
     if (thrown && idx == throw_at_ && ball.window < 96) {
@@ -759,18 +876,25 @@ void BattleScreen::draw_top(ui::Painter& p) {
     draw_effect(p);
     art_->plane(fx_.front());
   }
-  // The star sits on the outer edge of the box, as in the game.
-  auto star = [&](int idx, float x, float y) {
-    if (b.battlers[idx].pokemon) draw_shiny_stars(p, b.battlers[idx].display_pokemon()->shiny, x, y, 0.637f);
-  };
-  if (v.visible[1] || (anim && r.target == 1)) hp_box(p, 1, 12, 14, false), star(1, 182, 36);
-  if (v.visible[0] || (anim && r.target == 0)) hp_box(p, 0, 212, 120, true), star(0, 207, 152);
+  for (int i = 0; i < battle::kMaxBattlers; ++i) {
+    if (!b.battlers[i].pokemon || !(v.visible[i] || (anim && r.target == i && r.anim != Anim::Intro))) continue;
+    hp_box(p, i);
+    // The stars sit on the outer edge of the box, as in the game.
+    const uint8_t shiny = b.battlers[i].display_pokemon()->shiny;
+    const int size = b.side_size[i & 1];
+    const Rect box = hp_rect(i, size);
+    const float x = is_mine(i) ? box.x + 7 - shiny_stars_width(shiny) : box.x + box.w - 6;
+    const float y = size > 1 ? box.y + (box.h - 11) / 2 : box.y + (is_mine(i) ? 32 : 22);
+    draw_shiny_stars(p, shiny, x, y, 0.637f);
+  }
   if (thrown && ball.ball) draw_ball(p, ball);  // it flies in front of the HP boxes
   // Ability banner.
   if (v.splash >= 0 && v.splash < battle::kMaxBattlers) {
     const battle::Battler& bt = b.battlers[v.splash];
-    const float y = v.splash == 1 ? 60.0f : 176.0f - 52.0f;
-    const float x = v.splash == 1 ? 12.0f : 212.0f;
+    const int size = b.side_size[v.splash & 1];
+    const Rect box = hp_rect(v.splash, size);
+    // Alone on its side: under the box, or over it. Otherwise over its own row.
+    const float x = box.x, y = size > 1 ? box.y + (box.h - 22) / 2 : is_mine(v.splash) ? 124.0f : 60.0f;
     char line[64];
     std::snprintf(line, sizeof line, "%s's %s", bt.name, bt.ability_name());
     p.rect(x, y, 176, 22, 0x303850E8, 0.64f);
@@ -779,7 +903,7 @@ void BattleScreen::draw_top(ui::Painter& p) {
   // Message line.
   const char* text = s_->text();
   char prompt[64];
-  if (r.kind == Req::Command || r.kind == Req::Fight) {
+  if (r.kind == Req::Command || r.kind == Req::Fight || r.kind == Req::Target) {
     if (b.safari) std::snprintf(prompt, sizeof prompt, "What will %s throw?", b.player_name);
     else std::snprintf(prompt, sizeof prompt, "What will %s do?", b.battlers[r.idx].name);
     text = prompt;

@@ -43,8 +43,10 @@ class FxPlayer {
  public:
   static constexpr int kTicks = 3;  // frames of ours to one of its own: 20 a second
 
-  // place: the middle of each battler's picture. target < 0: nobody. swapped: FxPack::move.
-  bool start(const FxPack& pack, int anim, int user, int target, bool swapped, const FxPoint place[2]);
+  static constexpr int kPlaces = 6;  // kMaxBattlers
+
+  // place: the middle of each battler's picture (of battlers 0 and 1 at least). target < 0: nobody. swapped: FxPack::move.
+  bool start(const FxPack& pack, int anim, int user, int target, bool swapped, const FxPoint place[kPlaces]);
   void stop() { anim_ = FxAnim(), playing_ = false; }
   // The next 60th of a second; false once it is over.
   bool step();

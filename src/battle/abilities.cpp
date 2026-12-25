@@ -66,9 +66,18 @@ void weather_ability(Weather w, Battler& b) {
   battle.start_weather(&b, w, false);  // FIXED_DURATION_WEATHER_FROM_ABILITY is gen 6+
 }
 
-Battler* opposing(Battler& b) {
-  Battler& o = b.battle->battlers[b.index ^ 1];
-  return o.pokemon && !o.fainted() ? &o : nullptr;
+// eachOtherSideBattler
+template <typename F>
+void each_opposing(Battler& b, F&& f) {
+  for (Battler& o : b.battle->battlers)
+    if (!o.fainted() && o.opposes(b.index)) f(o);
+}
+
+// Whether an ally's ability is one of these.
+bool ally_has(const Battler& b, std::initializer_list<uint32_t> abilities) {
+  for (Battler& o : b.battle->battlers)
+    if (!o.fainted() && o.index != b.index && !o.opposes(b.index) && o.has_active_ability_any(abilities)) return true;
+  return false;
 }
 
 }  // namespace
@@ -104,7 +113,7 @@ bool ability_implemented(uint32_t a) {
     case "COMPETITIVE"_h: case "CURSEDBODY"_h: case "FLUFFY"_h: case "HUGEPOWER"_h: case "IRONBARBS"_h:
     case "MAGMAARMOR"_h: case "PRANKSTER"_h: case "PUREPOWER"_h: case "ROUGHSKIN"_h: case "SANDSTREAM"_h:
     case "SHADOWTAG"_h: case "SUPERLUCK"_h: case "MERCILESS"_h: case "MAGICBOUNCE"_h: case "SIMPLE"_h: case "TRUANT"_h:
-    case "PLUS"_h: case "MINUS"_h: case "TELEPATHY"_h:  // no allies in singles
+    case "PLUS"_h: case "MINUS"_h: case "TELEPATHY"_h:
     case "HONEYGATHER"_h:  // overworld only
     case "BADDREAMS"_h: case "BULLETPROOF"_h: case "COLORCHANGE"_h: case "CONTRARY"_h: case "DISGUISE"_h:
     case "EMERGENCYEXIT"_h: case "FLAREBOOST"_h: case "GALEWINGS"_h: case "GOOEY"_h: case "HEAVYMETAL"_h:
@@ -264,6 +273,12 @@ bool ability_move_immunity_target(Battler& user, Battler& target, Move& m, int t
     case "STORMDRAIN"_h: return immunity_stat(user, target, type, T(target).WATER, kSpAtk, 1);
     case "MOTORDRIVE"_h: return immunity_stat(user, target, type, T(target).ELECTRIC, kSpeed, 1);
     case "SAPSIPPER"_h: return immunity_stat(user, target, type, T(target).GRASS, kAtk, 1);
+    case "TELEPATHY"_h:
+      if (mv::status_move(m) || user.index == target.index || target.opposes(user.index)) return false;
+      battle.show_ability_splash(target);
+      battle.displayf("{1} avoids attacks by its ally Pokémon!", target.this_name(true));
+      battle.hide_ability_splash(target);
+      return true;
     case "SOUNDPROOF"_h: case "BULLETPROOF"_h:
       if (!m.flag(target.ability == "SOUNDPROOF"_h ? 'k' : 'n')) return false;
       battle.show_ability_splash(target);
@@ -338,6 +353,9 @@ void ability_damage_user(Battler& user, Battler& target, Move& m, DamageMults& m
     case "HUGEPOWER"_h: case "PUREPOWER"_h: if (mv::physical(m)) mults.attack *= 2; break;
     case "HUSTLE"_h: if (mv::physical(m)) mults.attack *= 1.5; break;
     case "IRONFIST"_h: if (m.flag('j')) mults.base *= 1.2; break;
+    case "PLUS"_h: case "MINUS"_h:
+      if (mv::special(m) && ally_has(user, {"PLUS"_h, "MINUS"_h})) mults.attack *= 1.5;
+      break;
     case "OVERGROW"_h: if (pinch && is(type, t.GRASS)) mults.attack *= 1.5; break;
     case "RECKLESS"_h: if (mv::recoil(m)) mults.base *= 1.2; break;
     case "RIVALRY"_h:
@@ -654,7 +672,13 @@ void ability_eor_healing(Battler& b) {
   Battle& battle = *b.battle;
   switch (b.ability) {
     case "HEALER"_h:
-      battle.random(100);  // no allies in singles: the roll is made, nobody is cured
+      if (battle.random(100) >= 30) return;
+      for (Battler& o : battle.battlers) {
+        if (o.fainted() || o.index == b.index || o.opposes(b.index) || o.status == Status::None) continue;
+        battle.show_ability_splash(b);
+        o.cure_status(true);
+        battle.hide_ability_splash(b);
+      }
       return;
     case "HYDRATION"_h:
       if (b.status == Status::None) return;
@@ -741,7 +765,7 @@ static void moody(Battler& b) {
 static void bad_dreams(Battler& b) {
   Battle& battle = *b.battle;
   for (Battler& foe : battle.battlers) {
-    if (!foe.pokemon || foe.fainted() || !foe.opposes(b.index) || foe.status != Status::Sleep) continue;
+    if (foe.fainted() || !foe.opposes(b.index) || !foe.near(b) || foe.status != Status::Sleep) continue;
     battle.show_ability_splash(b);
     if (!foe.takes_indirect_damage(true)) continue;
     const int old = foe.hp;
@@ -773,8 +797,12 @@ void ability_eor_gain_item(Battler& b) {
     if (!b.initial_item()) b.initial_item() = b.item;
     battle.displayf("{1} harvested one {2}!", b.this_name(), b.item_name());
   } else if (b.ability == "PICKUP"_h) {
-    Battler* from = opposing(b);
-    if (!from || from->effects[PickupUse] <= 0 || from->effects[PickupItem] == -1) return;
+    Battler* from = nullptr;  // whoever used its item last
+    for (Battler& o : battle.battlers) {
+      if (o.fainted() || o.index == b.index || o.effects[PickupUse] <= (from ? from->effects[PickupUse] : 0)) continue;
+      from = &o;
+    }
+    if (!from || from->effects[PickupItem] == -1) return;
     const uint32_t found = static_cast<uint32_t>(from->effects[PickupItem]);
     battle.show_ability_splash(b);
     b.set_item(found);
@@ -812,7 +840,7 @@ void ability_on_switch_in(Battler& b) {
       battle.hide_ability_splash(b);
       return;
     case "IMPOSTER"_h: {
-      Battler& o = battle.battlers[b.index ^ 1];
+      Battler& o = *b.direct_opposing();
       if (b.effects[Transform] || !o.exists() || o.fainted() || o.effects[Transform] || o.effects[Illusion] >= 0 ||
           o.effects[Substitute] > 0 || o.effects[SkyDrop] >= 0 || o.semi_invulnerable())
         return;
@@ -835,10 +863,9 @@ void ability_on_switch_in(Battler& b) {
       const int t2 = nt > 1 ? ts[1] : t1;
       const int t3 = nt > 2 ? ts[2] : t2;
       bool found = false;
-      Battler* o = opposing(b);
-      if (o) {
-        for (int i = 0; i < o->move_count && !found; ++i) {
-          const Move& m = o->moves[i];
+      each_opposing(b, [&](Battler& o) {
+        for (int i = 0; i < o.move_count && !found; ++i) {
+          const Move& m = o.moves[i];
           if (mv::status_move(m)) continue;
           if (t1 >= 0) {
             const int eff = effectiveness(battle, m.type(), t1, t2, t3);
@@ -849,7 +876,7 @@ void ability_on_switch_in(Battler& b) {
           }
           found = true;
         }
-      }
+      });
       if (found) {
         battle.show_ability_splash(b);
         battle.displayf("{1} shuddered with anticipation!", b.this_name());
@@ -859,10 +886,10 @@ void ability_on_switch_in(Battler& b) {
     }
     case "DOWNLOAD"_h: {
       int odef = 0, ospdef = 0;
-      if (Battler* o = opposing(b)) {
-        odef += o->defense();
-        ospdef += o->spdef();
-      }
+      each_opposing(b, [&](Battler& o) {
+        odef += o.defense();
+        ospdef += o.spdef();
+      });
       b.raise_stat_stage_by_ability(odef < ospdef ? kAtk : kSpAtk, 1, &b, true);
       return;
     }
@@ -873,11 +900,11 @@ void ability_on_switch_in(Battler& b) {
     case "FOREWARN"_h: {
       if (!b.owned_by_player()) return;
       int highest = 0;
-      const char* names[4];
+      const char* names[3 * mon::kMaxMoves];
       int n = 0;
-      if (Battler* o = opposing(b)) {
-        for (int i = 0; i < o->move_count; ++i) {
-          const Move& m = o->moves[i];
+      each_opposing(b, [&](Battler& o) {
+        for (int i = 0; i < o.move_count; ++i) {
+          const Move& m = o.moves[i];
           int power = m.info.power;
           switch (m.code) {
             case 0x070: power = 160; break;
@@ -892,7 +919,7 @@ void ability_on_switch_in(Battler& b) {
           names[n++] = m.info.name;
           highest = power;
         }
-      }
+      });
       if (n > 0) {
         battle.show_ability_splash(b);
         const char* nm = names[battle.random(n)];
@@ -903,10 +930,11 @@ void ability_on_switch_in(Battler& b) {
     }
     case "INTIMIDATE"_h:
       battle.show_ability_splash(b);
-      if (Battler* o = opposing(b)) {
-        o->lower_attack_stat_stage_intimidate(b);
-        o->item_intimidated_check();
-      }
+      each_opposing(b, [&](Battler& o) {
+        if (!o.near(b)) return;
+        o.lower_attack_stat_stage_intimidate(b);
+        o.item_intimidated_check();
+      });
       battle.hide_ability_splash(b);
       return;
     case "MOLDBREAKER"_h:
@@ -931,11 +959,15 @@ void ability_on_switch_in(Battler& b) {
       battle.hide_ability_splash(b);
       return;
     case "FRISK"_h: {
-      Battler* o = opposing(b);
-      if (!b.owned_by_player() || !o || !o->item) return;
+      Battler* holders[3];
+      int n = 0;
+      if (!b.owned_by_player()) return;
+      each_opposing(b, [&](Battler& o) {
+        if (o.item) holders[n++] = &o;
+      });
+      if (n == 0) return;
       battle.show_ability_splash(b);
-      battle.random(1);  // one foe to pick from
-      battle.displayf("{1} frisked the foe and found one {2}!", b.this_name(), o->item_name());
+      battle.displayf("{1} frisked the foe and found one {2}!", b.this_name(), holders[battle.random(n)]->item_name());
       battle.hide_ability_splash(b);
       return;
     }

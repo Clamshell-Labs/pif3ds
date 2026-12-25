@@ -571,6 +571,7 @@ bool implemented(uint16_t code) {
 // --- properties ------------------------------------------------------------------
 
 Target target(const Move& m, const Battler& user) {
+  if (m.code == 0x16F && user.effects[HealBlock] > 0) return Target::NearFoe;  // Pollen Puff
   if (m.code == 0x10D && user.has_type(T(user).GHOST)) return Target::NearFoe;  // Curse
   if (m.confusion) return Target::None;
   return static_cast<Target>(m.info.target);
@@ -592,6 +593,10 @@ bool damaging_now(Move& m, const Battle& battle) {
       break;
     case 0x111:  // Future Sight
       if (!battle.future_sight) return false;
+      break;
+    case 0x106: case 0x107: case 0x108:  // a pledge waiting for the ally's
+    case 0x16F:                          // Pollen Puff on an ally
+      if (m.ext[0]) return false;
       break;
     default: break;
   }
@@ -676,9 +681,49 @@ void display_charge_message(Move& m, Battler& user) {
   B(user).displayf("{1} is tightening its focus!", user.this_name());
 }
 
-void on_start_use(Move& m, Battler& user, TargetList&) {
+// PokeBattle_PledgeMove. ext: 0 = waits for an ally, 1 = combo (a PledgeEffect),
+// 2 = that ally, 3 = the combo's own type + 1. The type is worked out before the
+// move starts, so as upstream it only shows the next time this move is used.
+enum PledgeEffect { kNoPledge, kSeaOfFire, kSwampPledge, kRainbowPledge };
+struct PledgeCombo {
+  uint16_t code, with;
+  PledgeEffect effect;
+};
+constexpr PledgeCombo kPledgeCombos[] = {
+    {0x106, 0x107, kSeaOfFire}, {0x106, 0x108, kSwampPledge}, {0x107, 0x108, kRainbowPledge},
+    {0x107, 0x106, kSeaOfFire}, {0x108, 0x106, kSwampPledge}, {0x108, 0x107, kRainbowPledge}};
+
+void start_pledge(Move& m, Battler& user) {
+  Battle& battle = B(user);
+  for (int i = 0; i < 4; ++i) m.ext[i] = 0;
+  for (const PledgeCombo& c : kPledgeCombos) {
+    if (c.code != m.code || c.with != user.effects[FirstPledge]) continue;
+    battle.display("The two moves have become one! It's a combined move!");
+    m.ext[1] = c.effect;
+    const TypeIds& t = battle.T;
+    if (c.code == 0x106 && c.with == 0x107) m.ext[3] = t.FIRE + 1;
+    if (c.code == 0x107 && c.with == 0x108) m.ext[3] = t.WATER + 1;
+    if (c.code == 0x108 && c.with == 0x106) m.ext[3] = t.GRASS + 1;
+    return;
+  }
+  for (Battler& b : battle.battlers) {
+    if (b.fainted() || b.index == user.index || b.opposes(user.index)) continue;
+    const Choice& ch = battle.choices[b.index];
+    if (ch.kind != Choice::UseMove || b.moved_this_round() || !ch.move) continue;
+    for (const PledgeCombo& c : kPledgeCombos) {
+      if (c.code != m.code || c.with != ch.move->code) continue;
+      m.ext[0] = 1;
+      m.ext[2] = b.index;
+      return;
+    }
+  }
+}
+
+void on_start_use(Move& m, Battler& user, TargetList& targets) {
   Battle& battle = B(user);
   switch (m.code) {
+    case 0x106: case 0x107: case 0x108: start_pledge(m, user); break;
+    case 0x16F: m.ext[0] = targets.n > 0 && !user.opposes(targets.b[0]->index); break;  // Pollen Puff
     case 0x028: {
       const Weather w = battle.pb_weather();
       m.ext[0] = (w == Weather::Sun || w == Weather::HarshSun) ? 2 : 1;
@@ -754,7 +799,7 @@ void add_target(Move& m, TargetList& targets, Battler& user) {
   if (user.effects[Bide] != 1) return;
   const int idx = user.effects[BideTarget];
   Battler* t = idx >= 0 ? &B(user).battlers[idx] : nullptr;
-  if (!user.add_target(targets, user, t, m, false)) user.add_target_random_foe(targets, user, m, false);
+  if (!user.add_target(targets, user, t, m, false)) user.add_target_random(targets, user, false, m, false);
 }
 
 void change_usage_counters(Move& m, Battler& user, bool special_usage) {
@@ -978,11 +1023,16 @@ void show_animation(Move& m, Battler& user, TargetList& targets, int hit) {
     case 0x0D4: if (!m.damaging_turn) hit = 1; break;
     case 0x0F9: show = battle.field_effects[MagicRoom] == 0; break;
     case 0x10A: {
-      const int32_t* side = battle.side_effects[user.index ^ 1];
+      const int32_t* side = battle.side_effects[user.opposing_side()];
       if (side[LightScreen] > 0 || side[Reflect] > 0 || side[AuroraVeil] > 0) hit = 1;
       break;
     }
     case 0x10D: if (!user.has_type(t.GHOST)) hit = 1; break;
+    case 0x106: case 0x107: case 0x108:
+      show = m.ext[0] == 0;
+      if (m.ext[3]) move = m.code == 0x106 ? "FIREPLEDGE"_h : m.code == 0x107 ? "WATERPLEDGE"_h : "GRASSPLEDGE"_h;
+      break;
+    case 0x16F: if (m.ext[0]) hit = 1; break;
     case 0x111: if (!battle.future_sight) hit = 1; break;
     case 0x11F: show = battle.field_effects[TrickRoom] == 0; break;
     case 0x124: show = battle.field_effects[WonderRoom] == 0; break;
@@ -1016,7 +1066,33 @@ void self_ko(Move& m, Battler& user) {
   if (m.code == 0x0E4) B(user).pos_effects[user.index][LunarDance] = 1;
 }
 
+// Flame Burst singes the target's neighbours too.
+static void bursting_flame(Battler& target) {
+  Battle& battle = B(target);
+  Battler* hit[kMaxBattlers];
+  int hp[kMaxBattlers], n = 0;
+  for (Battler& b : battle.battlers) {
+    if (b.fainted() || b.index == target.index || b.opposes(target.index)) continue;
+    if (!b.near(target) || !b.takes_indirect_damage()) continue;
+    hit[n] = &b;
+    hp[n++] = b.hp;
+    b.reduce_hp(b.totalhp / 16, false);
+  }
+  if (n == 2)
+    battle.displayf("The bursting flame hit {1} and {2}!", hit[0]->this_name(true), hit[1]->this_name(true));
+  else if (n == 1)
+    battle.displayf("The bursting flame hit {1}!", hit[0]->this_name(true));
+  bool switched[kMaxBattlers] = {};
+  for (int i = 0; i < n; ++i) {
+    hit[i]->item_hp_heal_check();
+    switched[i] = hit[i]->abilities_on_damage_taken(hp[i]);
+  }
+  for (int i = 0; i < n; ++i)
+    if (switched[i]) hit[i]->effects_on_switch_in(true);
+}
+
 void effect_when_dealing_damage(Move& m, Battler& user, Battler& target) {
+  if (m.code == 0x074) return bursting_flame(target);
   if (m.code == 0x0F5) {  // Incinerate (gems only from gen 6)
     if (target.damage_state.substitute || target.damage_state.berry_weakened) return;
     if (!B(user).item_is_berry(target.item)) return;
@@ -1238,7 +1314,24 @@ void effect_against_target(Move& m, Battler& user, Battler& target) {
     case 0x15B: target.cure_status(); return;  // Purify
     case 0x16A:  // Spotlight
       target.effects[Spotlight] = 1;
+      for (Battler& b : battle.battlers)
+        if (!b.fainted() && b.index != target.index && !b.opposes(target.index) &&
+            b.effects[Spotlight] >= target.effects[Spotlight])
+          target.effects[Spotlight] = b.effects[Spotlight] + 1;
       battle.displayf("{1} became the center of attention!", target.this_name());
+      return;
+    case 0x11E: {  // Quash
+      int highest = 0;
+      for (const Battler& b : battle.battlers) highest = std::max<int>(highest, b.effects[Quash]);
+      target.effects[Quash] = highest + 1;
+      target.effects[MoveNext] = 0;
+      battle.displayf("{1}'s move was postponed!", target.this_name());
+      return;
+    }
+    case 0x16F:  // Pollen Puff
+      if (!m.ext[0]) return;
+      target.recover_hp(target.totalhp / 2);
+      battle.displayf("{1}'s HP was restored.", target.this_name());
       return;
     case 0x0E5:
       target.effects[PerishSong] = 4;
@@ -1844,7 +1937,31 @@ void effect_general(Move& m, Battler& user) {
       break;
     case 0x083:
       own[Round] = 1;
+      for (Battler& b : battle.battlers) {  // an ally about to use it too goes next
+        const Choice& c = battle.choices[b.index];
+        if (b.fainted() || b.index == user.index || b.opposes(user.index)) continue;
+        if (c.kind != Choice::UseMove || b.moved_this_round() || !c.move || c.move->code != 0x083) continue;
+        b.effects[MoveNext] = 1;
+        b.effects[Quash] = 0;
+        break;
+      }
       break;
+    case 0x106: case 0x107: case 0x108: {
+      user.effects[FirstPledge] = 0;
+      if (!m.ext[0]) break;
+      Battler& other = battle.battlers[m.ext[2]];
+      battle.displayf("{1} is waiting for {2}'s move...", user.this_name(), other.this_name(true));
+      other.effects[FirstPledge] = m.code;
+      other.effects[MoveNext] = 1;
+      user.last_move_failed = true;
+      break;
+    }
+    case 0x120: {  // Ally Switch
+      const int a = user.index, b = m.ext[0];
+      battle.swap_battlers(a, b);
+      battle.displayf("{1} and {2} switched places!", battle.battlers[b].this_name(), battle.battlers[a].this_name(true));
+      break;
+    }
     case 0x093:
       user.effects[Rage] = 1;
       break;
@@ -1878,7 +1995,7 @@ void effect_general(Move& m, Battler& user) {
     case 0x0B4: {  // Sleep Talk
       int slots[mon::kMaxMoves];
       const int n = sleep_talk_moves(user, slots);
-      if (n > 0) user.use_move_simple(user.moves[slots[battle.random(n)]].id, user.index ^ 1);
+      if (n > 0) user.use_move_simple(user.moves[slots[battle.random(n)]].id, user.direct_opposing()->index);
       break;
     }
     case 0x0D4:
@@ -1980,6 +2097,10 @@ void effect_general(Move& m, Battler& user) {
     }
     case 0x117:
       user.effects[FollowMe] = 1;
+      for (Battler& b : battle.battlers)
+        if (!b.fainted() && b.index != user.index && !b.opposes(user.index) &&
+            b.effects[FollowMe] >= user.effects[FollowMe])
+          user.effects[FollowMe] = b.effects[FollowMe] + 1;
       if (m.info.hash == "RAGEPOWDER"_h) user.effects[RagePowder] = 1;
       battle.displayf("{1} became the center of attention!", user.this_name());
       break;
@@ -2102,6 +2223,21 @@ void additional_effect(Move& m, Battler& user, Battler& target) {
 
 void effect_after_all_hits(Move& m, Battler& user, Battler& target) {
   Battle& battle = B(user);
+  if (m.code >= 0x106 && m.code <= 0x108) {
+    const int e = m.ext[1];
+    if (e == kNoPledge) return;
+    int32_t& left = e == kRainbowPledge ? battle.side_effects[user.own_side()][Rainbow]
+                                        : battle.side_effects[user.opposing_side()][e == kSwampPledge ? Swamp : SeaOfFire];
+    if (left != 0) return;
+    left = 4;
+    if (e == kSeaOfFire) battle.displayf("A sea of fire enveloped {1}!", user.opposing_team_name(true));
+    if (e == kRainbowPledge) battle.displayf("A rainbow appeared in the sky on {1}'s side!", user.team_name(true));
+    if (e == kSwampPledge) battle.displayf("A swamp enveloped {1}!", user.opposing_team_name(true));
+    battle.common_animation(e == kRainbowPledge ? (user.opposes() ? "RainbowOpp" : "Rainbow")
+                            : e == kSwampPledge ? (user.opposes() ? "Swamp" : "SwampOpp")
+                                                : (user.opposes() ? "SeaOfFire" : "SeaOfFireOpp"));
+    return;
+  }
   if (m.code == 0x07D || m.code == 0x07C || m.code == 0x0A4) {  // Wake-Up Slap, Smelling Salts, Secret Power
     if (target.fainted()) return;
     if (target.damage_state.unaffected || target.damage_state.substitute) return;
@@ -2382,6 +2518,7 @@ bool move_failed(Move& m, Battler& user, TargetList& targets) {
       m.ext_n = 0;
       m.ext[31] = 0;
       for (int i = 0; i < battle.party_size(user.index); ++i) {
+        if (!battle.is_owner(user.index, i)) continue;
         const Pokemon& p = battle.party_of(user.index)[i];
         if (battle.able(p) && p.status == Status::None) m.ext[m.ext_n++] = i;
       }
@@ -2409,7 +2546,7 @@ bool move_failed(Move& m, Battler& user, TargetList& targets) {
       }
       return m.ext_n == 0 ? fail() : false;
     }
-    case 0x133: return fail();  // Hold Hands: no ally
+    case 0x133: return user.ally_count() == 0 ? fail() : false;  // Hold Hands
     case 0x13B:  // Hyperspace Fury: only for Hoopa, which this game doesn't have
       battle.displayf("But {1} can't use the move!", user.this_name(true));
       return true;
@@ -2427,8 +2564,10 @@ bool move_failed(Move& m, Battler& user, TargetList& targets) {
       return true;
     case 0x173: return battle.terrain == Terrain::Psychic ? fail() : false;
     case 0x174: return user.turn_count > 1 ? fail() : false;
-    case 0x137: case 0x15C:  // Magnetic Flux, Gear Up (no allies)
-      return group_member(m, user) && group_can_change(m, user, user) ? false : fail();
+    case 0x137: case 0x15C:  // Magnetic Flux, Gear Up
+      for (Battler& b : battle.battlers)
+        if (!b.fainted() && !b.opposes(user.index) && group_member(m, b) && group_can_change(m, user, b)) return false;
+      return fail();
     case 0x13E: case 0x13F:  // Rototiller, Flower Shield
       for (Battler& b : battle.battlers)
         if (!b.fainted() && group_member(m, b) && group_can_change(m, user, b)) return false;
@@ -2463,9 +2602,10 @@ bool move_failed(Move& m, Battler& user, TargetList& targets) {
       battle.display("But there was no target...");
       return true;
     case 0x019: {  // Aromatherapy, Heal Bell
-      bool failed = user.status == Status::None;
-      if (!failed) {
-        failed = true;
+      bool failed = true;
+      for (const Battler& b : battle.battlers)
+        if (!b.fainted() && !b.opposes(user.index) && b.status != Status::None) failed = false;
+      if (failed) {
         for (int i = 0; i < battle.party_size(user.index); ++i) {
           const Pokemon& p = battle.party_of(user.index)[i];
           if (battle.able(p) && p.status != Status::None) failed = false;
@@ -2485,7 +2625,16 @@ bool move_failed(Move& m, Battler& user, TargetList& targets) {
     case 0x01B:  // Psycho Shift
       if (user.status == Status::None) return fail();
       return false;
-    case 0x120: return fail();  // Ally Switch: no ally
+    case 0x120: {  // Ally Switch: with the one ally near that has the same trainer
+      int n = 0;
+      for (const Battler& b : battle.battlers) {
+        if (b.fainted() || b.opposes(user.index) || !b.near(user)) continue;
+        if (battle.owner_index(b.index) != battle.owner_index(user.index)) continue;
+        ++n;
+        m.ext[0] = b.index;
+      }
+      return n != 1 ? fail() : false;
+    }
     case 0x119:  // Magnet Rise
       if (user.effects[Ingrain] || user.effects[SmackDown] || user.effects[MagnetRise] > 0) return fail();
       return false;
@@ -3102,6 +3251,7 @@ bool fails_against_target(Move& m, Battler& user, Battler& target) {
       if (!battle.can_run_flag) return fail();
       if (battle.trainer_battle()) {
         for (int i = 0; i < battle.party_size(target.index); ++i)
+          if (battle.is_owner(target.index, i))
           if (battle.can_switch_lax(target.index, i)) return false;
         return fail();
       }
@@ -3134,7 +3284,20 @@ bool fails_against_target(Move& m, Battler& user, Battler& target) {
     case 0x10F:
       if (target.status != Status::Sleep || target.effects[Nightmare]) return fail();
       return false;
-    case 0x11E: return fail();  // Quash: in singles the target has moved or moves last
+    case 0x11E: {  // Quash
+      if (move_failed_target_already_moved(m, target)) return true;
+      if (!battle.choices[target.index].move) return fail();
+      int highest = 0;
+      for (const Battler& b : battle.battlers) highest = std::max<int>(highest, b.effects[Quash]);
+      if (highest > 0 && target.effects[Quash] == highest) return fail();
+      Battler* prio[kMaxBattlers];
+      const int n = battle.priority(prio);
+      return highest == 0 && n > 0 && prio[n - 1]->index == target.index ? fail() : false;  // it moves last anyway
+    }
+    case 0x16F:  // Pollen Puff
+      if (!m.ext[0]) return false;
+      if (target.effects[Substitute] > 0 && !ignores_substitute(m, &user)) return fail();
+      return !target.can_heal() ? fail() : false;
     case 0x116: {
       if (battle.choices[target.index].kind != Choice::UseMove) return fail();
       Move* opp = battle.choices[target.index].move;
@@ -3316,7 +3479,9 @@ int hidden_power(Battler& user, bool power) {
 int base_type(Move& m, Battler& user) {
   int own[3] = {-1, -1, -1};
   if (m.code == 0x169) user.types(own, true);  // Revelation Dance
-  int ret = m.code == 0x090   ? hidden_power(user, false)
+  const bool pledge = m.code >= 0x106 && m.code <= 0x108 && m.ext[3];
+  int ret = pledge              ? m.ext[3] - 1
+            : m.code == 0x090 ? hidden_power(user, false)
             : m.code == 0x087 ? weather_ball_type(user)
             : m.code == 0x09F ? item_move_type(m, user)
             : m.code == 0x169 ? own[0]
@@ -3366,6 +3531,18 @@ int calc_type_mod(Move& m, int move_type, Battler& user, Battler& target) {
   return mods[0] * mods[1] * mods[2];
 }
 
+// pbBaseAccuracy (0 = can't miss)
+int base_accuracy(const Move& m, Battle& battle) {
+  int base = m.confusion ? 100 : (m.code == 0x002 ? 0 : m.info.accuracy);
+  if (m.code == 0x008 || m.code == 0x015) {  // Thunder, Hurricane
+    const Weather w = battle.pb_weather();
+    if (w == Weather::Sun || w == Weather::HarshSun) base = 50;
+    if (w == Weather::Rain || w == Weather::HeavyRain) base = 0;
+  }
+  if (m.code == 0x00D && battle.pb_weather() == Weather::Hail) base = 0;  // Blizzard
+  return base;
+}
+
 bool accuracy_check(Move& m, Battler& user, Battler& target) {
   Battle& battle = B(user);
   if (family(m.code) == Family::TwoTurn && !m.damaging_turn) return true;
@@ -3378,13 +3555,7 @@ bool accuracy_check(Move& m, Battler& user, Battler& target) {
   }
   if (target.effects[Telekinesis] > 0) return true;
   if (target.effects[Minimize] && tramples_minimize(m, 1)) return true;
-  int base = m.confusion ? 100 : (m.code == 0x002 ? 0 : m.info.accuracy);
-  if (m.code == 0x008 || m.code == 0x015) {  // Thunder, Hurricane
-    const Weather w = battle.pb_weather();
-    if (w == Weather::Sun || w == Weather::HarshSun) base = 50;
-    if (w == Weather::Rain || w == Weather::HeavyRain) base = 0;
-  }
-  if (m.code == 0x00D && battle.pb_weather() == Weather::Hail) base = 0;  // Blizzard
+  const int base = base_accuracy(m, battle);
   if (base == 0) return true;
   AccuracyMods mods;
   mods.base_accuracy = base;
@@ -3438,6 +3609,7 @@ namespace {
 int base_damage(Move& m, int base, Battler& user, Battler& target) {
   Battle& battle = B(user);
   switch (m.code) {
+    case 0x106: case 0x107: case 0x108: return m.ext[1] ? base * 2 : base;
     case 0x090: return hidden_power(user, true);
     case 0x087: return battle.pb_weather() != Weather::None ? base * 2 : base;  // Weather Ball
     case 0x08B: return std::max(150 * user.hp / user.totalhp, 1);  // Eruption, Water Spout
@@ -3615,6 +3787,11 @@ void calc_damage_multipliers(Move& m, Battler& user, Battler& target, int num_ta
   if (user.ability_active()) ability_damage_user(user, target, m, mults, base, type);
   if (!battle.mold_breaker) {
     if (target.ability_active()) ability_damage_target(user, target, m, mults, base, type);
+    for (Battler& b : battle.battlers)
+      if (!b.fainted() && b.index != target.index && !b.opposes(target.index) && b.has_active_ability("FRIENDGUARD"_h))
+        mults.final_ *= 0.75;
+  } else if (target.ability == "PRISMARMOR"_h && target.ability_active()) {
+    ability_damage_target(user, target, m, mults, base, type);  // Mold Breaker can't ignore this one
   }
   if (user.item_active()) item_damage_user(user, target, m, mults, base, type);
   if (target.item_active()) item_damage_target(user, target, m, mults, base, type);
@@ -3683,12 +3860,12 @@ void calc_damage_multipliers(Move& m, Battler& user, Battler& target, int num_ta
     mults.final_ /= 2;
   if (!ignores_reflect(m) && !target.damage_state.critical && !user.has_active_ability("INFILTRATOR"_h)) {
     const int32_t* side = battle.side_effects[target.own_side()];
-    if (side[AuroraVeil] > 0)
-      mults.final_ /= 2;
-    else if (side[Reflect] > 0 && physical(m))
-      mults.final_ /= 2;
-    else if (side[LightScreen] > 0 && special(m))
-      mults.final_ /= 2;
+    if (side[AuroraVeil] > 0 || (side[Reflect] > 0 && physical(m)) || (side[LightScreen] > 0 && special(m))) {
+      if (battle.side_battler_count(target.index) > 1)
+        mults.final_ *= 2 / 3.0;
+      else
+        mults.final_ /= 2;
+    }
   }
   if (target.effects[Minimize] && tramples_minimize(m, 2)) mults.final_ *= 2;
   if (m.code == 0x0C4) {  // Solar Beam#pbBaseDamageMultiplier

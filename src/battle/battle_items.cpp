@@ -341,7 +341,10 @@ void Battle::use_item(Battler& user, Choice& ch) {
 // pbEnemyItemToUse. Upstream also rates status medicine and X items, but only
 // ever picks from the ones that heal HP.
 bool Battle::enemy_use_item(int idx) {
-  if ((!internal_battle && !items_forced) || foe_item_count == 0 || !opposes(idx)) return false;
+  if ((!internal_battle && !items_forced) || !opposes(idx)) return false;
+  uint32_t* const foe_items = this->foe_items[owner_index(idx)];
+  int& foe_item_count = this->foe_item_count[owner_index(idx)];
+  if (foe_item_count == 0) return false;
   Battler& b = battlers[idx];
   const int lost = b.totalhp - b.hp;
   const bool ill = b.status != Status::None || b.effects[Confusion] > 0;

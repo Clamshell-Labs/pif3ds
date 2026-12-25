@@ -70,7 +70,7 @@ void Battler::remove_item(bool permanent) {
 
 bool& Battler::belched() const { return battle->belch[own_side()][pokemon_index]; }
 
-// pbConsumeItem. Symbiosis isn't in scope.
+// pbConsumeItem. No Pokémon in the game has Symbiosis.
 void Battler::consume_item(bool recoverable, bool belch) {
   if (recoverable) {
     recycle_item() = item;

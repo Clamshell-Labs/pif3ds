@@ -46,6 +46,8 @@ struct WildEncounter {
   int level = 0;
   bool shiny = false;  // in the Poké Radar's sparkling grass
   int roamer = -1;  // the roaming Pokémon it is (GameState::roamers)
+  uint32_t species2 = 0;  // a second one beside it (pbDoubleWildBattle)
+  int level2 = 0;
 };
 
 class Encounters {
@@ -79,7 +81,7 @@ class Encounters {
   bool allow(const WildEncounter& e, const EncounterContext& c);        // allow_encounter?
   // pbBattleOnStepTaken without the battle: true and *out when a wild
   // Pokémon appears (and the step count resets, as the battle intro does).
-  // Classic mode, single battles only.
+  // Classic mode; World adds the second one of a double battle.
   bool on_step_taken(const EncounterContext& c, WildEncounter* out);
 
   mon::Rng rng;  // Kernel.rand for the encounter rules

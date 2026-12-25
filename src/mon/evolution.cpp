@@ -8,7 +8,7 @@ namespace pif::mon {
 namespace {
 bool level_up_passes(const MonData& data, const Pokemon& p, uint32_t method, int32_t param, bool day) {
   switch (method) {
-    case symbol_hash("Level"): return p.level >= param;
+    case symbol_hash("Level"): case symbol_hash("Ninjask"): return p.level >= param;
     case symbol_hash("LevelMale"): return p.level >= param && p.gender == 0;
     case symbol_hash("LevelFemale"): return p.level >= param && p.gender == 1;
     case symbol_hash("LevelDay"): return p.level >= param && day;

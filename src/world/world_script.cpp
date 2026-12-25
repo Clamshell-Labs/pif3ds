@@ -176,6 +176,13 @@ void World::stop_parallels(int slot) {
 void World::check_autorun() {
   if (main_.running() || transferring()) return;
   refresh_if_needed();  // Interpreter#setup_starting_event refreshes first
+  if (queued_) {  // the other trainer who spotted the player
+    int si, ei;
+    if (find_event(current_map(), queued_, &si, &ei)) start_event(slots_[si], ei, true);
+    queued_ = 0;
+    if (main_.running()) return;
+    waiting_ = BattleRequest{};
+  }
   // Interpreter#setup_starting_event: autorun events on the current map
   // (events on connected maps start too in Essentials' map factory, but the
   // exported maps only use autorun on the map the player is on).
@@ -648,9 +655,9 @@ void World::report_unsupported(const char* what, int code) {
 // ---------------------------------------------------------------------------
 // Battles
 
-void World::heal_party() {
-  for (int i = 0; i < gs_->party.count; ++i) {
-    mon::Pokemon& p = gs_->party.mons[i];
+void World::heal(mon::Party* party) const {
+  for (int i = 0; i < party->count; ++i) {
+    mon::Pokemon& p = party->mons[i];
     p.hp = p.stats[mon::kHp];
     p.status = mon::Status::None;
     p.status_count = 0;
@@ -660,10 +667,131 @@ void World::heal_party() {
         p.pp[m] = static_cast<uint8_t>(mi.pp * (5 + p.pp_ups[m]) / 5);
     }
   }
+}
+
+void World::heal_party() {
+  heal(&gs_->party);
   gs_->touch();
 }
 
+bool BattleRules::set_size(const char* name) {
+  static const struct {
+    const char* name;
+    uint8_t mine, foes;
+  } kSizes[] = {{"single", 1, 1}, {"1v1", 1, 1}, {"1v2", 1, 2}, {"2v1", 2, 1}, {"1v3", 1, 3}, {"3v1", 3, 1},
+                {"double", 2, 2}, {"2v2", 2, 2}, {"2v3", 2, 3}, {"3v2", 3, 2}, {"triple", 3, 3}, {"3v3", 3, 3}};
+  for (const auto& s : kSizes) {
+    if (std::strcmp(name, s.name) != 0) continue;
+    mine = s.mine;
+    foes = s.foes;
+    return true;
+  }
+  return false;
+}
+
+void BattleRequest::settle(bool has_partner, int foe_count) {
+  const bool room = foe_count > 1 || rules.mine > 1;
+  with_partner = has_partner && !rules.no_partner && room && !frontier;
+  if (!rules.mine) rules.set_size(with_partner ? "double" : "single");
+  if (rules.trio) rules.set_size("1v3");
+  if (rules.mine == 1) with_partner = false;  // no place for them (the PC game stops with an error)
+}
+
+// setBattleRule: the rules the game's events use, plus "moves" (which of the
+// two, up to four moves) and "ability" for the pair setPokemonMoves dresses up.
+void World::battle_rule(const Value* args, int argc) {
+  const char* rule = argc > 0 && args[0].kind == Value::Str ? args[0].s : "";
+  auto is = [rule](const char* name) { return std::strcmp(rule, name) == 0; };
+  if (rules_.set_size(rule)) return;
+  if (is("birdboss")) rules_.trio = true;
+  else if (is("noPartner")) rules_.no_partner = true;
+  else if (is("noMoney")) rules_.no_money = true;
+  else if (is("noExp")) rules_.no_exp = true;
+  else if (is("canLose")) rules_.can_lose = true;
+  else if (is("cannotRun")) rules_.cannot_run = true;
+  else if (is("ability") && argc > 1) rules_.ability = static_cast<uint32_t>(args[1].i);
+  else if (is("moves") && argc > 2)
+    for (int i = 2; i < argc && i < 6; ++i) rules_.moves[args[1].i & 1][i - 2] = static_cast<uint32_t>(args[i].i);
+  else set_status("battle rule %s is not in this version", rule);
+}
+
+BattleRequest World::wild_request(const WildEncounter& e) {
+  BattleRequest r;
+  r.kind = BattleRequest::Kind::Wild;
+  r.species = e.species;
+  r.level = e.level;
+  r.roamer = e.roamer;
+  r.shiny = e.shiny;
+  if (e.species2) {
+    r.more[0] = e.species2;
+    r.more_level[0] = e.level2;
+    r.rules.set_size("double");
+  }
+  return r;
+}
+
+// have_double_wild_battle?: always with a partner, now and then in tall grass.
+void World::add_second_wild(int type, const EncounterContext& c, WildEncounter* e) {
+  if (e->roamer >= 0 || c.shaking_grass || in_safari()) return;
+  if (!gs_->partner.type) {
+    if (c.able_count <= 1 || !(c.terrain_flags & kDoubleWildEncounters)) return;
+    if (encounters_.rng.below(100) >= 30) return;
+  }
+  WildEncounter second;
+  if (!encounters_.choose(type, c, &second)) return;
+  e->species2 = second.species;
+  e->level2 = second.level;
+}
+
+// Game_Player#pbTriggeredTrainerEvents, less the one that is running: the
+// event id if exactly one other unbeaten trainer sees the player, or 0.
+int World::other_trainer_watching() const {
+  const MapSlot& s = slots_[current_];
+  int found = 0;
+  for (int i = 0; i < s.events.count(); ++i) {
+    const EventInfo info = s.events.event(i);
+    if (info.id == main_.event_id() || (info.sight & kSightCounter) || !event_sees_player(s, i)) continue;
+    if (gs_->self_switch(s.map_id, info.id, 0)) continue;
+    if (found) return 0;
+    found = info.id;
+  }
+  return found;
+}
+
+// pbTrainerBattle: when a second trainer spotted the player at the same time,
+// the first only waits, and the second one's event starts the battle.
+bool World::trainer_battle(Interpreter& in, BattleRequest r, Value* ret) {
+  const int able = gs_->party.able_count();
+  if (!waiting_.trainer_type && &in == &main_ && (able > 1 || (able > 0 && gs_->partner.type))) {
+    if (const int other = other_trainer_watching()) {
+      waiting_ = r;
+      waiting_.waited = main_.event_id();
+      queued_ = other;
+      *ret = Value::of_bool(false);
+      return true;
+    }
+  }
+  if (waiting_.trainer_type == r.trainer_type && std::strcmp(waiting_.trainer_name, r.trainer_name) == 0)
+    waiting_ = BattleRequest{};
+  if (waiting_.trainer_type) {
+    r.second_type = r.trainer_type;
+    r.second_version = r.version;
+    std::snprintf(r.second_name, sizeof r.second_name, "%s", r.trainer_name);
+    std::snprintf(r.second_speech, sizeof r.second_speech, "%s", r.end_speech);
+    r.trainer_type = waiting_.trainer_type;
+    r.version = waiting_.version;
+    std::snprintf(r.trainer_name, sizeof r.trainer_name, "%s", waiting_.trainer_name);
+    std::snprintf(r.end_speech, sizeof r.end_speech, "%s", waiting_.end_speech);
+    r.waited = waiting_.waited;
+    rules_.set_size("double");
+    waiting_ = BattleRequest{};
+  }
+  return request_battle(in, r, ret);
+}
+
 bool World::request_battle(Interpreter& in, const BattleRequest& r, Value* ret) {
+  const BattleRules rules = rules_;
+  rules_ = BattleRules{};
   // pbWildBattleCore / pbTrainerBattleCore skip the battle without an able
   // Pokémon: a win for wild battles, undecided (0) for trainers.
   if (gs_->party.able_count() == 0 || battle_pending()) {
@@ -674,6 +802,9 @@ bool World::request_battle(Interpreter& in, const BattleRequest& r, Value* ret) 
   }
   battle_ = r;
   battle_.from_event = true;
+  battle_.rules = rules;
+  battle_.can_lose |= rules.can_lose;
+  battle_.can_run &= !rules.cannot_run;
   battle_taken_ = false;
   battle_owner_ = &in;
   in.await_message(Interpreter::Await::YesNo);
@@ -682,7 +813,11 @@ bool World::request_battle(Interpreter& in, const BattleRequest& r, Value* ret) 
 
 void World::finish_battle(const BattleRequest& r, int decision) {
   const bool lost = !r.safari && (decision == 2 || decision == 5);
-  if (r.kind == BattleRequest::Kind::Wild) radar_battle_over(r.species, r.level, decision);
+  if (r.kind == BattleRequest::Kind::Wild) {  // Events.onWildBattleEnd, for each of them
+    radar_battle_over(r.species, r.level, decision);
+    for (int i = 0; i < 2; ++i)
+      if (r.more[i]) radar_battle_over(r.more[i], r.more_level[i], decision);
+  }
   if (r.outcome_var > 0) gs_->set_variable(r.outcome_var, decision);
   // pbAfterBattle: bad poison becomes regular poison; a loss that was
   // allowed heals the party.
@@ -691,30 +826,13 @@ void World::finish_battle(const BattleRequest& r, int decision) {
     gs_->party = frontier_party_;
     heal_party();
   }
+  if (gs_->partner.type && !r.frontier) {  // with a partner, everyone rests after each battle
+    heal_party();
+    if (mons_) heal(&gs_->partner.party);
+  }
   if (lost && r.can_lose) heal_party();
+  if (decision == 1 && r.waited) gs_->set_self_switch(current_map(), r.waited, 0, true);
   Interpreter* owner = r.from_event ? battle_owner_ : nullptr;
-  if (decision == 1 && r.next_type) {
-    BattleRequest next = r;
-    next.trainer_type = r.next_type;
-    next.version = r.next_version;
-    std::snprintf(next.trainer_name, sizeof next.trainer_name, "%s", r.next_name);
-    std::snprintf(next.end_speech, sizeof next.end_speech, "%s", r.next_speech);
-    next.next_type = 0;
-    battle_ = next;
-    battle_taken_ = false;
-    return;
-  }
-  if (decision == 1 && r.more[0]) {
-    BattleRequest next = r;
-    next.species = r.more[0];
-    next.level = r.more_level[0];
-    next.more[0] = r.more[1];
-    next.more_level[0] = r.more_level[1];
-    next.more[1] = 0;
-    battle_ = next;
-    battle_taken_ = false;
-    return;
-  }
   battle_ = BattleRequest{};
   battle_taken_ = false;
   battle_owner_ = nullptr;
@@ -869,6 +987,7 @@ bool World::restore_selection() {
 
 void World::start_over() {
   heal_party();
+  gs_->set_switch(141, false);  // SWITCH_TEAMED_WITH_ERIKA_SEWERS
   gs_->menu_disabled = false;
   if (gs_->on_trip())
     show_message(gs_->switch_on(1100) ? "Hey, are you okay over there? Let me take you back to the dock."
@@ -1785,10 +1904,9 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
                      : t == symbol_hash("GoodRod") ? kEncGoodRod : t == symbol_hash("SuperRod") ? kEncSuperRod : -1;
       WildEncounter e;
       if (type < 0 || !encounters_.choose(type, c, &e)) return true;  // false
-      BattleRequest r;
-      r.kind = BattleRequest::Kind::Wild;
-      r.species = e.species;
-      r.level = e.level;
+      add_second_wild(type, c, &e);
+      const BattleRequest r = wild_request(e);
+      rules_ = r.rules;
       return request_battle(in, r, ret);
     }
     case Native::RockSmashItem: {
@@ -1880,19 +1998,26 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       r.trainer_type = static_cast<uint32_t>(num(0, 0));
       std::snprintf(r.trainer_name, sizeof r.trainer_name, "%s", arg(1).kind == Value::Str ? arg(1).s : "");
       if (arg(2).kind == Value::Str) std::snprintf(r.end_speech, sizeof r.end_speech, "%s", arg(2).s);
-      if (arg(3).truthy()) set_status("double battles are fought as single battles (D-046)");
+      if (arg(3).truthy()) rules_.set_size("double");
       r.version = num(4, 0);
       r.can_lose = arg(5).truthy();
       r.outcome_var = num(6, 1);
-      return request_battle(in, r, ret);
+      return trainer_battle(in, r, ret);
     }
     case Native::PbWildBattle: case Native::PbWildBattleID: case Native::PbDoubleWildBattle: {
       // pbWildBattle(species, level, outcomeVar, canRun, canLose); the double
-      // version takes two species/level pairs first (fought one at a time is
-      // not upstream: only the first is fought, D-046).
-      const int o = id == Native::PbDoubleWildBattle ? 4 : 2;
-      if (id == Native::PbDoubleWildBattle) set_status("double battles are fought as single battles (D-046)");
+      // version takes two species/level pairs first, and a third at the end
+      // makes it pbTripleWildBattle.
+      const bool pair = id == Native::PbDoubleWildBattle;
+      const int o = pair ? 4 : 2;
       BattleRequest r;
+      for (int i = 0; pair && i < 2; ++i) {
+        const int at = i ? 7 : 2;
+        if (at >= argc) break;
+        r.more[i] = species_from_value(arg(at));
+        r.more_level[i] = num(at + 1, 5);
+      }
+      if (pair) rules_.set_size(argc > 7 ? "triple" : "double");
       r.kind = BattleRequest::Kind::Wild;
       r.species = species_from_value(arg(0));
       r.level = num(1, 5);
@@ -1900,6 +2025,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       r.can_run = o + 1 >= argc || arg(o + 1).truthy();
       r.can_lose = arg(o + 2).truthy();
       if (r.species == 0) {
+        rules_ = BattleRules{};
         set_status("wild battle: species not in this build");
         *ret = Value::of_bool(true);
         return true;
@@ -1907,9 +2033,9 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       return request_battle(in, r, ret);
     }
     case Native::TripleWildBattle: {
-      // pb1v3WildBattle: Mt. Silver's three, fought one after the other (D-046).
-      set_status("triple battles are fought as single battles (D-046)");
+      // pb1v3WildBattle: Mt. Silver's three.
       BattleRequest r;
+      rules_.set_size(gs.partner.type ? "2v3" : "1v3");
       r.kind = BattleRequest::Kind::Wild;
       r.species = species_from_value(arg(0));
       r.level = num(1, 5);
@@ -1922,6 +2048,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       r.can_lose = arg(8).truthy();
       r.no_balls = true;
       if (!r.species) {
+        rules_ = BattleRules{};
         set_status("wild battle: species not in this build");
         *ret = Value::of_bool(true);
         return true;
@@ -1930,8 +2057,8 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
     }
     case Native::PbDoubleTrainerBattle: {
       // (type1, name1, version1, speech1, type2, name2, version2, speech2,
-      // canLose, outcomeVar): fought one after the other (D-046).
-      set_status("double battles are fought as single battles (D-046)");
+      // canLose, outcomeVar)
+      rules_.set_size("double");
       auto text = [&](int i) { return arg(i).kind == Value::Str ? arg(i).s : ""; };
       BattleRequest r;
       r.kind = BattleRequest::Kind::Trainer;
@@ -1939,10 +2066,10 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       r.version = num(2, 0);
       std::snprintf(r.trainer_name, sizeof r.trainer_name, "%s", text(1));
       std::snprintf(r.end_speech, sizeof r.end_speech, "%s", text(3));
-      r.next_type = static_cast<uint32_t>(num(4, 0));
-      r.next_version = num(6, 0);
-      std::snprintf(r.next_name, sizeof r.next_name, "%s", text(5));
-      std::snprintf(r.next_speech, sizeof r.next_speech, "%s", text(7));
+      r.second_type = static_cast<uint32_t>(num(4, 0));
+      r.second_version = num(6, 0);
+      std::snprintf(r.second_name, sizeof r.second_name, "%s", text(5));
+      std::snprintf(r.second_speech, sizeof r.second_speech, "%s", text(7));
       r.can_lose = arg(8).truthy();
       r.outcome_var = num(9, 1);
       return request_battle(in, r, ret);
@@ -2393,11 +2520,30 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       return true;
     case Native::IsPlayerMale: *ret = Value::of_bool(gs.variable(52) == 1); return true;
 
-    // Partners don't join battles and followers don't follow yet.
-    case Native::PbRegisterPartner: case Native::PbAddDependency2: case Native::PbRemoveDependencies:
+    // pbRegisterPartner(type, name, version): they fight along until
+    // pbDeregisterPartner. The app makes their party for the first battle.
+    case Native::PbRegisterPartner:
+      gs.partner = GameState::Partner{};
+      gs.partner.type = static_cast<uint32_t>(num(0, 0));
+      std::snprintf(gs.partner.name, sizeof gs.partner.name, "%s", arg(1).kind == Value::Str ? arg(1).s : "");
+      gs.partner.version = num(2, 0);
+      gs.bicycle = pass_.bicycle = false;  // pbCancelVehicles
+      gs.touch();
+      *ret = Value::of_int(0);
+      return true;
+    case Native::PbDeregisterPartner: case Native::PbRemoveDependencies:
+      gs.partner = GameState::Partner{};
+      *ret = Value::of_int(0);
+      return true;
+    case Native::SetBattleRule:
+      battle_rule(a, argc);
+      *ret = Value::of_int(0);
+      return true;
+
+    // Followers don't follow yet.
+    case Native::PbAddDependency2:
     case Native::PbAddQuest: case Native::GiveJigglypuffScribbles:
-    case Native::PbGlobalLock: case Native::PbGlobalUnlock: case Native::PbDeregisterPartner:
-    case Native::SetBattleRule:  // double battles are fought as single battles (D-046)
+    case Native::PbGlobalLock: case Native::PbGlobalUnlock:
     case Native::FixRivalStarter:  // setRivalStarter has always run in this build
     case Native::ShowStarter: case Native::SetDialogIconOff: case Native::SetDialogIconOn: case Native::SetStarterEasterEgg:
       *ret = Value::of_int(0);

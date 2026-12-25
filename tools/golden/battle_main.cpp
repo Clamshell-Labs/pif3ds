@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <new>
 #include <set>
 #include <string>
 #include <vector>
@@ -45,7 +46,7 @@ int policy_move(Battle& battle, int idx) {
 
 int policy_replacement(Battle& battle, int idx) {
   for (int i = 0; i < battle.party_size(idx); ++i)
-    if (battle.able(battle.party_of(idx)[i]) && !battle.find_battler(i, idx)) return i;
+    if (battle.is_owner(idx, i) && battle.able(battle.party_of(idx)[i]) && !battle.find_battler(i, idx)) return i;
   return -1;
 }
 
@@ -102,12 +103,32 @@ class GoldenPeer : public Peer {
   }
 };
 
+// GoldenPolicy.target
+int policy_target(const Battle& battle, int idx, Target t) {
+  if (target_num_targets(t) != 1 || t == Target::RandomNearFoe) return idx;
+  int can[kMaxBattlers], n = 0;
+  for (const Battler& b : battle.battlers)
+    if (!b.fainted() && battle.move_can_target(idx, b.index, t)) can[n++] = b.index;
+  return n ? can[(battle.turn_count + idx) % n] : idx;
+}
+
+// GoldenPolicy.ball_target
+int ball_target(const Battle& battle) {
+  int foes[kMaxBattlers], n = 0;
+  for (int i = 1; i < kMaxBattlers; i += 2)
+    if (!battle.battlers[i].fainted()) foes[n++] = i;
+  return n ? foes[battle.turn_count % n] : 1;
+}
+
 class RecordingScene : public Scene {
  public:
   std::vector<std::string> log;
   void display(const char* msg) override {
     // Shown by the scene itself upstream, which the oracle doesn't log.
     if (std::strncmp(msg, "It's no good! It's impossible to aim", 36) == 0) return;
+    if (std::strncmp(msg, "It's impossible to aim", 22) == 0) return;
+    // The two sides' send-out lines come in one message.
+    for (const char* end; (end = std::strchr(msg, '\n')); msg = end + 1) log.emplace_back(msg, end);
     log.emplace_back(msg);
   }
   bool display_confirm(const char* msg) override {
@@ -126,16 +147,23 @@ class RecordingScene : public Scene {
   GoldenPeer* peer = nullptr;
   int asked_turn = -1;
   int ball_command = -1;
-  int command_menu(Battle& battle, int idx) override {
-    if (!peer || idx != 0) return 0;
+  std::set<std::pair<int, int>> asked;  // --sides: (round, battler)
+  int command_menu(Battle& battle, int idx, bool first) override {
     const int t = battle.turn_count;
+    if (!battle.single_battle() && asked.insert({t, idx}).second) {
+      if (!first && t % 5 == 3) return -1;
+      const int p = policy_replacement(battle, idx);
+      if ((t + idx) % 6 == 4 && p >= 0 && battle.can_switch(idx, p)) return 2;
+    }
+    if (!peer || idx != 0) return 0;
     if (asked_turn == t) return 0;
-    if (t % 2 == 1 && peer->item(t)) {
+    if (t % 2 == 1 && !peer->items.empty()) {
+      if (!peer->item(t)) return 0;
       asked_turn = t;
       return 1;
     }
     if (peer->bag.empty()) return 0;
-    const Battler& foe = battle.battlers[1];
+    const Battler& foe = battle.battlers[ball_target(battle)];
     if (t % 7 == 6) {
       asked_turn = t;
       return 3;
@@ -146,10 +174,10 @@ class RecordingScene : public Scene {
     }
     return 0;
   }
-  int choose_party_member(Battle& battle, const char*) override { return battle.turn_count % battle.party_count[0]; }
+  int choose_party_member(Battle& battle, const char*) override { return battle.turn_count % battle.team_start[0][1]; }
   int choose(const char*, const char* const*, int n, int cancel) override { return peer ? asked_turn % n : cancel; }
-  bool item_menu(Battle&, int, uint32_t* item, int* target) override {
-    if (peer && !peer->items.empty()) {
+  bool item_menu(Battle& battle, int, uint32_t* item, int* target) override {
+    if (peer && peer->item(battle.turn_count)) {
       if (ball_command == asked_turn) return false;
       ball_command = asked_turn;
       *item = peer->item(asked_turn);
@@ -160,10 +188,14 @@ class RecordingScene : public Scene {
     if (ball_command == asked_turn) return false;
     ball_command = asked_turn;
     *item = peer->ball();
-    *target = 1;
+    *target = ball_target(battle);
     return true;
   }
-  int fight_menu(Battle& battle, int idx) override { return policy_move(battle, idx); }
+  int fight_menu(Battle& battle, int idx) override {
+    if (battle.can_shift(idx) && (battle.turn_count + idx) % 4 == 1) return -3;
+    return policy_move(battle, idx);
+  }
+  int choose_target(Battle& battle, int idx, Target t) override { return policy_target(battle, idx, t); }
   int party_screen(Battle& battle, int idx, bool) override { return policy_replacement(battle, idx); }
   int forget_move(const Pokemon&, int) override { return 0; }
 };
@@ -176,7 +208,9 @@ class PolicyAi : public Ai {
       battle.auto_choose_move(idx);
     } else {
       battle.register_move(idx, i, false);
-      battle.register_target(idx, battle.battlers[idx].direct_opposing(true)->index);
+      Battler& b = battle.battlers[idx];
+      battle.register_target(idx, battle.single_battle() ? b.direct_opposing(true)->index
+                                                         : policy_target(battle, idx, mv::target(b.moves[i], b)));
     }
   }
   int choose_new_enemy(Battle& battle, int idx) override { return policy_replacement(battle, idx); }
@@ -198,7 +232,18 @@ struct Scenario {
   bool ai = false;  // --ai: the foe uses the game's AI
   int skill = 0;
   std::string type_name = "Lass", full_name = "Lass Mimi";
+  // --sides scenarios: places on each side, and where the partner's and the second trainer's teams start
+  int sides[2] = {1, 1}, ally_start = 0, second_start = 0;
+  Trainer partner, second;
 };
+
+// "SKILL|TYPE NAME|FULL NAME"
+void read_trainer(const std::string& l, size_t from, Trainer* t) {
+  const size_t a = l.find('|'), b = l.find('|', a + 1);
+  t->skill = std::atoi(l.c_str() + from);
+  std::snprintf(t->type_name, sizeof t->type_name, "%s", l.substr(a + 1, b - a - 1).c_str());
+  std::snprintf(t->full_name, sizeof t->full_name, "%s", l.substr(b + 1).c_str());
+}
 
 std::vector<std::string> read_lines(const char* path) {
   std::vector<std::string> out;
@@ -272,6 +317,12 @@ std::vector<Scenario> parse(const std::vector<std::string>& lines) {
       cur->skill = std::atoi(l.c_str() + 8);
       cur->type_name = l.substr(a + 1, b - a - 1);
       cur->full_name = l.substr(b + 1);
+    } else if (l.rfind("sides ", 0) == 0) {
+      std::sscanf(l.c_str() + 6, "%d %d %d %d", &cur->sides[0], &cur->sides[1], &cur->ally_start, &cur->second_start);
+    } else if (l.rfind("partner ", 0) == 0) {
+      read_trainer(l, 8, &cur->partner);
+    } else if (l.rfind("second ", 0) == 0) {
+      read_trainer(l, 7, &cur->second);
     } else if (l.rfind("mon ", 0) == 0) {
       cur->mon_lines.push_back(l);
     }
@@ -592,7 +643,8 @@ int brock(const MonData& d, const PackView& pack, int rounds) {
       std::snprintf(foe.full_name, sizeof foe.full_name, "%s %s", t.type_name, t.name);
       foe.skill = t.skill;
       static Battle battle;
-      battle = Battle();
+      battle.~Battle();
+      new (&battle) Battle();
       battle.init(&d, &scene, &ai, player, np, foe_party, nf, "Red", &foe, rng.next() | 1);
       battle.turn_limit = 100;
       ++played;
@@ -662,7 +714,7 @@ int main(int argc, char** argv) {
       ++ruby_errors;
       continue;
     }
-    Pokemon parties[2][kMaxParty];
+    Pokemon parties[2][kMaxSideParty];
     int counts[2] = {0, 0};
     std::string why;
     bool ok = true;
@@ -673,7 +725,7 @@ int main(int argc, char** argv) {
         ok = false;
         break;
       }
-      if (side < 0 || side > 1 || counts[side] >= kMaxParty) {
+      if (side < 0 || side > 1 || counts[side] >= kMaxSideParty) {
         ok = false;
         why = "bad side";
         break;
@@ -696,9 +748,18 @@ int main(int argc, char** argv) {
     foe.skill = sc.skill;
     foe.item_count = static_cast<int>(sc.foe_items.size());
     for (int k = 0; k < foe.item_count; ++k) foe.items[k] = sc.foe_items[static_cast<size_t>(k)];
-    battle = Battle();
-    battle.init(&d, &scene, ai, parties[0], counts[0], parties[1], counts[1], "Red", sc.wild ? nullptr : &foe,
-                sc.seed);
+    battle.~Battle();
+    new (&battle) Battle();
+    const int own = sc.ally_start ? sc.ally_start : counts[0], first = sc.second_start ? sc.second_start : counts[1];
+    battle.init(&d, &scene, ai, parties[0], own, parties[1], first, "Red", sc.wild ? nullptr : &foe, sc.seed);
+    if (sc.ally_start) battle.set_partner(sc.partner, parties[0] + own, counts[0] - own);
+    if (sc.second_start) {
+      Trainer second = sc.second;
+      second.item_count = foe.item_count;
+      for (int k = 0; k < foe.item_count; ++k) second.items[k] = foe.items[foe.item_count - 1 - k];
+      battle.add_opponent(second, parties[1] + first, counts[1] - first);
+    }
+    battle.set_sides(sc.sides[0], sc.sides[1]);
     battle.turn_limit = 100;
     if (sc.weather >= 0) {
       constexpr Weather kKinds[] = {Weather::Sun, Weather::Rain, Weather::Sandstorm, Weather::Hail, Weather::StrongWinds};

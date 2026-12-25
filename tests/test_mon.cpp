@@ -477,6 +477,109 @@ PIF_TEST(world_trainer_battles_wait_for_the_app) {
   PIF_EXPECT_EQ(w.event_running(), false);
 }
 
+// Two trainers who spot the player at once fight together; a partner is
+// registered for the wild pair of the third event (fixture map 3).
+PIF_TEST(world_trainer_pairs_and_partners) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!fixture_data(bytes, pack)) return;
+  using namespace pif::world;
+  static MonData d;
+  PIF_EXPECT_EQ(d.load(pack), true);
+  static ScriptData sd;
+  PIF_EXPECT_EQ(sd.load(pack), true);
+  fixture::DirSource src(std::getenv("PIF_FIXTURE_DIR"));
+  TerrainTable terrain;
+  static GameState gs;
+  static uint8_t mem[World::kMaxSlots * 128 * 1024] alignas(16);
+  static World w;
+  PIF_EXPECT_EQ(w.init(mem, sizeof mem, &src, &terrain, &gs, &sd, &d), true);
+  Rng rng;
+  Pokemon p;
+  PIF_EXPECT_EQ(create_pokemon(d, 2, 10, 1, rng, &p), true);
+  gs.party.add(p);
+  gs.party.add(p);
+  PlayerInput left, a, idle;
+  left.dir = kLeft;
+  a.action = true;
+  PIF_EXPECT_EQ(w.start(3, 2, 2, kLeft), true);
+  BattleRequest r;
+  bool asked = false;
+  for (int i = 0; i < 60 && !asked; ++i) {
+    w.update(i < 30 && w.player().x == 2 ? left : idle);
+    asked = w.take_battle_request(&r);
+  }
+  PIF_EXPECT_EQ(asked, true);
+  PIF_EXPECT_EQ(std::strcmp(r.trainer_name, "Joey"), 0);
+  PIF_EXPECT_EQ(std::strcmp(r.end_speech, "Joey lost!"), 0);
+  PIF_EXPECT_EQ(std::strcmp(r.second_name, "Rocky"), 0);
+  PIF_EXPECT_EQ(std::strcmp(r.second_speech, "Rocky lost!"), 0);
+  PIF_EXPECT_EQ(r.second_type, symbol_hash("LEADER_Rocky"));
+  PIF_EXPECT_EQ(r.second_version, 1);
+  PIF_EXPECT_EQ(r.waited, 1);
+  r.settle(false, 4);
+  PIF_EXPECT_EQ(int(r.rules.mine), 2);
+  PIF_EXPECT_EQ(int(r.rules.foes), 2);
+  w.finish_battle(r, 1);
+  PIF_EXPECT_EQ(gs.self_switch(3, 1, 0), true);  // Joey's event didn't fight, but he is beaten
+
+  // Alone, one Pokémon left: each trainer battles on their own.
+  gs.party.mons[1].hp = 0;
+  gs.set_self_switch(3, 1, 0, false);
+  PIF_EXPECT_EQ(w.start(3, 2, 2, kLeft), true);
+  asked = false;
+  for (int i = 0; i < 60 && !asked; ++i) {
+    w.update(i < 30 && w.player().x == 2 ? left : idle);
+    asked = w.take_battle_request(&r);
+  }
+  PIF_EXPECT_EQ(asked, true);
+  PIF_EXPECT_EQ(r.second_type, 0u);
+  PIF_EXPECT_EQ(r.waited, 0);
+  w.finish_battle(r, 1);
+
+  PIF_EXPECT_EQ(w.start(3, 2, 1, kUp), true);
+  w.update(a);
+  PIF_EXPECT_EQ(w.take_battle_request(&r), true);
+  PIF_EXPECT_EQ(gs.partner.type, symbol_hash("LEADER_Rocky"));
+  PIF_EXPECT_EQ(std::strcmp(gs.partner.name, "Rocky"), 0);
+  PIF_EXPECT_EQ(gs.partner.version, 1);
+  PIF_EXPECT_EQ(r.species, 2u);
+  PIF_EXPECT_EQ(r.more[0], 3u);
+  PIF_EXPECT_EQ(r.more_level[0], 6);
+  PIF_EXPECT_EQ(r.more[1], 0u);
+  PIF_EXPECT_EQ(r.can_run, false);
+  PIF_EXPECT_EQ(r.rules.no_money, true);
+  r.settle(true, 2);
+  PIF_EXPECT_EQ(r.with_partner, true);
+  gs.partner.party.add(p);
+  gs.partner.party.mons[0].hp = 1;
+  w.finish_battle(r, 1);
+  PIF_EXPECT_EQ(gs.party.mons[1].hp, p.stats[kHp]);  // everyone rests after a battle with a partner
+  PIF_EXPECT_EQ(gs.partner.party.mons[0].hp, p.stats[kHp]);
+  w.update(idle);
+  PIF_EXPECT_EQ(gs.partner.type, 0u);
+}
+
+// pbWildBattleCore and pbTrainerBattleCore: who fights beside whom.
+PIF_TEST(world_battle_sizes) {
+  using pif::world::BattleRequest;
+  auto sizes = [](const char* rule, bool partner, int foes, bool trio = false) {
+    BattleRequest r;
+    if (rule) r.rules.set_size(rule);
+    r.rules.trio = trio;
+    r.settle(partner, foes);
+    return r.rules.mine * 100 + r.rules.foes * 10 + r.with_partner;
+  };
+  PIF_EXPECT_EQ(sizes(nullptr, false, 6), 110);
+  PIF_EXPECT_EQ(sizes(nullptr, true, 1), 110);  // one foe is left to the player
+  PIF_EXPECT_EQ(sizes(nullptr, true, 2), 221);
+  PIF_EXPECT_EQ(sizes("double", true, 1), 221);
+  PIF_EXPECT_EQ(sizes("triple", false, 3), 330);
+  PIF_EXPECT_EQ(sizes("2v3", true, 3), 231);
+  PIF_EXPECT_EQ(sizes("double", false, 3, true), 130);  // Giovanni's birds
+  PIF_EXPECT_EQ(sizes("single", true, 3), 110);
+}
+
 // pbEnterNPCName: the event waits for the app's keyboard; the typed text
 // becomes the call's result (here stored in variable 12, the rival's name).
 PIF_TEST(world_text_entry_waits_for_the_app) {

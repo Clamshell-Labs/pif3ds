@@ -436,6 +436,7 @@ void World::step_encounter() {
   const EncounterContext c = encounter_context();
   WildEncounter e;
   if (encounters_.on_step_taken(c, &e)) {
+    add_second_wild(encounters_.encounter_type(c), c, &e);
     wild_ = e;
     wild_pending_ = true;
   }

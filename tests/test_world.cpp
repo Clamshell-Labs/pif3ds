@@ -1127,18 +1127,17 @@ PIF_TEST(world_day_care_and_double_trainers) {
   PIF_EXPECT_EQ(h.gs->party.count, 2);
   PIF_EXPECT_EQ(h.gs->daycare[0].mon.exists(), false);
 
-  // The second trainer of a pair is fought right after beating the first.
+  // pbDoubleTrainerBattle: both at once.
   const Value pair[8] = {Value::of_int(11), Value::of_str("Ann"), Value::of_int(0), Value::of_str("a"),
                          Value::of_int(22), Value::of_str("Ben"), Value::of_int(3), Value::of_str("b")};
   h.world.call_native(Native::PbDoubleTrainerBattle, in, pair, 8, &ret);
   pif::world::BattleRequest r;
   PIF_EXPECT_EQ(h.world.take_battle_request(&r), true);
   PIF_EXPECT_EQ(std::strcmp(r.trainer_name, "Ann"), 0);
-  h.world.finish_battle(r, 1);
-  PIF_EXPECT_EQ(h.world.take_battle_request(&r), true);
-  PIF_EXPECT_EQ(std::strcmp(r.trainer_name, "Ben"), 0);
-  PIF_EXPECT_EQ(r.trainer_type, 22u);
-  PIF_EXPECT_EQ(r.version, 3);
+  PIF_EXPECT_EQ(std::strcmp(r.second_name, "Ben"), 0);
+  PIF_EXPECT_EQ(r.second_type, 22u);
+  PIF_EXPECT_EQ(r.second_version, 3);
+  PIF_EXPECT_EQ(int(r.rules.mine), 2);
   h.world.finish_battle(r, 1);
   PIF_EXPECT_EQ(h.world.take_battle_request(&r), false);
 }

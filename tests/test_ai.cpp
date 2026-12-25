@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #include <vector>
 
 #include "battle/ai.h"
@@ -48,7 +49,7 @@ class QuietScene : public battle::Scene {
   bool display_confirm(const char*) override { return true; }
   void hp_changed(const battle::Battler&, int, bool) override {}
   void ability_splash(const battle::Battler&) override {}
-  int command_menu(battle::Battle&, int) override { return 0; }
+  int command_menu(battle::Battle&, int, bool) override { return 0; }
   int fight_menu(battle::Battle& b, int idx) override {
     for (int i = 0; i < b.battlers[idx].move_count; ++i)
       if (b.can_choose_move(idx, i, false)) return i;
@@ -131,7 +132,8 @@ PIF_TEST(ai_scores_moves_and_finishes_battles) {
   std::snprintf(tr.full_name, sizeof tr.full_name, "Gym Leader Rocky");
   tr.skill = t.skill;
   static battle::Battle b;
-  b = battle::Battle();
+  b.~Battle();
+  new (&b) battle::Battle();
   b.init(&d, &scene, &ai, player, 1, foe, nf, "Red", &tr, 7);
   b.battlers[1].initialize(&foe[0], 0);
   b.battlers[0].initialize(&player[0], 0);
@@ -142,7 +144,8 @@ PIF_TEST(ai_scores_moves_and_finishes_battles) {
   const int tackle = battle::TrainerAi::move_score(b, rocko.moves[1], rocko, b.battlers[0], battle::kSkillBest);
   PIF_EXPECT_EQ(rock > tackle, true);
   // A whole battle against the AI ends (win, loss or the turn limit).
-  b = battle::Battle();
+  b.~Battle();
+  new (&b) battle::Battle();
   b.init(&d, &scene, &ai, player, 1, foe, nf, "Red", &tr, 7);
   b.turn_limit = 100;
   const int result = b.start();
@@ -207,7 +210,8 @@ PIF_TEST(held_items_work_in_battle) {
   QuietScene scene;
   battle::TrainerAi ai;
   static battle::Battle b;
-  b = battle::Battle();
+  b.~Battle();
+  new (&b) battle::Battle();
   b.init(&d, &scene, &ai, player, 2, foe, 1, "Red", nullptr, 7);
   battle::Battler& m = b.battlers[0];
   m.initialize(&player[0], 0);
@@ -237,7 +241,8 @@ PIF_TEST(held_items_work_in_battle) {
   player[0].hp = player[0].stats[kHp];
   player[0].item = d.item_number(leftovers);
   const uint32_t before = player[1].exp;
-  b = battle::Battle();
+  b.~Battle();
+  new (&b) battle::Battle();
   b.init(&d, &scene, &ai, player, 2, foe, 1, "Red", nullptr, 7);
   b.exp_gain_forced = true;
   b.turn_limit = 100;
@@ -263,7 +268,8 @@ PIF_TEST(abilities_that_change_a_battlers_looks_and_stats) {
   QuietScene scene;
   battle::TrainerAi ai;
   static battle::Battle b;
-  b = battle::Battle();
+  b.~Battle();
+  new (&b) battle::Battle();
   b.init(&d, &scene, &ai, mine, 2, &foe, 1, "Red", nullptr, 7);
   b.battlers[1].initialize(&foe, 0);
   battle::Battler& me = b.battlers[0];

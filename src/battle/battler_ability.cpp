@@ -72,6 +72,8 @@ void Battler::shields_down(int new_hp) {
   if (head == from) head = to;
   else if (head == to) head = from;
   mon::evolve(data, pokemon, head ? static_cast<uint32_t>(body) * static_cast<uint32_t>(data.nb_pokemon()) + head : body);
+  mon::Species s;
+  if (mon::compose(data, pokemon->body, pokemon->head, &s)) weight_ = battle->species_weight(s);
   battle->set_seen(*this);
   battle->scene->refresh();
   battle->displayf(core ? "{1} changed to the Core Form!" : "{1} changed to the Meteor Form!", this_name());
@@ -99,6 +101,7 @@ void Battler::abilities_on_switch_out() {
 
 // pbAbilitiesOnFainting: AbilityChangeOnBattlerFainting (Power of Alchemy,
 // Receiver) and AbilityOnBattlerFainting (Soul-Heart) are not in scope.
+// (Receiver, Power of Alchemy and Soul-Heart belong to no Pokémon in the game.)
 void Battler::abilities_on_fainting() {}
 
 // pbAbilitiesOnDamageTaken: AbilityOnHPDroppedBelowHalf (Emergency Exit,
@@ -110,6 +113,7 @@ bool Battler::abilities_on_damage_taken(int old_hp, int new_hp) {
   if (ability != "EMERGENCYEXIT"_h && ability != "WIMPOUT"_h) return false;
   if (effects[SkyDrop] >= 0) return false;
   if (battle->wild_battle()) {
+    if (opposes() && battle->side_battler_count(index) > 1) return false;
     if (!battle->can_run(index)) return false;
     battle->show_ability_splash(*this);
     battle->hide_ability_splash(*this);

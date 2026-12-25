@@ -651,20 +651,76 @@ battle::Weather battle_weather(world::Weather w) {
 }
 }  // namespace
 
-bool Overworld::start_battle(const world::BattleRequest& r) {
-  static mon::Pokemon foe[mon::kPartySize];
-  int n = 0;
+// One of the wild Pokémon of a battle (pbGenerateWildPokemon): owned by the
+// player from the start (Pokemon.new).
+bool Overworld::make_wild(uint32_t species, int level, mon::Pokemon* out) {
+  if (!mon::create_pokemon(mons_, species, level, state_.trainer_id, state_.mon_rng, out)) return false;
+  const mon::Pokemon* lead = state_.party.first() >= 0 ? &state_.party.mons[state_.party.first()] : nullptr;
+  mon::give_wild_item(mons_, lead && mons_.ability_hash(lead->ability) == symbol_hash("COMPOUNDEYES"), state_.mon_rng, out);
+  if (world_.hidden_ability_map()) mon::random_ability(mons_, out, state_.mon_rng);
+  return true;
+}
+
+// Settings::RIVAL_NAMES: the rival's name is in variable 12 once chosen.
+void Overworld::name_trainer(battle::Trainer* out, uint32_t type, const char* name, const char* type_name) const {
+  if (type == symbol_hash("RIVAL1") || type == symbol_hash("RIVAL2") || type == symbol_hash("CHAMPION"))
+    if (const char* v = state_.variable_str(12)) name = v;
+  std::snprintf(out->name, sizeof out->name, "%s", name);
+  std::snprintf(out->type_name, sizeof out->type_name, "%s", type_name);
+  std::snprintf(out->full_name, sizeof out->full_name, "%s %s", type_name, name);
+}
+
+void Overworld::equip_trainer(const mon::TrainerInfo& t, const char* end_speech, battle::Trainer* out) {
+  char speech[battle::kMsgBytes];
+  world::expand_message(end_speech[0] ? end_speech : t.lose_text, speech, sizeof speech, state_);
+  std::snprintf(out->lose_text, sizeof out->lose_text, "%s", speech);
+  out->skill = t.skill;
+  out->base_money = t.base_money;
+  out->item_count = std::min(t.item_count, battle::kMaxFoeItems);
+  for (int i = 0; i < out->item_count; ++i) out->items[i] = t.item(i);
+}
+
+// The partner's side: an NPCTrainer of that name and type, without items. The
+// party is made once, for their first battle.
+bool Overworld::ready_partner(battle::Trainer* out) {
+  world::GameState::Partner& p = state_.partner;
+  if (!p.type) return false;
+  mon::TrainerInfo t;
+  if (!trainers_.find(p.type, p.name, p.version, &t)) {
+    world_.set_status("partner %s (version %d) is not in data.pak", p.name, p.version);
+    return false;
+  }
+  if (p.party.count == 0)
+    p.party.count = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng,
+                                             p.party.mons);
+  if (p.party.able_count() == 0) return false;
+  *out = battle::Trainer{};
+  name_trainer(out, p.type, t.name, t.type_name);
+  out->skill = t.skill;
+  return true;
+}
+
+bool Overworld::start_battle(const world::BattleRequest& request) {
+  static mon::Pokemon foe[mon::kPartySize], foe2[mon::kPartySize];
+  world::BattleRequest r = request;
+  int n = 0, n2 = 0;
   battle::BattleSetup s;
   if (r.kind == world::BattleRequest::Kind::Wild) {
-    // pbGenerateWildPokemon: owned by the player from the start (Pokemon.new).
-    if (mon::create_pokemon(mons_, r.species, r.level, state_.trainer_id, state_.mon_rng, &foe[0])) {
+    if (make_wild(r.species, r.level, &foe[0])) {
       n = 1;
-      const mon::Pokemon* lead = state_.party.first() >= 0 ? &state_.party.mons[state_.party.first()] : nullptr;
-      mon::give_wild_item(mons_, lead && mons_.ability_hash(lead->ability) == symbol_hash("COMPOUNDEYES"), state_.mon_rng,
-                          &foe[0]);
-      if (world_.hidden_ability_map()) mon::random_ability(mons_, &foe[0], state_.mon_rng);
       if (r.shiny) foe[0].shiny = 1;
       if (r.roamer >= 0) world_.start_roamer_battle(r.roamer, foe[0], &foe[0]);
+    }
+    for (int i = 0; i < 2 && n > 0; ++i)
+      if (r.more[i] && make_wild(r.more[i], r.more_level[i], &foe[n])) ++n;
+    for (int i = 0; i < n; ++i) {  // setPokemonMoves, and an ability of their own
+      for (int m = 0; i < 2 && r.rules.moves[i][0] && m < mon::kMaxMoves; ++m) {
+        mon::MoveInfo mi;
+        foe[i].moves[m] = r.rules.moves[i][m] ? mons_.move_by_hash(r.rules.moves[i][m]) : mon::kNone16;
+        foe[i].pp_ups[m] = 0;
+        foe[i].pp[m] = foe[i].moves[m] != mon::kNone16 && mons_.move(foe[i].moves[m], &mi) ? static_cast<uint8_t>(mi.pp) : 0;
+      }
+      if (r.rules.ability) foe[i].ability = mons_.ability_by_hash(r.rules.ability);
     }
   } else {
     mon::TrainerInfo t;
@@ -695,27 +751,28 @@ bool Overworld::start_battle(const world::BattleRequest& r) {
                                    r.force_level);
     }
     foe_trainer_ = battle::Trainer{};
-    // Settings::RIVAL_NAMES: the rival's name is in variable 12 once chosen.
-    const char* name = t.name;
-    if (r.trainer_type == symbol_hash("RIVAL1") || r.trainer_type == symbol_hash("RIVAL2") ||
-        r.trainer_type == symbol_hash("CHAMPION"))
-      if (const char* v = state_.variable_str(12)) name = v;
-    std::snprintf(foe_trainer_.name, sizeof foe_trainer_.name, "%s", name);
-    std::snprintf(foe_trainer_.type_name, sizeof foe_trainer_.type_name, "%s", t.type_name);
-    std::snprintf(foe_trainer_.full_name, sizeof foe_trainer_.full_name, "%s %s", t.type_name, name);
-    char speech[battle::kMsgBytes];
-    world::expand_message(r.end_speech[0] ? r.end_speech : t.lose_text, speech, sizeof speech, state_);
-    std::snprintf(foe_trainer_.lose_text, sizeof foe_trainer_.lose_text, "%s", speech);
-    foe_trainer_.skill = t.skill;
-    foe_trainer_.base_money = t.base_money;
+    name_trainer(&foe_trainer_, r.trainer_type, t.name, t.type_name);
+    equip_trainer(t, r.end_speech, &foe_trainer_);
     if (r.team) {  // League rematches: 2, 4 or 6 Full Restores
       foe_trainer_.item_count = r.full_restores;
       for (int i = 0; i < r.full_restores; ++i) foe_trainer_.items[i] = symbol_hash("FULLRESTORE");
-    } else {
-      foe_trainer_.item_count = std::min(t.item_count, battle::kMaxFoeItems);
-      for (int i = 0; i < foe_trainer_.item_count; ++i) foe_trainer_.items[i] = t.item(i);
     }
     s.trainer = &foe_trainer_;
+    if (r.second_type) {
+      if (!trainers_.find(r.second_type, r.second_name, r.second_version, &t)) {
+        world_.set_status("trainer %s (version %d) is not in data.pak", r.second_name, r.second_version);
+        return false;
+      }
+      n2 = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng, foe2);
+      foe_trainer2_ = battle::Trainer{};
+      name_trainer(&foe_trainer2_, r.second_type, t.name, t.type_name);
+      equip_trainer(t, r.second_speech, &foe_trainer2_);
+      if (n2 > 0) {
+        s.trainer2 = &foe_trainer2_;
+        s.foe2 = foe2;
+        s.foe2_count = n2;
+      }
+    }
   }
   if (n == 0) {
     world_.set_status("battle: no Pok\xC3\xA9mon in scope for this opponent");
@@ -744,6 +801,16 @@ bool Overworld::start_battle(const world::BattleRequest& r) {
   if (safari) s.safari_balls = state_.safari_balls;
   s.foe = foe;
   s.foe_count = n;
+  r.settle(ready_partner(&partner_), n + n2);
+  s.mine_size = r.rules.mine;
+  s.foe_size = r.rules.foes;
+  s.money_gain = !r.rules.no_money;
+  s.exp_gain = !r.rules.no_exp;
+  if (r.with_partner) {
+    s.partner = &partner_;
+    s.partner_party = state_.partner.party.mons;
+    s.partner_count = state_.partner.party.count;
+  }
   session_.animations = options_.battle_effects != 0;
   if (!session_.begin(s)) {
     world_.set_status("battle: could not start the battle thread");
@@ -1034,13 +1101,7 @@ void Overworld::update(uint32_t down, uint32_t held) {
   }
   world::WildEncounter wild;
   if (world_.take_wild_encounter(&wild) && state_.party.able_count() > 0) {
-    world::BattleRequest r;
-    r.kind = world::BattleRequest::Kind::Wild;
-    r.species = wild.species;
-    r.level = wild.level;
-    r.roamer = wild.roamer;
-    r.shiny = wild.shiny;
-    if (start_battle(r)) return;
+    if (start_battle(world::World::wild_request(wild))) return;
   }
   world::BattleRequest req;
   if (world_.take_battle_request(&req)) {

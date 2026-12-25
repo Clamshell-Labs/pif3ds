@@ -1,7 +1,7 @@
 // PokeBattle_Battle: 002_PokeBattle_Battle, 003_Battle_StartAndEnd,
 // 005_Battle_Action_AttacksPriority, 006_Battle_Action_Switching,
 // 010_Battle_Phase_Command, 011_Battle_Phase_Attack and
-// 012_Battle_Phase_EndOfRound, for single battles.
+// 012_Battle_Phase_EndOfRound. Who stands where is in battle_sides.cpp.
 #include "battle/items.h"
 #include "battle/battle.h"
 #include "battle/move.h"
@@ -177,8 +177,8 @@ bool Battle::can_run(int idx) {
   if (b.effects[Trapping] > 0 || b.effects[MeanLook] >= 0 || b.effects[Ingrain] ||
       field_effects[FairyLock] > 0)
     return false;
-  Battler& o = battlers[idx ^ 1];
-  if (!o.fainted() && o.ability_active() && ability_trapping_target(o, b)) return false;
+  for (Battler& o : battlers)
+    if (!o.fainted() && o.opposes(idx) && o.ability_active() && ability_trapping_target(o, b)) return false;
   return true;
 }
 
@@ -186,7 +186,7 @@ bool Battle::can_run(int idx) {
 int Battle::replacement_index(int idx, bool random_pick) {
   if (!random_pick) return switch_in_between(idx, true);
   if (!can_switch(idx)) return -1;
-  int choices_[kMaxParty];
+  int choices_[kMaxSideParty];
   int n = 0;
   for (int i = 0; i < party_size(idx); ++i)
     if (can_switch_lax(idx, i)) choices_[n++] = i;
@@ -202,24 +202,27 @@ void Battle::init(const MonData* d, Scene* sc, Ai* a, Pokemon* party1, int n1, P
   scene = sc;
   ai = a;
   rng.state = seed ? seed : 0x2545F491u;
-  party[0] = party1;
-  party[1] = party2;
-  party_count[0] = n1;
-  party_count[1] = n2;
-  for (int s = 0; s < 2; ++s)
-    for (int i = 0; i < kMaxParty; ++i) {
+  for (int s = 0; s < 2; ++s) {
+    party[s] = SideParty();
+    party_count[s] = team_count[s] = 0;
+    side_size[s] = 1;
+    for (int i = 0; i < kMaxSideParty; ++i) {
       party_order[s][i] = i;
       used_in_battle[s][i] = false;
-      initial_items[s][i] = i < party_count[s] ? data->item_hash(party[s][i].item) : 0;
+      initial_items[s][i] = 0;
       recycle_items[s][i] = 0;
       belch[s][i] = false;
     }
-  wild = foe == nullptr;
-  if (foe) {
-    opponent = *foe;
-    foe_item_count = foe->item_count;
-    for (int i = 0; i < foe_item_count; ++i) foe_items[i] = foe->items[i];
   }
+  for (int& n : foe_item_count) n = 0;
+  battlers.reset();
+  choices.reset();
+  add_team(0, party1, n1);
+  wild = foe == nullptr;
+  if (foe)
+    add_opponent(*foe, party2, n2);
+  else
+    add_team(1, party2, n2);
   std::snprintf(player_name, sizeof(player_name), "%s", player);
   std::memset(pos_effects, 0, sizeof(pos_effects));
   for (auto& p : pos_effects) {
@@ -283,9 +286,9 @@ int Battle::able_count(int idx) const {
 }
 
 Battler* Battle::find_battler(int idx_party, int idx_other) {
-  Battler& b = battlers[idx_other & 1];
-  if (b.fainted()) return nullptr;
-  return b.pokemon_index == idx_party ? &b : nullptr;
+  for (Battler& b : battlers)
+    if (!b.fainted() && !b.opposes(idx_other) && b.pokemon_index == idx_party) return &b;
+  return nullptr;
 }
 
 const char* Battle::this_ex(int idx, int idx_party) {
@@ -295,10 +298,17 @@ const char* Battle::this_ex(int idx, int idx_party) {
     format(out, kMsgBytes, trainer_battle() ? "The opposing {1}" : "The wild {1}", nm);
     return out;
   }
+  if (!owned_by_player(idx)) {
+    format(out, kMsgBytes, "The ally {1}", nm);
+    return out;
+  }
   return nm;
 }
 
-const char* Battle::owner_name(int idx) const { return opposes(idx) ? opponent.full_name : player_name; }
+const char* Battle::owner_name(int idx) const {
+  const Trainer* t = owner(idx);
+  return t ? t->full_name : player_name;
+}
 
 Weather Battle::pb_weather() const {
   for (const Battler& b : battlers)
@@ -376,50 +386,87 @@ Battler* Battle::check_global_ability(uint32_t h) {
 }
 
 Battler* Battle::check_opposing_ability(uint32_t h, int idx) {
-  Battler& b = battlers[idx ^ 1];
-  if (!b.fainted() && b.has_active_ability(h)) return &b;
+  for (Battler& b : battlers)
+    if (!b.fainted() && b.opposes(idx) && b.has_active_ability(h)) return &b;
   return nullptr;
 }
 
 // --- start and end -----------------------------------------------------------
 
 int Battle::start() {
-  // pbSetUpSides: the first able Pokémon of each side.
+  ensure_participants();
+  // pbSetUpSides: every wild Pokémon, and each trainer's first able ones.
+  int sent[2][kMaxTeams][3] = {}, counts[2][kMaxTeams] = {};
   for (int side = 0; side < 2; ++side) {
-    for (int i = 0; i < party_count[side]; ++i) {
-      if (!able(party[side][i])) continue;
-      clear_choice(side);
-      battlers[side].initialize(&party[side][i], i);
-      if (wild && side == 1) {
-        set_seen(battlers[side]);  // it is there from the start: send_out never runs for it
+    int number = 0;
+    for (int team = 0; team < team_count[side]; ++team) {
+      int required = 0;
+      for (int i = 0; i < side_size[side]; ++i) required += owner_index(i * 2 + side) == team;
+      for (int i = team_start[side][team]; i < team_start[side][team + 1] && counts[side][team] < required; ++i) {
+        if (!able(party[side][i])) continue;
+        const int idx = 2 * number++ + side;
+        clear_choice(idx);
+        battlers[idx].present = true;
+        battlers[idx].initialize(&party[side][i], i);
         used_in_battle[side][i] = true;
+        // A wild one is there from the start: send_out never runs for it.
+        if (wild && side == 1) set_seen(battlers[idx]);
+        sent[side][team][counts[side][team]++] = idx;
       }
-      break;
     }
   }
   scene->start_battle(*this);
-  // pbStartBattleSendOut
-  char buf[kMsgBytes];
-  if (wild) {
-    format(buf, sizeof(buf), "Oh! A wild {1} appeared!", mon_name(party[1][0]));
-    display(buf);
-  } else {
-    format(buf, sizeof(buf), "You are challenged by {1}!", opponent.full_name);
-    display(buf);
-  }
-  for (int side : {1, 0}) {
-    if (side == 1 && wild) continue;
-    if (side == 1)
-      format(buf, sizeof(buf), "{1} sent out {2}!", opponent.full_name, battlers[1].name);
-    else
-      format(buf, sizeof(buf), "Go! {1}!", battlers[0].name);
-    display(buf);
-    send_out(side, true);
-  }
+  start_battle_send_out(sent, counts);
   announce_weather();
   on_active_all();
   battle_loop();
   return decision;
+}
+
+// pbStartBattleSendOut
+void Battle::start_battle_send_out(const int (&sent)[2][kMaxTeams][3], const int (&counts)[2][kMaxTeams]) {
+  if (wild) {
+    static const char* const kAppeared[] = {"Oh! A wild {1} appeared!", "Oh! A wild {1} and {2} appeared!",
+                                            "Oh! A wild {1}, {2} and {3} appeared!"};
+    const int n = party_count[1] < 3 ? party_count[1] : 3;
+    displayf(kAppeared[n - 1], mon_name(party[1][0]), n > 1 ? mon_name(party[1][1]) : nullptr,
+             n > 2 ? mon_name(party[1][2]) : nullptr);
+  } else {
+    static const char* const kChallenged[] = {"You are challenged by {1}!", "You are challenged by {1} and {2}!",
+                                              "You are challenged by {1}, {2} and {3}!"};
+    displayf(kChallenged[team_count[1] - 1], opponents[0].full_name, opponents[1].full_name, opponents[2].full_name);
+  }
+  for (int side : {1, 0}) {
+    if (side == 1 && wild) continue;
+    char msg[kMsgBytes * 2] = {};
+    int used = 0;
+    // The other trainers' lines come first and the player's last.
+    const auto line = [&](int team) {
+      static const char* const kSent[] = {"{1} sent out {2}!", "{1} sent out {2} and {3}!",
+                                          "{1} sent out {2}, {3} and {4}!"};
+      static const char* const kGo[] = {"Go! {1}!", "Go! {1} and {2}!", "Go! {1}, {2} and {3}!"};
+      const int n = counts[side][team];
+      if (n == 0) return;
+      const char* names[3] = {};
+      for (int i = 0; i < n; ++i) names[i] = battlers[sent[side][team][i]].name;
+      if (used > 0) msg[used++] = '\n';
+      char* out = msg + used;
+      const int room = static_cast<int>(sizeof(msg)) - used - 1;
+      if (side == 0 && team == 0)
+        format(out, room, kGo[n - 1], names[0], names[1], names[2]);
+      else
+        format(out, room, kSent[n - 1], side == 1 ? opponents[team].full_name : partner.full_name, names[0], names[1],
+               names[2]);
+      used += static_cast<int>(std::strlen(out));
+    };
+    for (int team = side == 0 ? 1 : 0; team < team_count[side]; ++team) line(team);
+    if (side == 0) line(0);
+    if (used > 0) display(msg);
+    for (int team = side == 0 ? 1 : 0; team < team_count[side]; ++team)
+      for (int i = 0; i < counts[side][team]; ++i) send_out(sent[side][team][i], true);
+    if (side == 0)
+      for (int i = 0; i < counts[0][0]; ++i) send_out(sent[0][0][i], true);
+  }
 }
 
 // The overworld's weather goes on in the battle (no terrain does).
@@ -465,8 +512,14 @@ void Battle::end_of_battle() {
     case 1:
       if (trainer_battle()) {
         scene->trainer_battle_success();
-        displayf("You defeated {1}!", opponent.full_name);
-        display(opponent.lose_text[0] ? opponent.lose_text : "...");
+        static const char* const kDefeated[] = {"You defeated {1}!", "You defeated {1} and {2}!",
+                                                "You defeated {1}, {2} and {3}!"};
+        displayf(kDefeated[team_count[1] - 1], opponents[0].full_name, opponents[1].full_name,
+                 opponents[2].full_name);
+        for (int i = 0; i < team_count[1]; ++i) {
+          scene->show_opponent(i);
+          display(opponents[i].lose_text[0] ? opponents[i].lose_text : "...");
+        }
       }
       if (decision != 4) gain_money();
       break;
@@ -474,11 +527,17 @@ void Battle::end_of_battle() {
     case 5:
       if (internal_battle) {
         display("You have no more Pokémon that can fight!");
-        if (trainer_battle()) displayf("You lost against {1}!", opponent.full_name);
+        static const char* const kLost[] = {"You lost against {1}!", "You lost against {1} and {2}!",
+                                            "You lost against {1}, {2} and {3}!"};
+        if (trainer_battle())
+          displayf(kLost[team_count[1] - 1], opponents[0].full_name, opponents[1].full_name, opponents[2].full_name);
         lose_money();
         if (!can_lose) display("You blacked out!");
       } else if (decision == 2 && trainer_battle()) {
-        display(opponent.win_text[0] ? opponent.win_text : "...");
+        for (int i = 0; i < team_count[1]; ++i) {
+          scene->show_opponent(i);
+          display(opponents[i].win_text[0] ? opponents[i].win_text : "...");
+        }
       }
       break;
     default:
@@ -495,19 +554,25 @@ void Battle::end_of_battle() {
 
 constexpr int32_t kMaxMoney = 999999;  // Settings::MAX_MONEY
 
-int Battle::max_level_in_team(int side) const {
+int Battle::max_level_in_team(int side, int team) const {
   int ret = 1;
-  for (int i = 0; i < party_count[side]; ++i)
+  for (int i = team_start[side][team]; i < team_start[side][team + 1]; ++i)
     if (party[side][i].exists() && party[side][i].level > ret) ret = party[side][i].level;
   return ret;
+}
+
+int64_t Battle::prize_money() const {
+  int64_t prize = 0;
+  for (int i = 0; i < team_count[1]; ++i) prize += static_cast<int64_t>(max_level_in_team(1, i)) * opponents[i].base_money;
+  if (field_effects[AmuletCoin]) prize *= 2;
+  if (field_effects[HappyHour]) prize *= 2;
+  return prize;
 }
 
 void Battle::gain_money() {
   if (!internal_battle || !money_gain || !money) return;
   if (trainer_battle()) {
-    int64_t prize = static_cast<int64_t>(max_level_in_team(1)) * opponent.base_money;
-    if (field_effects[AmuletCoin]) prize *= 2;
-    if (field_effects[HappyHour]) prize *= 2;
+    const int64_t prize = prize_money();
     const int32_t old = *money;
     *money = static_cast<int32_t>(old + prize > kMaxMoney ? kMaxMoney : old + prize);
     if (*money > old) {
@@ -534,7 +599,8 @@ void Battle::lose_money() {
   if (!internal_battle || !money_gain || !money) return;
   static const int kMultiplier[] = {8, 16, 24, 36, 48, 64, 80, 100, 120};
   const int i = badge_count < 8 ? badge_count : 8;
-  int32_t lost = max_level_in_team(0) * kMultiplier[i];
+  int32_t lost = max_level_in_team(0, 0) *  // the player's own, not the partner's
+                  kMultiplier[i];
   if (lost > *money) lost = *money;
   *money -= lost;
   if (lost > 0) {
@@ -560,16 +626,19 @@ void Battle::calculate_priority(bool full, int only) {
   bool rearrange = false;
   if (full) {
     priority_trick_room_ = field_effects[TrickRoom] > 0;
-    int order[kMaxBattlers] = {0, 1};
-    for (int i = 0; i < kMaxBattlers - 1; ++i) {
-      const int r = i + random(kMaxBattlers - i);
+    const int slots = battler_slots();
+    int order[kMaxBattlers];
+    for (int i = 0; i < slots; ++i) order[i] = i;
+    for (int i = 0; i < slots - 1; ++i) {
+      const int r = i + random(slots - i);
       const int t = order[i];
       order[i] = order[r];
       order[r] = t;
     }
     priority_count_ = 0;
-    for (int i = 0; i < kMaxBattlers; ++i) {
+    for (int i = 0; i < slots; ++i) {
       Battler& b = battlers[i];
+      if (!b.present) continue;
       PriorityEntry e{&b, b.pb_speed(), 0, 0, order[i]};
       if (choices[i].kind == Choice::UseMove || choices[i].kind == Choice::Shift) {
         if (choices[i].kind == Choice::UseMove) {
@@ -611,23 +680,23 @@ void Battle::calculate_priority(bool full, int only) {
       if (e.speed != old) rearrange = true;
     }
   }
-  if (rearrange && priority_count_ == 2) {
-    const PriorityEntry& a = priority_[0];
-    const PriorityEntry& b = priority_[1];
-    int cmp;  // < 0: a first
-    if (a.pri != b.pri)
-      cmp = b.pri - a.pri;
-    else if (a.sub_pri != b.sub_pri)
-      cmp = b.sub_pri - a.sub_pri;
-    else if (priority_trick_room_)
-      cmp = a.speed == b.speed ? b.random - a.random : a.speed - b.speed;
-    else
-      cmp = a.speed == b.speed ? b.random - a.random : b.speed - a.speed;
-    if (cmp > 0) {
-      const PriorityEntry t = priority_[0];
-      priority_[0] = priority_[1];
-      priority_[1] = t;
+  if (rearrange) sort_priority(priority_, priority_count_, false);
+}
+
+void Battle::sort_priority(PriorityEntry* list, int n, bool only_speed) const {
+  const auto before = [&](const PriorityEntry& a, const PriorityEntry& b) {
+    if (!only_speed) {
+      if (a.pri != b.pri) return a.pri > b.pri;
+      if (a.sub_pri != b.sub_pri) return a.sub_pri > b.sub_pri;
     }
+    if (a.speed == b.speed) return a.random > b.random;
+    return !only_speed && priority_trick_room_ ? a.speed < b.speed : a.speed > b.speed;
+  };
+  for (int i = 1; i < n; ++i) {
+    const PriorityEntry e = list[i];
+    int k = i;
+    for (; k > 0 && before(e, list[k - 1]); --k) list[k] = list[k - 1];
+    list[k] = e;
   }
 }
 
@@ -636,16 +705,7 @@ int Battle::priority(Battler** out, bool only_speed_sort) {
   if (only_speed_sort) {
     PriorityEntry tmp[kMaxBattlers];
     for (int i = 0; i < priority_count_; ++i) tmp[i] = priority_[i];
-    if (priority_count_ == 2) {
-      const PriorityEntry& a = tmp[0];
-      const PriorityEntry& b = tmp[1];
-      const int cmp = a.speed == b.speed ? b.random - a.random : b.speed - a.speed;
-      if (cmp > 0) {
-        const PriorityEntry t = tmp[0];
-        tmp[0] = tmp[1];
-        tmp[1] = t;
-      }
-    }
+    sort_priority(tmp, priority_count_, true);
     for (int i = 0; i < priority_count_; ++i) out[n++] = tmp[i].b;
   } else {
     for (int i = 0; i < priority_count_; ++i)
@@ -695,7 +755,9 @@ bool Battle::auto_choose_move(int idx, bool show) {
   const int e = b.encored_move_index();
   if (e >= 0 && can_choose_move(idx, e, false)) {
     choices[idx] = Choice{Choice::UseMove, e, &b.moves[e], -1, 0};
-    return true;
+    if (single_battle() || !owned_by_player(idx)) return true;
+    if (show) displayf("{1} has to use {2}!", b.name, b.moves[e].info.name);
+    return choose_target(idx, b.moves[e]);
   }
   if (owned_by_player(idx) && show) displayf("{1} has no moves left!", b.name);
   choices[idx] = Choice{Choice::UseMove, -1, &struggle, -1, 0};
@@ -705,6 +767,13 @@ bool Battle::auto_choose_move(int idx, bool show) {
 bool Battle::register_move(int idx, int slot, bool show) {
   if (!can_choose_move(idx, slot, show)) return false;
   choices[idx] = Choice{Choice::UseMove, slot, &battlers[idx].moves[slot], -1, 0};
+  return true;
+}
+
+bool Battle::choose_target(int idx, const Move& m) {
+  const int t = scene->choose_target(*this, idx, mv::target(m, battlers[idx]));
+  if (t < 0) return false;
+  register_target(idx, t);
   return true;
 }
 
@@ -742,17 +811,20 @@ void Battle::command_phase() {
 }
 
 void Battle::command_phase_loop(bool is_player) {
+  int actioned[kMaxBattlers];  // who has been given an action, in order
+  int n = 0;
   for (int idx = 0; idx < kMaxBattlers; ++idx) {
     if (decision != 0) break;
-    if (owned_by_player(idx) != is_player) continue;
+    if (!battlers[idx].present || owned_by_player(idx) != is_player) continue;
     if (choices[idx].kind != Choice::None) continue;
     if (!can_show_commands(idx)) continue;
     if (!owned_by_player(idx)) {
       ai->choose_command(*this, idx);
       continue;
     }
+    actioned[n++] = idx;
     for (;;) {
-      const int cmd = scene->command_menu(*this, idx);
+      const int cmd = scene->command_menu(*this, idx, n == 1);
       if (cmd > 0 && battlers[idx].effects[SkyDrop] >= 0) {
         displayf("Sky Drop won't let {1} go!", battlers[idx].this_name(true));
         continue;
@@ -761,7 +833,7 @@ void Battle::command_phase_loop(bool is_player) {
       if (cmd == 0) {
         done = fight_menu(idx);
       } else if (cmd == 1) {
-        done = item_menu(idx, true);
+        done = item_menu(idx, n == 1);
         // A ball uses all of this round's actions (pbItemUsesAllActions?).
         if (done && is_poke_ball(choices[idx].item)) return;
       } else if (cmd == 2) {
@@ -770,6 +842,12 @@ void Battle::command_phase_loop(bool is_player) {
       } else if (cmd == 3) {
         done = run(idx) != 0;
         if (done) return;
+      } else if (cmd == -1) {  // back to the Pokémon before
+        if (n <= 1) continue;
+        idx = actioned[n - 2] - 1;  // the loop's ++ makes it that one again
+        cancel_choice(idx + 1);
+        n -= 2;
+        break;
       }
       if (done) break;
       cancel_choice(idx);
@@ -781,9 +859,14 @@ bool Battle::fight_menu(int idx) {
   if (!can_show_fight_menu(idx)) return auto_choose_move(idx);
   for (;;) {
     const int cmd = scene->fight_menu(*this, idx);
+    if (cmd == -3 && can_shift(idx)) {
+      choices[idx] = Choice{Choice::Shift, 0, nullptr, -1, 0};
+      return true;
+    }
     if (cmd < 0) return false;
     if (cmd >= battlers[idx].move_count) continue;
     if (!register_move(idx, cmd)) continue;
+    if (!single_battle() && !choose_target(idx, battlers[idx].moves[cmd])) continue;
     return true;
   }
 }
@@ -816,7 +899,7 @@ bool Battle::can_switch_lax(int idx, int idx_party) {
   if (idx_party < 0) return true;
   if (idx_party >= party_size(idx)) return false;
   const Pokemon& p = party_of(idx)[idx_party];
-  if (!able(p)) return false;
+  if (!is_owner(idx, idx_party) || !able(p)) return false;
   if (find_battler(idx_party, idx)) return false;
   return true;
 }
@@ -824,14 +907,18 @@ bool Battle::can_switch_lax(int idx, int idx_party) {
 bool Battle::can_switch(int idx, int idx_party) {
   if (!can_switch_lax(idx, idx_party)) return false;
   Battler& b = battlers[idx];
-  if (!b.fainted() && choices[idx].kind == Choice::SwitchOut && choices[idx].index == idx_party) return false;
+  // Somebody else is already changing to that one.
+  for (const Battler& o : battlers)
+    if (!o.fainted() && !o.opposes(idx) && choices[o.index].kind == Choice::SwitchOut &&
+        choices[o.index].index == idx_party)
+      return false;
   if (b.fainted()) return true;
   if (b.has_type(T.GHOST)) return true;  // MORE_TYPE_EFFECTS
   if (b.item_active() && item_certain_switching(b)) return true;
   if (b.effects[Trapping] > 0 || b.effects[MeanLook] >= 0 || b.effects[Ingrain] || field_effects[FairyLock] > 0)
     return false;
-  Battler& o = battlers[idx ^ 1];
-  if (!o.fainted() && o.ability_active() && ability_trapping_target(o, b)) return false;
+  for (Battler& o : battlers)
+    if (!o.fainted() && o.opposes(idx) && o.ability_active() && ability_trapping_target(o, b)) return false;
   return true;
 }
 
@@ -856,7 +943,7 @@ void Battle::eor_switch(bool favor_draws) {
     bool any = false;
     for (int idx = 0; idx < kMaxBattlers; ++idx) {
       Battler& b = battlers[idx];
-      if (!b.fainted()) continue;
+      if (!b.present || !b.fainted()) continue;
       if (!can_choose_non_active(idx)) continue;
       if (!owned_by_player(idx)) {
         if (wild && opposes(idx)) continue;
@@ -920,7 +1007,7 @@ void Battle::messages_on_replace(int idx, int idx_party) {
   }
   const char* nm = mon_name(*p);
   if (owned_by_player(idx)) {
-    Battler& o = battlers[idx ^ 1];
+    const Battler& o = *battlers[idx].direct_opposing();
     if (o.fainted() || o.hp == o.totalhp)
       displayf("You're in charge, {1}!", nm);
     else if (o.hp >= o.totalhp / 2)
@@ -930,7 +1017,7 @@ void Battle::messages_on_replace(int idx, int idx_party) {
     else
       displayf("Your opponent's weak! Get 'em, {1}!", nm);
   } else {
-    displayf("{1} sent out {2}!", opponent.full_name, nm);
+    displayf("{1} sent out {2}!", owner_name(idx), nm);
   }
 }
 
@@ -949,7 +1036,8 @@ void Battle::replace(int idx, int idx_party, bool baton_pass) {
 int Battle::last_in_team(int idx) const {
   const int* order = party_order[idx & 1];
   int ret = -1;
-  for (int i = 0; i < party_size(idx); ++i)
+  const int side = idx & 1, team = owner_index(idx);
+  for (int i = team_start[side][team]; i < team_start[side][team + 1]; ++i)
     if (ret < 0 || order[i] > order[ret]) ret = i;
   return ret;
 }
@@ -960,7 +1048,7 @@ void Battle::set_seen(const Battler& b) {
 
 void Battle::send_out(int idx, bool start_battle) {
   scene->send_out(battlers[idx], start_battle);
-  if (opposes(idx)) set_seen(battlers[idx]);
+  if (!owned_by_player(idx)) set_seen(battlers[idx]);
   used_in_battle[idx & 1][battlers[idx].pokemon_index] = true;
 }
 
@@ -1052,6 +1140,7 @@ void Battle::attack_phase() {
   scene->begin_attack_phase();
   for (int i = 0; i < kMaxBattlers; ++i) {
     Battler& b = battlers[i];
+    if (!b.present) continue;
     if (!b.fainted()) ++b.turn_count;
     if (choices[i].kind != Choice::UseMove && choices[i].kind != Choice::Shift &&
         choices[i].kind != Choice::SwitchOut) {
@@ -1112,7 +1201,21 @@ void Battle::attack_phase() {
     }
     if (decision > 0) return;
     if (advance) continue;
-    // Quash is not in scope.
+    for (int level = 1;; ++level) {
+      bool more = false;
+      for (int i = 0; i < n; ++i) {
+        Battler& b = *prio[i];
+        more |= b.effects[Quash] > level;
+        if (b.effects[Quash] != level || b.fainted()) continue;
+        if (choices[b.index].kind != Choice::UseMove && choices[b.index].kind != Choice::Shift) continue;
+        if (b.moved_this_round()) continue;
+        advance = b.process_turn();
+        break;
+      }
+      if (advance || !more) break;
+    }
+    if (decision > 0) return;
+    if (advance) continue;
     for (int i = 0; i < n && !advance; ++i) {
       Battler& b = *prio[i];
       if (!b.fainted() && !b.moved_this_round())
@@ -1131,6 +1234,7 @@ void Battle::pursuit(int idx_switcher) {
     Battler& b = *prio[i];
     if (b.fainted() || !b.opposes(idx_switcher)) continue;
     if (b.moved_this_round() || !chose_move_function(b.index, 0x088)) continue;
+    if (!move_can_target(b.index, idx_switcher, mv::target(*choices[b.index].move, b))) continue;
     if (!can_choose_move(b.index, choices[b.index].index, false)) continue;
     if (b.status == Status::Sleep || b.status == Status::Frozen) continue;
     if (b.effects[SkyDrop] >= 0) continue;
@@ -1235,6 +1339,42 @@ int root_heal(const Battler& b) {
 }
 }  // namespace
 
+// pbEORUseFutureSight
+void Battle::eor_future_sight(int idx) {
+  int32_t* pos = pos_effects[idx];
+  if (pos[FutureSightCounter] == 0) return;
+  if (--pos[FutureSightCounter] > 0) return;
+  const int move = pos[FutureSightMove], user_idx = pos[FutureSightUserIndex];
+  const int user_party = pos[FutureSightUserPartyIndex];
+  pos[FutureSightMove] = pos[FutureSightUserIndex] = pos[FutureSightUserPartyIndex] = -1;
+  if (move < 0 || battlers[idx].fainted()) return;
+  Battler* user = nullptr;
+  for (Battler& b : battlers) {
+    if (b.fainted() || b.opposes(user_idx) || b.pokemon_index != user_party) continue;
+    user = &b;
+    break;
+  }
+  if (user && user->index == idx) return;
+  Battler dummy;
+  if (!user) {
+    Pokemon& p = party_of(user_idx)[user_party];
+    if (!able(p)) return;
+    dummy.battle = this;
+    dummy.index = user_idx;
+    dummy.init_blank();
+    dummy.init_effects(false);
+    dummy.init_dummy_pokemon(&p, user_party);
+    user = &dummy;
+  }
+  displayf("{1} took the {2} attack!", battlers[idx].this_name(), move_name(move));
+  const bool failed = user->last_move_failed;
+  future_sight = true;
+  user->use_move_simple(move, idx);
+  future_sight = false;
+  user->last_move_failed = failed;
+  if (battlers[idx].fainted()) battlers[idx].faint();
+}
+
 void Battle::end_of_round_phase() {
   end_of_round = true;
   scene->begin_end_of_round();
@@ -1242,47 +1382,7 @@ void Battle::end_of_round_phase() {
   Battler* prio[kMaxBattlers];
   const int n = priority(prio, true);
   eor_weather(prio, n);
-  // Future Sight
-  for (int idx = 0; idx < kMaxBattlers; ++idx) {
-    int32_t* pos = pos_effects[idx];
-    if (pos[FutureSightCounter] == 0) continue;
-    --pos[FutureSightCounter];
-    if (pos[FutureSightCounter] > 0) continue;
-    if (battlers[idx].fainted()) continue;
-    Battler* user = nullptr;
-    for (Battler& b : battlers) {
-      if (b.fainted()) continue;
-      if (b.opposes(pos[FutureSightUserIndex])) continue;
-      if (b.pokemon_index != pos[FutureSightUserPartyIndex]) continue;
-      user = &b;
-      break;
-    }
-    if (user && user->index == idx) continue;
-    Battler dummy;
-    if (!user) {
-      Pokemon& p = party_of(pos[FutureSightUserIndex])[pos[FutureSightUserPartyIndex]];
-      if (able(p)) {
-        dummy.battle = this;
-        dummy.index = pos[FutureSightUserIndex];
-        dummy.init_blank();
-        dummy.init_effects(false);
-        dummy.init_dummy_pokemon(&p, pos[FutureSightUserPartyIndex]);
-        user = &dummy;
-      }
-    }
-    if (!user) continue;
-    displayf("{1} took the {2} attack!", battlers[idx].this_name(), move_name(pos[FutureSightMove]));
-    const bool failed = user->last_move_failed;
-    future_sight = true;
-    user->use_move_simple(pos[FutureSightMove], idx);
-    future_sight = false;
-    user->last_move_failed = failed;
-    if (battlers[idx].fainted()) battlers[idx].faint();
-    pos[FutureSightCounter] = 0;
-    pos[FutureSightMove] = -1;
-    pos[FutureSightUserIndex] = -1;
-    pos[FutureSightUserPartyIndex] = -1;
-  }
+  for (int idx = 0; idx < kMaxBattlers; ++idx) eor_future_sight(idx);
   // Wish
   for (int idx = 0; idx < kMaxBattlers; ++idx) {
     int32_t* pos = pos_effects[idx];
@@ -1294,7 +1394,22 @@ void Battle::end_of_round_phase() {
     battlers[idx].recover_hp(pos[WishAmount]);
     displayf("{1}'s wish came true!", maker);
   }
-  // Sea of Fire (Fire and Grass Pledge) is not in scope.
+  // Sea of Fire (Fire Pledge with Grass Pledge)
+  const Weather cur_weather = pb_weather();
+  for (int side = 0; side < 2; ++side) {
+    if (side_effects[side][SeaOfFire] == 0 || cur_weather == Weather::Rain || cur_weather == Weather::HeavyRain) continue;
+    common_animation(side == 0 ? "SeaOfFire" : "SeaOfFireOpp");
+    for (int i = 0; i < n; ++i) {
+      Battler& b = *prio[i];
+      if (b.opposes(side) || !b.takes_indirect_damage() || b.has_type(T.FIRE)) continue;
+      const int old = b.hp;
+      b.reduce_hp(b.totalhp / 8, false);
+      displayf("{1} is hurt by the sea of fire!", b.this_name());
+      b.item_hp_heal_check();
+      b.abilities_on_damage_taken(old);
+      if (b.fainted()) b.faint();
+    }
+  }
   for (int i = 0; i < n; ++i) {
     Battler& b = *prio[i];
     if (b.fainted()) continue;
@@ -1541,6 +1656,7 @@ void Battle::end_of_round_phase() {
   if (decision > 0) return;
   eor_switch();
   if (decision > 0) return;
+  eor_shift_distant_battlers();
   for (int i = 0; i < n; ++i) prio[i]->continual_ability_checks();
   for (Battler& b : battlers) {
     if (b.fainted()) continue;

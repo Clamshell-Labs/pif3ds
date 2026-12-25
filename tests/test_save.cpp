@@ -26,6 +26,13 @@ void fill(GameState& gs) {
   gs.set_variable_str(13, "Blue");
   gs.set_self_switch(42, 3, 1, true);
   gs.set_event_time(78, 2, 1700000000);
+  gs.partner.type = 0x1234567;
+  std::strcpy(gs.partner.name, "Erika");
+  gs.partner.version = 1;
+  pif::mon::Pokemon ally;
+  ally.body = 45;
+  ally.level = 33;
+  gs.partner.party.add(ally);
   gs.add_item(0xABCD, 5);
   gs.add_item(0x1234, 1);
   gs.set_dex_seen(16);
@@ -164,6 +171,8 @@ PIF_TEST(save_round_trip_keeps_state) {
   g_b = GameState{};
   SaveSpot got;
   PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), 0);
+  PIF_EXPECT_EQ(g_b.partner.type == 0x1234567 && g_b.partner.version == 1 && !std::strcmp(g_b.partner.name, "Erika"), true);
+  PIF_EXPECT_EQ(g_b.partner.party.count == 1 && g_b.partner.party.mons[0].body == 45 && g_b.partner.party.mons[0].level == 33, true);
   PIF_EXPECT_EQ(g_b.gallery.art[0][0] == 6 && g_b.gallery.art[5][1] == 450 && g_b.gallery.flags[3] == 81, true);
   PIF_EXPECT_EQ(g_b.card == 0x1234 && g_b.card_count == 2, true);
   PIF_EXPECT_EQ(g_b.safari_map == 473 && g_b.safari_balls == 12 && g_b.safari_steps == 345, true);

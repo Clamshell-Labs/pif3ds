@@ -116,7 +116,9 @@ bool Battle::item_menu(int idx, bool first_action) {
     if (battle_item_target(item) != ItemTarget::None) {
       const ItemTarget kind = battle_item_target(item);
       int member = battlers[idx].pokemon_index, move = -1;
-      if (kind == ItemTarget::Pokemon || kind == ItemTarget::Move) {
+      int mine = 0;
+      for (const Battler& b : battlers) mine += b.pokemon && !b.fainted() && owned_by_player(b.index);
+      if (kind == ItemTarget::Pokemon || kind == ItemTarget::Move || (kind == ItemTarget::Battler && mine > 1)) {
         member = scene->choose_party_member(*this, "Use on which Pokémon?");
         if (member < 0 || member >= party_size(idx)) continue;
       }
@@ -152,14 +154,7 @@ bool Battle::item_menu(int idx, bool first_action) {
       display("It's no good! It's impossible to aim at a Pokémon that's not in sight!");
       continue;
     }
-    int foes = 0;
-    for (Battler& o : battlers)
-      if (!o.fainted() && o.pokemon && opposes(o.index, idx)) ++foes;
-    if (foes > 1) {
-      display(foes == 2 ? "It's no good! It's impossible to aim when there are two Pokémon!"
-                        : "It's no good! It's impossible to aim when there are more than one Pokémon!");
-      continue;
-    }
+    // 6.9 lets a ball be thrown while two or three foes stand (vanilla Essentials doesn't).
     // pbRegisterItem: the ball leaves the Bag now and comes back if the choice
     // is cancelled.
     choices[idx] = Choice{Choice::UseItem, target, nullptr, -1, 0, item};
@@ -173,8 +168,8 @@ void Battle::return_unused_item(int idx) {
   if (battle_item_kept(choices[idx].item)) return;
   if (owned_by_player(idx)) {
     if (peer) peer->return_item(choices[idx].item);
-  } else if (foe_item_count < kMaxFoeItems) {
-    foe_items[foe_item_count++] = choices[idx].item;
+  } else if (const int team = owner_index(idx); opposes(idx) && foe_item_count[team] < kMaxFoeItems) {
+    foe_items[team][foe_item_count[team]++] = choices[idx].item;
   }
 }
 
@@ -203,7 +198,7 @@ void Battle::attack_phase_items() {
 // --- pbThrowPokeBall ---------------------------------------------------------------
 
 void Battle::throw_poke_ball(int idx, uint32_t ball) {
-  Battler* battler = opposes(idx) ? &battlers[idx] : &battlers[idx ^ 1];
+  Battler* battler = opposes(idx) ? &battlers[idx] : battlers[idx].direct_opposing(true);
   if (battler->fainted()) {
     for (Battler& b : battlers) {
       if (&b == battler || b.fainted() || !b.pokemon || opposes(b.index) != opposes(battler->index)) continue;
@@ -234,7 +229,7 @@ void Battle::throw_poke_ball(int idx, uint32_t ball) {
     case 3: display("Gah! It was so close, too!"); return;
     default: break;
   }
-  if (caught_count >= kMaxParty) return;  // cannot happen in singles
+  if (caught_count >= kMaxParty) return;
   // The caught Pokémon leaves the wild party (pbRemoveFromParty); the battler
   // keeps pointing at it for the EXP below, as upstream keeps the object.
   Pokemon& caught = caught_mons[caught_count++];

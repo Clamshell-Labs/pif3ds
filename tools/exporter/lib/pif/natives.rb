@@ -60,7 +60,7 @@ module PIF
       "setupStartingOutfit" => [0, 0], "isWearingClothes" => [1, 1], "isWearingHairstyle" => [1, 2],
       "hasClothes?" => [1, 1], "obtainClothes" => [1, 1], "changeOutfit" => [0, 0],
       "pbTrainerBattle" => [2, 8], "pbDoubleTrainerBattle" => [4, 10], "pbWildBattle" => [2, 6],
-      "pbDoubleWildBattle" => [4, 6], "pbWildBattleID" => [2, 6],
+      "pbDoubleWildBattle" => [4, 9], "pbWildBattleID" => [2, 6],
       "pbTrainerIntro" => [1, 1], "pbTrainerEnd" => [0, 0], "pbCut" => [0, 0],
       "pbPokerus?" => [0, 0], "pbMoveTutorChoose" => [1, 4],
       "pbPokemonMart" => [1, 4], "enter_pokemart" => [1, 1], "exit_pokemart" => [0, 0], "pbPokeCenterPC" => [0, 0], "pbTrainerPC" => [0, 0],
@@ -100,7 +100,7 @@ module PIF
       "dateString" => [1, 1], "pbEnterText" => [3, 7], "__input_number" => [1, 1],
       "setRocketPassword" => [1, 1], "pbCaveEntrance" => [0, 0], "pbCaveEntranceEx" => [1, 1],
       "pbCaveExit" => [0, 0], "$PokemonStorage.pbUnlockBox" => [1, 1], "addPokemonStorageTransferBox" => [0, 0],
-      "setBattleRule" => [1, 4], "pbSynchronizeQuestLog" => [0, 0], "pbGlobalLock" => [0, 0],
+      "setBattleRule" => [1, 6], "pbSynchronizeQuestLog" => [0, 0], "pbGlobalLock" => [0, 0],
       "pbGlobalUnlock" => [0, 0], "pbDeregisterPartner" => [0, 0],
       # Vermilion, the S.S. Anne and the Day Care
       "listItem" => [2, 2], "pickSome" => [2, 2], "heldDish" => [2, 2], "heldDishNames" => [2, 2],

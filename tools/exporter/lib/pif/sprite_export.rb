@@ -256,8 +256,8 @@ module PIF
 
     # A three-way fusion's own picture (3x pixels), as 96x96 RGBA. Giovanni's
     # three birds and Mt. Silver's three are each drawn as one picture
-    # (BattleSpriteLoader puts it on the middle one); they fight one at a time
-    # here, so each shows it.
+    # (BattleSpriteLoader puts it on the middle one); every one of them carries it,
+    # and the battle screen draws only the middle one's.
     def triple_art(species)
       return nil unless species.between?(TRIPLE_ID + 20, TRIPLE_ID + 25)
       name = species <= TRIPLE_ID + 22 ? "BIRDBOSS" : "343.344.345"

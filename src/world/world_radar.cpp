@@ -137,7 +137,7 @@ void World::step_radar() {
 bool World::radar_encounter(int type, WildEncounter* e) {
   if (!radar_.on) return false;
   const Radar::Grass* g = shaking_grass();
-  if (type < kEncLand || type >= kEncCave) {
+  if (type < kEncLand || type >= kEncCave || gs_->partner.type) {
     cancel_radar();
     return false;
   }

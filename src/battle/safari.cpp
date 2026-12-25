@@ -35,7 +35,7 @@ void Battle::start_safari() {
   int catch_factor = std::clamp(s.catch_rate * 100 / 1275, 3, 20);
   int escape_factor = std::clamp(escape_rate(s.catch_rate) * 100 / 1275, 2, 20);
   while (decision == 0) {
-    int cmd = scene->command_menu(*this, 0);
+    int cmd = scene->command_menu(*this, 0, true);
     switch (cmd) {
       case 0:
         if (peer && peer->party_size() >= kMaxParty && peer->storage_full()) {
