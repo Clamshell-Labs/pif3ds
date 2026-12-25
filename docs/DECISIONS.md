@@ -807,7 +807,7 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - The first line names the original trainer only for the player's own Pokémon; the game doesn't keep other trainers' names.
 
 ## D-119 The quest log
-- **Opening it:** the Devon Scope (from the quest man) and the Notebook open it from the Bag, as on the PC; Kanto has no Notebook. The START menu gets a ninth button, Quests, which works with one of them in the Bag, like Map with the Town Map.
+- **Opening it:** the Quest Journal (`DEVONSCOPE`, from the quest man) and the Notebook open it from the Bag, as on the PC; Kanto has no Notebook. The START menu gets a ninth button, Quests, which works with one of them in the Bag, like Map with the Town Map.
 - **The screen** (`screens/quest_log`): "Side Quests" and "Completed" on the bottom; the focused quest on the top, with its kind, place, description, and whoever gave it. The PC game's second page isn't needed.
 - **Packs:** the record `QSTL` adds each quest's place and quest giver, and `PICT` gets those sheets (about 220 KB). With older packs the log works without both.
 - Seven quest givers have no sheet in the game's folder; the PC game shows none there either.

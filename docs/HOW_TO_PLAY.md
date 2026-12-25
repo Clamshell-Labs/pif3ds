@@ -35,8 +35,8 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
   need a badge and open sky. They open the town map with the towns you have been to: the D-pad goes from one to the
   next, L/R through all of them, and A flies. By touch, tap a town and tap it again. The **Teleporter** in the Bag
   works the same way. Dig leads out of a cave (D-102).
-- **Quests:** the button in the START menu, or the Devon Scope in the Bag, lists the side quests: who gave them, where, and
-  what to do. The man who hands out quest rewards gives you the Devon Scope. A second tab has the completed ones (D-119).
+- **Quests:** the button in the START menu, or the Quest Journal in the Bag, lists the side quests: who gave them, where, and
+  what to do. The man who hands out quest rewards gives you the Quest Journal. A second tab has the completed ones (D-119).
 - **Town map:** use the Town Map from the Bag, or press A at a map on a wall. Drag it or move the cursor; the top
   screen names the place.
 - **Slot machines:** press Down for each coin (1 to 3), A to spin, then A to stop each reel. **Voltorb Flip:** A turns a
