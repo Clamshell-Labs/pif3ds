@@ -254,6 +254,7 @@ int move_base_damage(Move& m, Battler& user, Battler& target, int skill) {
     case 0x0C1: {  // Beat Up: one hit for each healthy party member
       int n = 0;
       for (int i = 0; i < user.battle->party_size(user.index); ++i) {
+        if (!user.battle->is_owner(user.index, i)) continue;
         const Pokemon& p = user.battle->party_of(user.index)[i];
         if (user.battle->able(p) && p.status == Status::None) ++n;
       }
@@ -305,7 +306,7 @@ int rough_damage(Move& m, Battler& user, Battler& target, int skill, int base_dm
   // never match, so the handlers always run.
   if (skill >= kSkillMedium && user.ability_active()) ability_damage_user(user, target, m, mults, base_dmg, type);
   if (skill >= kSkillBest && !mold_breaker && target.ability_active())
-    ability_damage_target(user, target, m, mults, base_dmg, type);
+    if (target.ability != "PRISMARMOR"_h) ability_damage_target(user, target, m, mults, base_dmg, type);  // upstream's AI forgets it
   if (skill >= kSkillBest && !mold_breaker)
     each_ally(target, [&](Battler& b) {
       if (b.has_active_ability("FRIENDGUARD"_h)) mults.final_ *= 0.75;
@@ -447,8 +448,7 @@ int rough_accuracy(Move& m, Battler& user, Battler& target, int skill) {
     if (target.effects[Minimize] && mv::tramples_minimize(m, 1)) return 125;
     if (target.effects[Telekinesis] > 0) return 125;
   }
-  // pbBaseAccuracy only differs from @accuracy for moves the engine doesn't implement.
-  const int base_acc = m.info.accuracy;
+  const int base_acc = skill >= kSkillHigh ? mv::base_accuracy(m, *user.battle) : m.info.accuracy;
   if (base_acc == 0 && skill >= kSkillMedium) return 125;
   const int type = rough_type(m, user, skill);
   AccuracyMods mods;

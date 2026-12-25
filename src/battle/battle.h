@@ -207,6 +207,7 @@ struct Battler {
   // replace the moveset mid-use, as upstream swaps in new move objects;
   // moves_gen counts those replacements.
   Move exec_move;
+  int exec_slot = -1, exec_gen = 0;  // where exec_move came from
   int moves_gen = 0;
 
   // --- 001_PokeBattle_Battler
@@ -273,6 +274,7 @@ struct Battler {
   void recover_hp_from_drain(int amt, Battler& target, const char* msg = nullptr);
   void faint(bool show_message = true);
   void set_pp(Move& m, int pp);
+  void set_battle_pp(Move& m, int pp);
   bool reduce_pp(Move& m);
   void change_types_to(int type);
   void change_types_from(const Battler& b);

@@ -176,7 +176,11 @@ void Battler::use_move(Choice& choice, bool special_usage) {
     }
   };
   Move* slot = (choice.move >= moves && choice.move < moves + 4) ? choice.move : nullptr;
-  if (slot) exec_move = *slot;
+  if (slot) {
+    exec_move = *slot;
+    exec_slot = static_cast<int>(slot - moves);
+    exec_gen = moves_gen;
+  }
   WriteBack write_back{*this, slot, moves_gen};
   Move& move = slot ? exec_move : *choice.move;
   last_move_failed = false;
@@ -1062,7 +1066,7 @@ void Battler::effects_on_making_hit(Move& m, Battler& user, Battler& target) {
       target.effects[Quash] = 0;
     }
     if (target.effects[Grudge] && target.fainted()) {
-      user.set_pp(m, 0);
+      user.set_battle_pp(m, 0);  // the Pokémon keeps its own PP, as upstream
       battle->displayf("{1}'s {2} lost all of its PP due to the grudge!", user.this_name(), m.info.name);
     }
     if (target.effects[DestinyBond] && target.fainted())

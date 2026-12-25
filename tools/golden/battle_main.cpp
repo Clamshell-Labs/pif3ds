@@ -112,6 +112,14 @@ int policy_target(const Battle& battle, int idx, Target t) {
   return n ? can[(battle.turn_count + idx) % n] : idx;
 }
 
+// GoldenPolicy.ball_target
+int ball_target(const Battle& battle) {
+  int foes[kMaxBattlers], n = 0;
+  for (int i = 1; i < kMaxBattlers; i += 2)
+    if (!battle.battlers[i].fainted()) foes[n++] = i;
+  return n ? foes[battle.turn_count % n] : 1;
+}
+
 class RecordingScene : public Scene {
  public:
   std::vector<std::string> log;
@@ -149,12 +157,13 @@ class RecordingScene : public Scene {
     }
     if (!peer || idx != 0) return 0;
     if (asked_turn == t) return 0;
-    if (t % 2 == 1 && peer->item(t)) {
+    if (t % 2 == 1 && !peer->items.empty()) {
+      if (!peer->item(t)) return 0;
       asked_turn = t;
       return 1;
     }
     if (peer->bag.empty()) return 0;
-    const Battler& foe = battle.battlers[1];
+    const Battler& foe = battle.battlers[ball_target(battle)];
     if (t % 7 == 6) {
       asked_turn = t;
       return 3;
@@ -168,7 +177,7 @@ class RecordingScene : public Scene {
   int choose_party_member(Battle& battle, const char*) override { return battle.turn_count % battle.team_start[0][1]; }
   int choose(const char*, const char* const*, int n, int cancel) override { return peer ? asked_turn % n : cancel; }
   bool item_menu(Battle& battle, int, uint32_t* item, int* target) override {
-    if (peer && !peer->items.empty()) {
+    if (peer && peer->item(battle.turn_count)) {
       if (ball_command == asked_turn) return false;
       ball_command = asked_turn;
       *item = peer->item(asked_turn);
@@ -179,9 +188,7 @@ class RecordingScene : public Scene {
     if (ball_command == asked_turn) return false;
     ball_command = asked_turn;
     *item = peer->ball();
-    *target = 1;
-    for (int i = kMaxBattlers - 1; i > 0; i -= 2)
-      if (!battle.battlers[i].fainted()) *target = i;
+    *target = ball_target(battle);
     return true;
   }
   int fight_menu(Battle& battle, int idx) override {

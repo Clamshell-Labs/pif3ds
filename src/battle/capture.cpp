@@ -152,14 +152,7 @@ bool Battle::item_menu(int idx, bool first_action) {
       display("It's no good! It's impossible to aim at a Pokémon that's not in sight!");
       continue;
     }
-    int foes = 0;
-    for (Battler& o : battlers)
-      if (!o.fainted() && o.pokemon && opposes(o.index, idx)) ++foes;
-    if (foes > 1) {
-      display(foes == 2 ? "It's no good! It's impossible to aim when there are two Pokémon!"
-                        : "It's no good! It's impossible to aim when there are more than one Pokémon!");
-      continue;
-    }
+    // 6.9 lets a ball be thrown while two or three foes stand (vanilla Essentials doesn't).
     // pbRegisterItem: the ball leaves the Bag now and comes back if the choice
     // is cancelled.
     choices[idx] = Choice{Choice::UseItem, target, nullptr, -1, 0, item};

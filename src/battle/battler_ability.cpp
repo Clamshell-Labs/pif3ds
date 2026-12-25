@@ -72,6 +72,8 @@ void Battler::shields_down(int new_hp) {
   if (head == from) head = to;
   else if (head == to) head = from;
   mon::evolve(data, pokemon, head ? static_cast<uint32_t>(body) * static_cast<uint32_t>(data.nb_pokemon()) + head : body);
+  mon::Species s;
+  if (mon::compose(data, pokemon->body, pokemon->head, &s)) weight_ = battle->species_weight(s);
   battle->set_seen(*this);
   battle->scene->refresh();
   battle->displayf(core ? "{1} changed to the Core Form!" : "{1} changed to the Meteor Form!", this_name());

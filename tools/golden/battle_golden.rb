@@ -32,8 +32,8 @@ OptionParser.new do |o|
   o.on("--weather", "battles start in the overworld's weather, and wild Pokémon flee") { opts[:weather] = true }
   o.on("--catch", "wild battles: the player throws balls from a random Bag and runs") { opts[:catch] = true }
   o.on("--bag", "both sides use items (the foe with --ai): medicine, X items, flutes...") { opts[:bag] = true }
-  o.on("--moves LIST", Array, "every Pokémon knows one of these moves (testing new move effects)") { |v| opts[:moves] = v }
-  o.on("--abilities LIST", Array, "every Pokémon has one of these abilities (testing new ones)") { |v| opts[:abilities] = v }
+  o.on("--moves LIST", Array, "every Pokémon knows one of these moves (testing new move effects); ALL gives it four of any") { |v| opts[:moves] = v }
+  o.on("--abilities LIST", Array, "every Pokémon has one of these abilities (testing new ones); ALL means any the engine has") { |v| opts[:abilities] = v }
   o.on("--species LIST", Array, "every Pokémon is one of these or half of one (testing form changes)") { |v| opts[:species] = v }
   o.on("--items [LIST]", Array, "Pokémon hold items (three in four, any the battle knows, or one of LIST)") { |v| opts[:items] = v || [] }
   o.on("--trainers", "the exported trainers' parties (GameData::Trainer#to_trainer) instead of battles") { opts[:trainers] = true }
@@ -182,8 +182,7 @@ class GoldenScene < PokeBattle_DebugSceneNoLogging
       return yield(item, use, target, move, self)
     end
     ball = GoldenPolicy.ball
-    foe = @battle.battlers.find { |b| b&.opposes? && !b.fainted? }&.index || 1
-    yield(ball, GameData::Item.get(ball).battle_use, foe, -1, self) if ball
+    yield(ball, GameData::Item.get(ball).battle_use, GoldenPolicy.ball_target(@battle), -1, self) if ball
   end
 
   def pbFightMenu(idx, _mega = false)
@@ -235,7 +234,7 @@ module GoldenPolicy
     return 0 unless $golden_catch && battle.wildBattle? && idx.zero?
     t = battle.turnCount
     return 0 if scene.asked_turn == t
-    foe = battle.battlers[1]
+    foe = battle.battlers[ball_target(battle)]
     if t % 7 == 6
       scene.asked_turn = t
       return 3
@@ -255,6 +254,12 @@ module GoldenPolicy
   end
 
   def self.ball = $golden_bag&.find { |b| $PokemonBag.pbQuantity(b).positive? }
+
+  # Any foe still standing, by the round: 6.9 lets a ball be thrown with several there.
+  def self.ball_target(battle)
+    foes = battle.battlers.select { |b| b&.opposes? && !b.fainted? }.map(&:index)
+    foes.empty? ? 1 : foes[battle.turnCount % foes.length]
+  end
 
   # A move that picks one target: any it can hit, by the round.
   def self.target(battle, idx, data)
@@ -313,6 +318,17 @@ module GoldenTurnLimit
   end
 end
 PokeBattle_Battle.prepend(GoldenTurnLimit)
+
+# In the PC game a foe's used-up item is taken from the player's Bag if there is
+# one like it. The port leaves the Bag alone.
+module GoldenFoeBag
+  def pbRemoveItem(permanent = true)
+    return super if !permanent || pbOwnedByPlayer?
+    setInitialItem(nil) if item == initialItem
+    super(false)
+  end
+end
+PokeBattle_Battler.prepend(GoldenFoeBag)
 
 # --exp: EXP is only given in internal battles; turn that on just for
 # pbGainExp so nothing else (obedience, prize money) changes.
@@ -407,6 +423,25 @@ GameData::Move.load
 GameData::Item.load
 GameData::Species.load
 GameData::TrainerType.load
+
+if opts[:moves] == ["ALL"]
+  opts[:moves] = GameData::Move::DATA.keys.grep(Symbol) - %i[METRONOME STRUGGLE]
+  opts[:move_slots] = 4
+end
+if opts[:abilities] == ["ALL"]
+  # The first group isn't ported (almost all of it on no Pokémon in the game);
+  # no Pokémon in the game has the second.
+  opts[:abilities] = GameData::Ability::DATA.keys.grep(Symbol) -
+                     %i[
+    AERILATE AURABREAK BATTLEBOND BEASTBOOST BERSERK COMATOSE CORROSION DARKAURA DEFEATIST
+    DELTASTREAM DESOLATELAND ELECTRICSURGE FAIRYAURA FORECAST FULLMETALBODY FURCOAT
+    GALVANIZE GRASSPELT GRASSYSURGE HEATPROOF LIQUIDVOICE LONGREACH MEGALAUNCHER
+    MISTYSURGE NEUROFORCE NORMALIZE PARENTALBOND POWERCONSTRUCT PRIMORDIALSEA PSYCHICSURGE
+    RKSSYSTEM SCHOOLING SHADOWSHIELD SLUSHRUSH STAKEOUT STAMINA SURGESURFER TOUGHCLAWS
+    TOXICBOOST TRIAGE WATERBUBBLE ZENMODE
+  ] -
+                     %i[SYMBIOSIS RECEIVER POWEROFALCHEMY SOULHEART FLOWERVEIL AROMAVEIL VICTORYSTAR BATTERY FLOWERGIFT CHEEKPOUCH]
+end
 GoldenMap = Struct.new(:map_id) do
   def initialize = super(0)
   def method_missing(*) = nil
@@ -625,7 +660,8 @@ opts[:count].times do |n|
     sym = hd.zero? ? GameData::Species.get(b).id : :"B#{b}H#{hd}"
     GoldenRng.state = gen.rand(1 << 31) | 1
     pkmn = Pokemon.new(sym, 2 + gen.rand(24))
-    pkmn.moves[0] = Pokemon::Move.new(opts[:moves][gen.rand(opts[:moves].size)].to_sym) if opts[:moves]
+    pkmn.form_simple = 0 if %i[PUMPKABOO GOURGEIST].include?(sym)  # their sizes aren't in the packs
+    (opts[:move_slots] || 1).times { |i| pkmn.moves[i] = Pokemon::Move.new(opts[:moves][gen.rand(opts[:moves].size)].to_sym) } if opts[:moves]
     pkmn.ability = opts[:abilities][gen.rand(opts[:abilities].size)].to_sym if opts[:abilities]
     pkmn.shiny = false # else it depends on the scenario before (the owner's id), and shinies are easier to catch
     pkmn.item = HELD[gen.rand(HELD.size)] if HELD && gen.rand(4).positive?

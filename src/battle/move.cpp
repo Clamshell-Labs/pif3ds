@@ -3531,6 +3531,18 @@ int calc_type_mod(Move& m, int move_type, Battler& user, Battler& target) {
   return mods[0] * mods[1] * mods[2];
 }
 
+// pbBaseAccuracy (0 = can't miss)
+int base_accuracy(const Move& m, Battle& battle) {
+  int base = m.confusion ? 100 : (m.code == 0x002 ? 0 : m.info.accuracy);
+  if (m.code == 0x008 || m.code == 0x015) {  // Thunder, Hurricane
+    const Weather w = battle.pb_weather();
+    if (w == Weather::Sun || w == Weather::HarshSun) base = 50;
+    if (w == Weather::Rain || w == Weather::HeavyRain) base = 0;
+  }
+  if (m.code == 0x00D && battle.pb_weather() == Weather::Hail) base = 0;  // Blizzard
+  return base;
+}
+
 bool accuracy_check(Move& m, Battler& user, Battler& target) {
   Battle& battle = B(user);
   if (family(m.code) == Family::TwoTurn && !m.damaging_turn) return true;
@@ -3543,13 +3555,7 @@ bool accuracy_check(Move& m, Battler& user, Battler& target) {
   }
   if (target.effects[Telekinesis] > 0) return true;
   if (target.effects[Minimize] && tramples_minimize(m, 1)) return true;
-  int base = m.confusion ? 100 : (m.code == 0x002 ? 0 : m.info.accuracy);
-  if (m.code == 0x008 || m.code == 0x015) {  // Thunder, Hurricane
-    const Weather w = battle.pb_weather();
-    if (w == Weather::Sun || w == Weather::HarshSun) base = 50;
-    if (w == Weather::Rain || w == Weather::HeavyRain) base = 0;
-  }
-  if (m.code == 0x00D && battle.pb_weather() == Weather::Hail) base = 0;  // Blizzard
+  const int base = base_accuracy(m, battle);
   if (base == 0) return true;
   AccuracyMods mods;
   mods.base_accuracy = base;
@@ -3784,6 +3790,8 @@ void calc_damage_multipliers(Move& m, Battler& user, Battler& target, int num_ta
     for (Battler& b : battle.battlers)
       if (!b.fainted() && b.index != target.index && !b.opposes(target.index) && b.has_active_ability("FRIENDGUARD"_h))
         mults.final_ *= 0.75;
+  } else if (target.ability == "PRISMARMOR"_h && target.ability_active()) {
+    ability_damage_target(user, target, m, mults, base, type);  // Mold Breaker can't ignore this one
   }
   if (user.item_active()) item_damage_user(user, target, m, mults, base, type);
   if (target.item_active()) item_damage_target(user, target, m, mults, base, type);

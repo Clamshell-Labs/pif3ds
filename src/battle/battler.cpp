@@ -627,8 +627,15 @@ void Battler::faint(bool show_message) {
   abilities_on_fainting();
 }
 
-void Battler::set_pp(Move& m, int pp) {
+// Only for this battle: the Pokémon's own PP stays.
+void Battler::set_battle_pp(Move& m, int pp) {
   m.pp = pp;
+  // The move in use is a copy (use_move); Cursed Body and others read the moveset.
+  if (&m == &exec_move && exec_slot >= 0 && exec_gen == moves_gen && moves[exec_slot].id == m.id) moves[exec_slot].pp = pp;
+}
+
+void Battler::set_pp(Move& m, int pp) {
+  set_battle_pp(m, pp);
   if (m.real_slot >= 0 && pokemon && !effects[Transform] && pokemon->moves[m.real_slot] == m.id)
     pokemon->pp[m.real_slot] = static_cast<uint8_t>(pp);
 }

@@ -218,6 +218,7 @@ void Battle::learn_move(int idx_party, uint16_t new_move) {
           Choice& ch = choices[battler->index];
           if (ch.move == &battler->moves[forget]) {
             replaced_moves[battler->index] = battler->moves[forget];
+            replaced_moves[battler->index].real_slot = -1;  // its PP is no longer the Pokémon's
             ch.move = &replaced_moves[battler->index];
           }
           make_move(battler->moves[forget], new_move, mi.pp, forget);
