@@ -3,7 +3,7 @@
 const {chromium} = require('playwright');
 const fs = require('fs'), path = require('path'), http = require('http');
 const site = path.join(__dirname, '../build/site'), out = process.argv[2] || path.join(__dirname, 'art/phone');
-const OPENING = 36;
+const OPENING = 48;  // as in phone.js
 
 (async () => {
   // The splicer turns, so phone.js draws it live: leave it out of the pictures.
@@ -20,7 +20,7 @@ const OPENING = 36;
   await page.goto(`http://127.0.0.1:${server.address().port}/blank.html`);
   fs.mkdirSync(out, {recursive: true});
   const shots = [];
-  for (let i = 0; i < OPENING; i++) shots.push([String(i).padStart(2, '0'), i === OPENING - 1 ? 1.7 : 1.15, {open: i / (OPENING - 1)}]);
+  for (let i = 0; i < OPENING; i++) shots.push([String(i).padStart(2, '0'), i % (OPENING - 1) ? .85 : 1.7, {open: i / (OPENING - 1)}]);
   shots.push(['menu', 1.7, {open: 1, on: 1}], ['title', 1.7, {open: 1, on: 1, title: 1}], ['game', 1.7, {open: 1, on: 1, title: 1, game: 1}]);
   const made = await page.evaluate(async (shots) => {
     const canvas = document.createElement('canvas');

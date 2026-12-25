@@ -21,6 +21,7 @@ let view = null, frame = 0, tall = 0;
 
 function draw() {
   frame = 0;
+  if (phone) return;  // phone.js runs the story there
   const height = Math.max(420, stageHeight());
   if (height !== tall) stage.style.height = height + 'px';
   // Reduced motion: no scrolling story, just the open console.
@@ -29,7 +30,7 @@ function draw() {
   const p = Math.min(1, Math.max(0, (64 - track.getBoundingClientRect().top) / (track.offsetHeight - height || 1)));
   const f = (a, b) => { const x = Math.min(1, Math.max(0, (p - a) / (b - a))); return x * x * (3 - 2 * x); };
   const v = calm.matches ? {open: 1, on: 1, press: 0, title: 1, game: 0, navy: 0, c0: 1, c1: 0, c2: 0, c3: 0} : {
-    open: f(.05, .3), on: phone ? f(.3, .34) : f(.27, .32),  // the phone's pictures show the screens on only once it's open
+    open: f(.05, .3), on: f(.27, .32),
     press: f(.48, .505) - f(.51, .53),
     title: f(.525, .56), game: f(.74, .77), navy: f(.525, .57) - f(.74, .78),
     c0: 1 - f(.05, .11), c1: f(.27, .32) - f(.49, .525), c2: f(.55, .59) - f(.705, .74), c3: f(.77, .81),
@@ -62,8 +63,11 @@ addEventListener('scroll', tick, {passive: true});
 addEventListener('resize', tick);
 calm.addEventListener('change', () => { tall = 0; tick(); });
 draw();
-addEventListener('loaded', tick);
-import(phone ? './phone.js' : './viewer.js').then((m) => m.create(canvas)).then((made) => {
+if (phone) {
+  stage.classList.add('phone');
+  canvas.remove();
+  import('./phone.js').then((m) => m.start({track, stage, device, caps, tabs: $('.tabs'), calm})).catch(() => {});  // the still stays
+} else import('./viewer.js').then((m) => m.create(canvas)).then((made) => {
   view = made;
   draw();
   stage.dataset.real = '';

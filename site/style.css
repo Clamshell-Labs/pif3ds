@@ -53,6 +53,15 @@ code{font:inherit;font-weight:800;color:var(--aqua)}
 .still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .device canvas{position:absolute;top:0;left:-14%;width:128%;height:100%;opacity:0}
 [data-real] canvas{opacity:1}[data-real] .still{visibility:hidden}
+/* Phones: phone.js names the scene, and these change by themselves. will-change gives each its own layer to fade. */
+.phone{--quick:opacity .16s linear}
+.phone .rig{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.phone .rig>*{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;opacity:0;will-change:opacity;transition:var(--quick)}
+.phone .rig>:first-child,.phone:is([data-scene="1"],[data-scene="2"],[data-scene="3"],[data-scene=calm]) .menu,.phone:is([data-scene="2"],[data-scene="3"],[data-scene=calm]) .title,.phone[data-scene="3"] .game,.phone[data-scene="1"] .splicer{opacity:1}
+.phone .navy{opacity:0;will-change:opacity;transition:opacity .3s linear}.phone[data-scene="2"] .navy{opacity:1}
+.phone .caps{position:relative;z-index:1}
+.phone .cap[data-cap]{opacity:0;visibility:hidden;will-change:opacity;transition:var(--quick),visibility 0s .16s}
+.phone:is(:not([data-scene]),[data-scene="0"],[data-scene=calm]) .cap[data-cap="0"],.phone:is([data-scene=near],[data-scene="1"]) .cap[data-cap="1"],.phone[data-scene="2"] .cap[data-cap="2"],.phone[data-scene="3"] .cap[data-cap="3"]{opacity:1;visibility:visible;transition:opacity .22s linear .12s,visibility 0s .12s}
 
 /* Sections */
 .sec{max-width:1360px;margin:0 auto;padding:0 var(--side) clamp(56px,7vw,96px)}
@@ -123,9 +132,16 @@ dt{font-weight:800}
   .pane{grid-template-columns:minmax(0,1fr)}
   .split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding-top:28px}
   .cap{align-self:start;gap:12px}
+  .phone[data-real] .device{position:absolute;inset:0}
   .tabs{position:fixed;inset:auto 0 0;z-index:6;padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-radius:0;border-top:1px solid var(--line);background:linear-gradient(#fff,#e6ebed)}
   .tabs a{flex:1;min-height:44px;padding:0 6px;font-size:15px}
   .foot{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+}
+@media(orientation:landscape){  /* a phone on its side: words left, 3DS right */
+  .phone .split{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);gap:20px;padding-top:0}
+  .phone .cap{align-self:center;gap:10px}.phone .cap h1,.phone .cap h2{font-size:28px}.phone .cap p{font-size:16px;line-height:1.4}
+  .phone .row{flex-wrap:nowrap;margin-top:0}.phone .row .btn{min-height:44px;padding:0 14px;font-size:15px;white-space:nowrap}
+  .phone[data-real] .device{position:relative;inset:auto}
 }
 @media(max-width:560px){.dock{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.icon{transition:none}}
