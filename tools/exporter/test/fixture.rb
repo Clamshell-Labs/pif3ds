@@ -148,6 +148,7 @@ module Fixture
                                       :exp_formula => proc { |level| level ** 3 } })
       GameData::GenderRatio.register({ :id => :Genderless, :name => _INTL("Genderless") })
       GameData::GenderRatio.register({ :id => :Female50Percent, :name => _INTL("F50"), :female_chance => 128 })
+      #{%i[None User NearAlly UserOrNearAlly UserAndAllies NearFoe RandomNearFoe AllNearFoes Foe AllFoes NearOther].map { |t| "GameData::Target.register({ :id => :#{t}, :name => _INTL(\"#{t}\") })" }.join("\n      ")}
       GameData::Nature.register({ :id => :HARDY, :id_number => 0, :name => _INTL("Hardy") })
       GameData::Nature.register({ :id => :LONELY, :id_number => 1, :name => _INTL("Lonely"),
                                   :stat_changes => [[:ATTACK, 10], [:DEFENSE, -10]] })

@@ -31,11 +31,11 @@ uint32_t tone_of(const FxCell& c, int sign) {
 }
 }  // namespace
 
-bool FxPlayer::start(const FxPack& pack, int anim, int user, int target, bool swapped, const FxPoint place[2]) {
+bool FxPlayer::start(const FxPack& pack, int anim, int user, int target, bool swapped, const FxPoint place[kPlaces]) {
   stop();
   sprites_.clear();
   sounds_.clear();
-  if (user < -1 || user > 1 || target < -1 || target > 1 || !pack.load(anim, &anim_) || !anim_.frames()) return false;
+  if (user < -1 || user >= kPlaces || target < -1 || target >= kPlaces || !pack.load(anim, &anim_) || !anim_.frames()) return false;
   role_[0] = swapped ? target : user;
   role_[1] = swapped ? user : target;
   cry_ = user;
@@ -99,7 +99,7 @@ void FxPlayer::show(int frame) {
     s.opacity = c.opacity, s.blend = c.blend;
     s.tint = tint_of(c);
     s.light = tone_of(c, 1), s.shade = tone_of(c, -1);
-    auto z_of = [&](int role) { return role_[role] == 1 ? kFoeZ : kMineZ; };
+    auto z_of = [&](int role) { return role_[role] & 1 ? kFoeZ : kMineZ; };
     const int focus = c.focus == 1 ? 1 : c.focus == 2 ? 0 : -1;
     if (c.slot < 2) s.z = z_of(c.slot);
     else if (c.priority == 0) s.z = 10;

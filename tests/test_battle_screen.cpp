@@ -245,8 +245,209 @@ PIF_TEST(battle_items_heal_both_sides) {
   wait(BattleScreen::Panel::Command);
   PIF_EXPECT_EQ(bag.potions, 1);
   PIF_EXPECT_EQ(bag.balls, 5);
-  PIF_EXPECT_EQ(s.battle().foe_item_count, 0);
+  PIF_EXPECT_EQ(s.battle().foe_item_count[0], 0);
   PIF_EXPECT_EQ(s.battle().battlers[1].hp, s.battle().battlers[1].totalhp);
+}
+
+// Two trainers against the player and a partner: orders for the player's own
+// Pokémon only, a target to pick, and everyone's names where they stand.
+PIF_TEST(battle_screen_double_battle_with_a_partner) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load_fixture(bytes, pack)) return;
+  static mon::MonData d;
+  PIF_EXPECT_EQ(d.load(pack), true);
+  mon::Rng rng;
+  mon::Party party;
+  mon::Pokemon me, foe1, foe2, ally;
+  mon::create_pokemon(d, 2, 40, 1, rng, &me);
+  mon::Pokemon low;  // for its Tackle
+  mon::create_pokemon(d, 2, 5, 1, rng, &low);
+  me.moves[0] = low.moves[0], me.pp[0] = low.pp[0];
+  mon::create_pokemon(d, 1, 8, 0, rng, &foe1);
+  mon::create_pokemon(d, 1, 9, 0, rng, &foe2);
+  mon::create_pokemon(d, 2, 6, 0, rng, &ally);
+  foe1.hp = foe2.hp = 2;
+  std::snprintf(foe1.nickname, sizeof foe1.nickname, "Ann");
+  std::snprintf(foe2.nickname, sizeof foe2.nickname, "Bea");
+  std::snprintf(ally.nickname, sizeof ally.nickname, "Cal");
+  party.add(me);
+  Bag bag;
+  bag.party = &party;
+  int32_t money = 0;
+  static battle::BattleSession s;
+  static battle::Trainer one, two, partner;
+  std::snprintf(one.full_name, sizeof one.full_name, "Lass Mimi");
+  std::snprintf(two.full_name, sizeof two.full_name, "Lass Joy");
+  std::snprintf(partner.full_name, sizeof partner.full_name, "Friend Bill");
+  one.base_money = two.base_money = 10;
+  battle::BattleSetup setup;
+  setup.data = &d;
+  setup.peer = &bag;
+  setup.party = party.mons;
+  setup.party_count = party.count;
+  setup.player_name = "Red";
+  setup.money = &money;
+  setup.foe = &foe1;
+  setup.foe_count = 1;
+  setup.trainer = &one;
+  setup.trainer2 = &two;
+  setup.foe2 = &foe2;
+  setup.foe2_count = 1;
+  setup.partner = &partner;
+  setup.partner_party = &ally;
+  setup.partner_count = 1;
+  setup.mine_size = setup.foe_size = 2;
+  setup.seed = 5;
+  PIF_EXPECT_EQ(s.begin(setup), true);
+  Sprites sprites;
+  static BattleScreen scr;
+  scr.open(&s, &d, &sprites, &bag);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  bool both = false, sent = false;
+  auto wait = [&](BattleScreen::Panel p) {
+    const int limit = dr.frames + 4000;
+    while (scr.panel() != p && dr.frames < limit) {
+      dr.step();
+      both = both || std::strstr(s.text(), "challenged by Lass Mimi and Lass Joy");
+      sent = sent || std::strstr(s.text(), "Friend Bill sent out Cal");
+    }
+    PIF_EXPECT_EQ(scr.panel() == p, true);
+  };
+  wait(BattleScreen::Panel::Command);
+  PIF_EXPECT_EQ(both, true);
+  PIF_EXPECT_EQ(sent, true);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("What will Birdo do?"), true);
+  PIF_EXPECT_EQ(dr.p.has("Ann") && dr.p.has("Bea") && dr.p.has("Cal"), true);  // an HP box each
+  // On our side they stand left to right, on theirs right to left.
+  PIF_EXPECT_EQ(s.view().visible[0] && s.view().visible[1] && s.view().visible[2] && s.view().visible[3], true);
+  PIF_EXPECT_EQ(BattleScreen::target_rect(0, 2).x < BattleScreen::target_rect(2, 2).x, true);
+  PIF_EXPECT_EQ(BattleScreen::target_rect(3, 2).x < BattleScreen::target_rect(1, 2).x, true);
+  dr.tap(160, 60);
+  wait(BattleScreen::Panel::Fight);
+  dr.step();
+  dr.tap(BattleScreen::move_rect(0).cx(), BattleScreen::move_rect(0).cy());
+  wait(BattleScreen::Panel::Target);
+  // The foe across comes first; the D-pad goes to the other one, and B goes back.
+  dr.step();
+  PIF_EXPECT_EQ(s.request().targets & 0b1010, 0b1010);
+  PIF_EXPECT_EQ(dr.ui.focused(), BattleScreen::kTarget0 + 1);
+  dr.step(Act::Left);
+  PIF_EXPECT_EQ(dr.ui.focused(), BattleScreen::kTarget0 + 3);
+  dr.step(Act::Cancel);
+  wait(BattleScreen::Panel::Fight);
+  dr.step();
+  dr.step(Act::Confirm);
+  wait(BattleScreen::Panel::Target);
+  const int before = s.battle().battlers[3].hp;
+  const Rect at = BattleScreen::target_rect(3, 2);
+  dr.step();
+  dr.tap(at.cx(), at.cy());
+  // The partner needs no orders: on to the round.
+  bool fainted = false;
+  while (!fainted && dr.frames < 9000) {
+    dr.step();
+    fainted = s.battle().battlers[3].hp < before;
+    PIF_EXPECT_EQ(scr.panel() == BattleScreen::Panel::Command, false);
+  }
+  PIF_EXPECT_EQ(fainted, true);
+  while (!dr.stack.empty() && dr.frames < 60000) dr.step(dr.frames % 8 ? Act::None : Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  PIF_EXPECT_EQ(s.decision(), 1);
+  PIF_EXPECT_EQ(money, 170);  // both trainers pay: 8 x 10 + 9 x 10
+}
+
+// A pair of wild Pokémon: a ball goes for the one picked, and the battle goes on with the other.
+PIF_TEST(battle_screen_ball_at_one_of_two_wild) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load_fixture(bytes, pack)) return;
+  static mon::MonData d;
+  PIF_EXPECT_EQ(d.load(pack), true);
+  mon::Rng rng;
+  mon::Party party;
+  mon::Pokemon a, b, wild[2];
+  mon::create_pokemon(d, 2, 40, 1, rng, &a);
+  mon::create_pokemon(d, 2, 40, 1, rng, &b);
+  mon::Pokemon low;  // for its Tackle
+  mon::create_pokemon(d, 2, 5, 1, rng, &low);
+  a.moves[0] = b.moves[0] = low.moves[0], a.pp[0] = b.pp[0] = low.pp[0];
+  mon::create_pokemon(d, 1, 2, 0, rng, &wild[0]);
+  mon::create_pokemon(d, 1, 2, 0, rng, &wild[1]);
+  wild[0].hp = wild[1].hp = 1;
+  std::snprintf(b.nickname, sizeof b.nickname, "Bibi");
+  party.add(a);
+  party.add(b);
+  Bag bag;
+  bag.party = &party;
+  bag.balls = 90;
+  static battle::BattleSession s;
+  battle::BattleSetup setup;
+  setup.data = &d;
+  setup.peer = &bag;
+  setup.party = party.mons;
+  setup.party_count = party.count;
+  setup.player_name = "Red";
+  setup.foe = wild;
+  setup.foe_count = 2;
+  setup.mine_size = setup.foe_size = 2;
+  setup.seed = 4;
+  PIF_EXPECT_EQ(s.begin(setup), true);
+  Sprites sprites;
+  static BattleScreen scr;
+  scr.open(&s, &d, &sprites, &bag);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  auto wait = [&](BattleScreen::Panel p) {
+    const int limit = dr.frames + 4000;
+    while (scr.panel() != p && dr.frames < limit) dr.step();
+    PIF_EXPECT_EQ(scr.panel() == p, true);
+  };
+  wait(BattleScreen::Panel::Command);
+  PIF_EXPECT_EQ(s.battle().battlers[1].name && s.battle().battlers[3].name, true);
+  // An order for the first, then the second goes back to it; no ball from the second.
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Run"), true);
+  dr.tap(160, 60);
+  wait(BattleScreen::Panel::Fight);
+  dr.step();
+  dr.step(Act::Confirm);
+  wait(BattleScreen::Panel::Target);
+  dr.step();
+  dr.step(Act::Confirm);
+  wait(BattleScreen::Panel::Command);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("What will Bibi do?"), true);
+  PIF_EXPECT_EQ(dr.p.has("Run") || dr.p.has("Ball x"), false);
+  dr.step(Act::Cancel);
+  wait(BattleScreen::Panel::Command);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("What will Birdo do?"), true);
+  while (s.battle().caught_count == 0 && dr.frames < 60000) {
+    if (scr.panel() == BattleScreen::Panel::Command && s.request().kind == battle::BattleSession::Req::Command) {
+      dr.step(Act::Aux);
+      wait(BattleScreen::Panel::Target);
+      PIF_EXPECT_EQ(s.request().targets, 0b1010);
+      dr.step();
+      dr.step(Act::Left);
+      dr.step(Act::Confirm);
+    }
+    dr.step();
+  }
+  PIF_EXPECT_EQ(s.battle().caught_count, 1);
+  while (s.view().visible[3] && dr.frames < 60000) dr.step();
+  PIF_EXPECT_EQ(s.view().visible[1], true);
+  PIF_EXPECT_EQ(s.decision(), 0);
+  // One is left: the next ball needs no picking, and ends it.
+  while (!dr.stack.empty() && dr.frames < 90000) {
+    PIF_EXPECT_EQ(scr.panel() == BattleScreen::Panel::Target, false);
+    if (scr.panel() == BattleScreen::Panel::Command && s.request().kind == battle::BattleSession::Req::Command) dr.step(Act::Aux);
+    else dr.step(scr.panel() == BattleScreen::Panel::Confirm ? Act::Cancel : Act::None);
+  }
+  PIF_EXPECT_EQ(s.decision(), 4);
+  PIF_EXPECT_EQ(party.count, 4);
 }
 
 PIF_TEST(battle_screen_quick_throw_catches) {

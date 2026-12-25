@@ -39,9 +39,9 @@ class BattleScreen : public ui::Screen {
   enum : ui::Id {
     kContinueId = 60, kFightId, kBagId, kPartyId, kRunId, kQuickId, kBackId, kInfoId, kYesId, kNoId,
     kPrevId, kNextId,
-    kMove0 = 80, kMember0 = 90, kItem0 = 100, kForget0 = 140, kOption0 = 150
+    kMove0 = 80, kMember0 = 90, kItem0 = 100, kForget0 = 140, kOption0 = 150, kShiftId = 160, kTarget0 = 170
   };
-  enum class Panel : uint8_t { Wait, Message, Command, Fight, Party, Bag, Confirm, Forget, Done };
+  enum class Panel : uint8_t { Wait, Message, Command, Fight, Target, Party, Bag, Confirm, Forget, Done };
 
   static constexpr int kMessageFrames = 90;  // a message closes by itself after 1.5 s
   static constexpr int kOutroFrames = 24;
@@ -63,12 +63,16 @@ class BattleScreen : public ui::Screen {
   // Layout, public for tests and the doc's table.
   static ui::Rect move_rect(int slot);
   static ui::Rect member_rect(int i);
+  static ui::Rect target_rect(int battler, int side_size);
+  // The HP box on the top screen: narrower rows when more stand on a side.
+  static ui::Rect hp_rect(int battler, int side_size);
 
  private:
   void on_new_request(ui::Ui& ui, const battle::BattleSession::Request& r);
   void safari_panel(ui::Ui& ui);
   void command_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
   void fight_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
+  void target_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
   void party_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
   void choice_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
   void bag_panel(ui::Ui& ui);
@@ -77,8 +81,8 @@ class BattleScreen : public ui::Screen {
   void throw_sound();
   bool anim_done(const battle::BattleSession::Request& r) const;
   int shown_hp(int idx) const;
-  void hp_box(ui::Painter& p, int idx, float x, float y, bool player) const;
-  void hp_box_pixel(ui::Painter& p, int idx, int x, int y, bool player) const;
+  void hp_box(ui::Painter& p, int idx) const;
+  void hp_box_pixel(ui::Painter& p, int idx, ui::Rect r) const;
   void backdrop_pixel(ui::Painter& p) const;
   battle::FxPoint stands_at(int idx) const;
   ui::Result answer(ui::Ui& ui);
@@ -95,6 +99,7 @@ class BattleScreen : public ui::Screen {
   battle::FxPlayer fx_;
   BallThrow throw_;  // stays once it holds the Pokémon
   int throw_at_ = 0;  // the battler
+  int pointed_ = -1;  // the battler under the cursor (Panel::Target)
   Panel panel_ = Panel::Wait;
   uint32_t serial_ = 0;
   int frame_ = 0;       // frames since the current request arrived

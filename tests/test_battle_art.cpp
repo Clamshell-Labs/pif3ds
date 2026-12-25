@@ -20,7 +20,7 @@ using namespace pif;
 using namespace pif::battle;
 
 namespace {
-constexpr FxPoint kPlaces[2] = {{96, 130}, {304, 50}};
+constexpr FxPoint kPlaces[FxPlayer::kPlaces] = {{96, 130}, {304, 50}};
 
 // Converts the fixture's battle art once; null without the fixture.
 const FxPack* art() {

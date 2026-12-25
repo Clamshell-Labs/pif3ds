@@ -114,6 +114,12 @@ struct Player {
         log.push_back(std::string(s.text()) + " [" + r.options[team_full_choice] + "]");
         s.reply(team_full_choice);
         break;
+      case BattleSession::Req::Target: {
+        int pick = 0;
+        while (!(r.targets >> pick & 1)) ++pick;
+        s.reply(pick);
+        break;
+      }
       case BattleSession::Req::Party: {
         battle::Battle& b = s.battle();
         if (r.prompt) {

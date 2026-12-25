@@ -116,7 +116,9 @@ bool Battle::item_menu(int idx, bool first_action) {
     if (battle_item_target(item) != ItemTarget::None) {
       const ItemTarget kind = battle_item_target(item);
       int member = battlers[idx].pokemon_index, move = -1;
-      if (kind == ItemTarget::Pokemon || kind == ItemTarget::Move) {
+      int mine = 0;
+      for (const Battler& b : battlers) mine += b.pokemon && !b.fainted() && owned_by_player(b.index);
+      if (kind == ItemTarget::Pokemon || kind == ItemTarget::Move || (kind == ItemTarget::Battler && mine > 1)) {
         member = scene->choose_party_member(*this, "Use on which Pokémon?");
         if (member < 0 || member >= party_size(idx)) continue;
       }

@@ -35,6 +35,15 @@ struct BattleSetup {
   const Pokemon* foe = nullptr;
   int foe_count = 0;
   const Trainer* trainer = nullptr;
+  // Larger battles (setBattleMode): how many fight on each side. A second
+  // trainer against the player, and a partner beside them.
+  int mine_size = 1, foe_size = 1;
+  const Trainer* trainer2 = nullptr;
+  const Pokemon* foe2 = nullptr;
+  int foe2_count = 0;
+  const Trainer* partner = nullptr;
+  const Pokemon* partner_party = nullptr;
+  int partner_count = 0;
 };
 
 class BattleSession : public Scene {
@@ -43,8 +52,9 @@ class BattleSession : public Scene {
     None,
     Message,     // text(): wait for A / tap, or a moment
     Confirm,     // text(): Yes (reply 1) / No (reply 0)
-    Command,     // reply 0 Fight, 1 Bag, 2 Pokémon, 3 Run
-    Fight,       // reply move slot, -1 back
+    Command,     // reply 0 Fight, 1 Bag, 2 Pokémon, 3 Run; -1 back to the Pokémon before (not when `first`)
+    Fight,       // reply move slot, -1 back, -3 Shift (when can_shift)
+    Target,      // reply a battler out of `targets`, -1 back
     Party,       // reply party index, -1 cancel (only when can_cancel); prompt set = any member
     Choice,      // text() with options[option_count]: reply the choice or cancel_value
     Item,        // reply_item(ball, target), or reply(-1) for back
@@ -60,6 +70,9 @@ class BattleSession : public Scene {
     Req kind = Req::None;
     int idx = 0;               // battler (Command, Fight, Party, Item)
     bool can_cancel = false;   // Party
+    bool first = true;         // Command: nobody has an order yet this round
+    bool can_shift = false;    // Fight
+    uint8_t targets = 0;       // Target: one bit for each battler
     Anim anim = Anim::None;
     int target = 0;            // Anim: the battler
     int from_hp = 0, to_hp = 0;  // Anim::Hp
@@ -107,7 +120,7 @@ class BattleSession : public Scene {
   const char* text() const { return view_.message; }
   bool done() const { return req_.kind == Req::Done; }
   int decision() const { return battle_.decision; }
-  const Pokemon& foe(int i) const { return foe_[i]; }  // after the battle: what is left of it
+  const Pokemon& foe(int i) const { return foes_[i]; }  // after the battle: what is left of it
   // Party levels at the start (pbEvolutionCheck's currentLevels).
   int start_level(int i) const { return i >= 0 && i < kMaxParty ? start_levels_[i] : 0; }
 
@@ -150,8 +163,10 @@ class BattleSession : public Scene {
   bool item_menu(Battle&, int idx, uint32_t* item, int* target) override;
   void throw_ball(uint32_t ball, int shakes, bool critical, int target) override;
   void throw_success() override;
-  int command_menu(Battle& battle, int idx) override;
+  int command_menu(Battle& battle, int idx, bool first) override;
   int fight_menu(Battle& battle, int idx) override;
+  int choose_target(Battle& battle, int idx, Target target) override;
+  void swap_battlers(int a, int b) override;
   int party_screen(Battle& battle, int idx, bool can_cancel) override;
   int choose(const char* msg, const char* const* options, int n, int cancel_value) override;
   int choose_party_member(Battle& battle, const char* prompt) override;
@@ -174,7 +189,9 @@ class BattleSession : public Scene {
   Battle battle_;
   TrainerAi ai_;
   Trainer trainer_;
-  Pokemon foe_[kMaxParty];
+  Pokemon foes_[kMaxSideParty];  // the second trainer's after the first's
+  Pokemon partners_[kMaxParty];
+  int thrown_at_ = 1;  // the battler the last ball went for
   int start_levels_[kMaxParty] = {};
   platform::Coroutine co_;
   Request req_;

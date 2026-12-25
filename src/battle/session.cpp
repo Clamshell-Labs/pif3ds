@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <utility>
 
 namespace pif::battle {
 
@@ -31,13 +32,19 @@ bool BattleSession::begin(const BattleSetup& s) {
   if (co_.running() || !s.data || !s.party || s.foe_count <= 0) return false;
   sound_head_ = sound_count_ = 0;
   const int n = s.foe_count < kMaxParty ? s.foe_count : kMaxParty;
-  for (int i = 0; i < kMaxParty; ++i) foe_[i] = i < n ? s.foe[i] : Pokemon{};
+  const int n2 = !s.trainer || !s.trainer2 ? 0 : s.foe2_count < kMaxParty ? s.foe2_count : kMaxParty;
+  for (int i = 0; i < kMaxSideParty; ++i) foes_[i] = i < n ? s.foe[i] : i < n + n2 ? s.foe2[i - n] : Pokemon{};
+  const int np = !s.partner ? 0 : s.partner_count < kMaxParty ? s.partner_count : kMaxParty;
+  for (int i = 0; i < kMaxParty; ++i) partners_[i] = i < np ? s.partner_party[i] : Pokemon{};
   for (int i = 0; i < kMaxParty; ++i) start_levels_[i] = i < s.party_count ? s.party[i].level : 0;
   if (s.trainer) trainer_ = *s.trainer;
   battle_.~Battle();  // reset in place: Battle is too big for a temporary on the stack
   new (&battle_) Battle();
-  battle_.init(s.data, this, &ai_, s.party, s.party_count, foe_, n, s.player_name, s.trainer ? &trainer_ : nullptr,
+  battle_.init(s.data, this, &ai_, s.party, s.party_count, foes_, n, s.player_name, s.trainer ? &trainer_ : nullptr,
                s.seed);
+  if (n2 > 0) battle_.add_opponent(*s.trainer2, foes_ + n, n2);
+  if (np > 0) battle_.set_partner(*s.partner, partners_, np);
+  battle_.set_sides(s.mine_size, s.foe_size);
   battle_.internal_battle = s.internal;
   battle_.peer = s.peer;
   battle_.player_id = s.player_id;
@@ -188,9 +195,12 @@ void BattleSession::play_cry(int battler) {
 void BattleSession::start_battle(Battle&) {
   // Wild Pokémon are on the field from the start; trainers send theirs out.
   if (battle_.wild) {
-    view_.visible[1] = true;
-    view_.shown_hp[1] = battle_.battlers[1].hp;
-    push_cry(battle_.battlers[1]);
+    for (int i = 1; i < 2 * battle_.side_size[1]; i += 2) {
+      if (!battle_.battlers[i].pokemon) continue;
+      view_.visible[i] = true;
+      view_.shown_hp[i] = battle_.battlers[i].hp;
+      push_cry(battle_.battlers[i]);
+    }
   }
   animate(Anim::Intro, 1);
 }
@@ -242,12 +252,26 @@ bool BattleSession::item_menu(Battle&, int idx, uint32_t* item, int* target) {
   r.idx = idx;
   if (ask(r) <= 0) return false;
   *item = reply_item_;
-  *target = reply_target_;
-  return true;
+  *target = idx;
+  if (!is_poke_ball(*item)) return true;
+  // The one foe there is, or whichever the player picks.
+  Request t;
+  t.kind = Req::Target;
+  t.idx = idx;
+  int foes = 0;
+  for (const Battler& b : battle_.battlers) {
+    if (b.fainted() || !b.pokemon || !b.opposes(idx)) continue;
+    ++foes;
+    *target = b.index;
+    t.targets = static_cast<uint8_t>(t.targets | 1 << b.index);
+  }
+  if (foes > 1) *target = ask(t);
+  return *target >= 0;
 }
 
 void BattleSession::throw_ball(uint32_t ball, int shakes, bool critical, int target) {
   Request r;
+  thrown_at_ = target;
   r.kind = Req::Anim;
   r.anim = Anim::Throw;
   r.target = target;
@@ -259,24 +283,46 @@ void BattleSession::throw_ball(uint32_t ball, int shakes, bool critical, int tar
 
 void BattleSession::throw_success() {
   push_sound(Sound::Capture, 0);
-  view_.visible[1] = false;
-  animate(Anim::Caught, 1);
+  view_.visible[thrown_at_] = false;
+  animate(Anim::Caught, thrown_at_);
 }
 
-int BattleSession::command_menu(Battle&, int idx) {
+int BattleSession::command_menu(Battle&, int idx, bool first) {
   Request r;
   r.kind = Req::Command;
   r.idx = idx;
+  r.first = first;
   const int v = ask(r);
   if (v == 1) view_.message[0] = '\0';  // the Bag shows only its own messages
-  return v >= 0 && v <= 3 ? v : 0;
+  return v >= (first ? 0 : -1) && v <= 3 ? v : 0;
 }
 
-int BattleSession::fight_menu(Battle&, int idx) {
+int BattleSession::fight_menu(Battle& battle, int idx) {
   Request r;
   r.kind = Req::Fight;
   r.idx = idx;
+  r.can_shift = battle.can_shift(idx);
   return ask(r);
+}
+
+int BattleSession::choose_target(Battle& battle, int idx, Target target) {
+  if (target_num_targets(target) != 1 || target == Target::RandomNearFoe) return idx;  // nothing to pick
+  Request r;
+  r.kind = Req::Target;
+  r.idx = idx;
+  int n = 0, only = idx;
+  for (const Battler& b : battle.battlers) {
+    if (!b.pokemon || b.fainted() || !battle.move_can_target(idx, b.index, target)) continue;
+    r.targets = static_cast<uint8_t>(r.targets | 1 << b.index);
+    only = b.index;
+    ++n;
+  }
+  return n > 1 ? ask(r) : only;
+}
+
+void BattleSession::swap_battlers(int a, int b) {
+  std::swap(view_.visible[a], view_.visible[b]);
+  std::swap(view_.shown_hp[a], view_.shown_hp[b]);
 }
 
 int BattleSession::choose(const char* msg, const char* const* options, int n, int cancel_value) {
