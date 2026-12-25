@@ -13,6 +13,10 @@ constexpr int kIvMax = 31;
 constexpr int kNicknameBytes = 24;
 constexpr int kPartySize = 6;
 
+// Pokemon#shiny?, #body_shiny and #head_shiny. A fusion met already fused has
+// neither half's.
+constexpr uint8_t kShiny = 1, kShinyBody = 2, kShinyHead = 4;
+
 enum class Status : uint8_t { None, Sleep, Poison, Burn, Paralysis, Frozen };
 
 struct Pokemon {
@@ -30,7 +34,7 @@ struct Pokemon {
   uint8_t ev[kStatCount] = {};
   uint16_t ability = kNone16;  // ABIL index
   uint8_t ability_index = 0;   // 0/1 normal, 2+ hidden (Pokemon#ability_index)
-  uint8_t shiny = 0;
+  uint8_t shiny = 0;           // 0 = not; else kShiny, and for a fusion which halves were
   uint16_t moves[kMaxMoves] = {kNone16, kNone16, kNone16, kNone16};  // MOVE indices
   uint8_t pp[kMaxMoves] = {};
   uint8_t pp_ups[kMaxMoves] = {};
@@ -52,6 +56,10 @@ struct Pokemon {
   bool egg() const { return egg_steps != 0; }
   bool able() const { return exists() && !egg() && hp > 0; }
   bool fused() const { return head != 0; }
+  // The halves the other way round (DNA Reversers).
+  uint8_t shiny_swapped() const {
+    return static_cast<uint8_t>((shiny & kShiny) | (shiny & kShinyBody ? kShinyHead : 0) | (shiny & kShinyHead ? kShinyBody : 0));
+  }
   uint32_t species_id(int nb_pokemon) const {
     return head ? static_cast<uint32_t>(body) * nb_pokemon + head : base_id(body);
   }
@@ -137,6 +145,8 @@ struct FuseChoices {
 // parts' ability objects as its "hidden" flags, which are always truthy, so
 // the offer is abilityList[4] and [5]: the body's and the head's hidden slot.
 void fusion_ability_choices(const Species& fused, uint16_t out[2]);
+// Pokemon::shiny of the two fused.
+uint8_t fused_shiny(const Pokemon& body, const Pokemon& head);
 bool fuse(const MonData& data, const Pokemon& body, const Pokemon& head, bool super_splicers,
           const FuseChoices& choices, Pokemon* out);
 // pbUnfuse (052_AddOns/New Items effects.rb): *fused becomes its body half

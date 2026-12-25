@@ -6,6 +6,7 @@
 #include "battle/battle_items.h"
 #include "core/symbol.h"
 #include "mon/fusion.h"
+#include "screens/shiny_star.h"
 #include "ui/pixel.h"
 #include "ui/theme.h"
 #include "ui/wrap.h"
@@ -685,7 +686,7 @@ void BattleScreen::draw_effect(ui::Painter&) {
       const battle::Battler& bt = s_->battle().battlers[s.battler];
       if (!v.visible[s.battler] || !bt.pokemon || !sprites_) continue;
       const mon::Pokemon* shown = bt.display_pokemon();
-      handle = sprites_->battler(shown->body, shown->head, shown->sprite);
+      handle = sprites_->battler(shown->body, shown->head, shown->sprite, shown->shiny);
       if (handle < 0) continue;
       if (s.battler == 0) s.mirror = !s.mirror;  // it faces the foe
     }
@@ -749,7 +750,7 @@ void BattleScreen::draw_top(ui::Painter& p) {
     if (fx_.takes_part(idx)) continue;  // draw_effect has it
     if (!visible || !bt.pokemon || !sprites_) continue;
     const mon::Pokemon* shown = bt.display_pokemon();
-    const int h = sprites_->battler(shown->body, shown->head, shown->sprite);
+    const int h = sprites_->battler(shown->body, shown->head, shown->sprite, shown->shiny);
     if (h < 0) continue;
     if (rows <= 0) continue;
     // The player's side is the front sprite mirrored (IF has no back sprites).
@@ -776,8 +777,12 @@ void BattleScreen::draw_top(ui::Painter& p) {
     draw_effect(p);
     art_->plane(fx_.front());
   }
-  if (v.visible[1] || (anim && r.target == 1)) hp_box(p, 1, 12, 14, false);
-  if (v.visible[0] || (anim && r.target == 0)) hp_box(p, 0, 212, 120, true);
+  // The star sits on the outer edge of the box, as in the game.
+  auto star = [&](int idx, float x, float y) {
+    if (b.battlers[idx].pokemon) draw_shiny_stars(p, b.battlers[idx].display_pokemon()->shiny, x, y, 0.637f);
+  };
+  if (v.visible[1] || (anim && r.target == 1)) hp_box(p, 1, 12, 14, false), star(1, 182, 36);
+  if (v.visible[0] || (anim && r.target == 0)) hp_box(p, 0, 212, 120, true), star(0, 207, 152);
   if (thrown && ball.ball) draw_ball(p, ball);  // it flies in front of the HP boxes
   // Ability banner.
   if (v.splash >= 0 && v.splash < battle::kMaxBattlers) {

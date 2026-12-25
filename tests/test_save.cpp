@@ -114,7 +114,7 @@ PIF_TEST(save_round_trip_keeps_state) {
   const char* kLong = "A text variable longer than the forty-seven characters old saves had room for";
   g_a.set_variable_str(300, kLong);
   g_a.daycare[1].mon.body = 25;
-  g_a.daycare[1].mon.shiny = 1;
+  g_a.daycare[1].mon.shiny = pif::mon::kShiny | pif::mon::kShinyHead;
   g_a.daycare[1].mon.sprite = 28;
   g_a.flash_used = true;
   g_a.town_x = 37;
@@ -205,7 +205,7 @@ PIF_TEST(save_round_trip_keeps_state) {
   PIF_EXPECT_EQ(g_b.daycare[0].mon.exists(), false);
   PIF_EXPECT_EQ(g_b.daycare[1].mon.level, 12);
   PIF_EXPECT_EQ(int(g_b.daycare[1].mon.sprite), 28);
-  PIF_EXPECT_EQ(int(g_b.daycare[1].mon.shiny), 1);
+  PIF_EXPECT_EQ(int(g_b.daycare[1].mon.shiny), int(pif::mon::kShiny | pif::mon::kShinyHead));
   PIF_EXPECT_EQ(g_b.weather == Weather::Storm && g_b.weather_power == 4 && g_b.roamed_already, true);
   PIF_EXPECT_EQ(g_b.roamers[1].map == 288 && g_b.roamers[1].mon.hp == 71 && g_b.roamers[1].mon.body == 245, true);
   PIF_EXPECT_EQ(g_b.hidden_map_steps, 1499);

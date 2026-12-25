@@ -34,6 +34,13 @@ bool World::kanto_dark(int map) const {
          ((all || gs.switch_on(kSwitchDarkness + 3)) && has(kStage3, map)) || (all && has(kStage4, map));
 }
 
+// pbDayNightTint. Darkrai's darkness tints every map under the sky, also those
+// it hasn't reached.
+DayTone World::day_tone() const {
+  if (current_ < 0 || !slots_[current_].used || !slots_[current_].map.outdoor()) return {};
+  return world::day_tone(gs_->hour * 60 + gs_->minute, gs_->switch_on(kSwitchDarkness));
+}
+
 // The map the player is on, which is dark by itself or because of the quest, whose darkness also
 // falls while the player stands in it (apply_darkness).
 void World::update_place() {

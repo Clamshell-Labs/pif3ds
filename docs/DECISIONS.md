@@ -792,3 +792,18 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - `kConverterVersion` is 35. Only `audio.pak` and `convert.stamp` differ.
 - **D-pad:** the 45° cone from a button's centre jumped over buttons: Down on the character screen went from Name to Confirm, and in battle from Fight to Run. A move now goes to the nearest row that shares some width with the button, there to the one most in line, and the opposite direction goes back where the move came from. Left and Right stay in their row.
 - **Lists** (Bag, Mart, Trainer Card, clothes): Down on the last entry goes on to the buttons below instead of back to the top. Before, Give in the Bag could only be touched.
+
+## D-115 Shiny colours
+- **What the game does:** it has no shiny drawings. It turns the colours of the normal one around the colour wheel. Eighteen species have an angle of their own (`SHINY_COLOR_OFFSETS`); the others get one from their number, and a fusion from the halves that were shiny when it was fused.
+- **Decision:** the app does the same as it loads a picture (`mon/shiny`), so every drawing, alternates included, has its shiny colours and the packs need no reconverting. The angles match the game's Ruby for all 501 species and every pair of them in all four states.
+- **Halves:** `Pokemon::shiny` has a bit for each. Fusing sets them, unfusing gives each half its own back (before, the body always kept it), and DNA Reversers swap them. A fusion met already shiny gives it to one half at random when unfused, as in the game.
+- **Saves:** the two bits were unused in the byte that holds `shiny`, so the format has no new version. A fusion saved before has neither, and gets the colours of one met already shiny.
+- **Stars:** a gold star of our own on the HP box, the party and the summary, two if both halves are shiny. The game's "Shiny" animation plays as one comes out in battle.
+- **Left out:** the game's black star for shininess that didn't come by chance (Shiny Balls).
+
+## D-116 The day and night tint
+- **Decision:** maps under the open sky take on the game's colours of the hour (`PBDayNight::HourlyTones`, blended by the minute), by the console's clock and what beds and the Sleeping Bag add to it. Darkrai's darkness has its own tone, on every outdoor map, as in the game.
+- **How:** the map and the characters are drawn into a 512x256 picture in video memory, then onto the screen through the GPU's six colour stages, which do the game's sum on every pixel: grey by so much, add, take away (`app/tint_layer`). An overlay can't grey. By day nothing is in between and nothing is spent.
+- **Memory:** 768 KB of video memory, which the 64 MB (D-108) don't include. If that can't be had, the map stays as it was.
+- **Not tinted**, as in the game: fog, weather, pictures, messages and menus. A panorama behind a map is tinted here and isn't in the game.
+- **The clock** is the console's, not the game's own of 24 minutes a day, as everywhere else in the port.

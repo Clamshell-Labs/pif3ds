@@ -5,6 +5,7 @@
 #include "core/arena.h"
 #include "core/pack.h"
 #include "world/charset.h"
+#include "world/day_tone.h"
 #include "world/encounters.h"
 #include "world/events.h"
 #include "world/game_state.h"
@@ -366,6 +367,7 @@ class World : public ScriptHost, public SwitchSource {
   bool event_running() const { return main_.running(); }
   // Darkness has spread to this outdoor map of Kanto.
   bool kanto_dark(int map) const;
+  DayTone day_tone() const;  // on the map the player is on
   // Whether wild Pokémon here may have their hidden abilities today.
   bool hidden_ability_map() const;
 

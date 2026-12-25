@@ -171,7 +171,9 @@ PIF_TEST(ui_dpad_takes_the_next_row_and_goes_back_the_same_way) {
 
 namespace {
 struct StubSprites : SpriteSource {
-  int battler(uint16_t body, uint16_t head, uint8_t pick = 0) override { return pick * 1000000 + body * 1000 + head; }
+  int battler(uint16_t body, uint16_t head, uint8_t pick = 0, uint8_t shiny = 0) override {
+    return shiny * 100000000 + pick * 1000000 + body * 1000 + head;
+  }
   int more = 0;  // alternates of every fusion: picks 1, 2, ...
   int alternates(uint16_t, uint16_t head, uint8_t* picks, int max) override {
     for (int i = 0; head && i < more && i < max; ++i) picks[i] = static_cast<uint8_t>(i + 1);

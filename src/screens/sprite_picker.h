@@ -17,7 +17,7 @@ class SpritePicker : public ui::Screen {
   static bool choices(ui::SpriteSource* sprites, uint16_t body, uint16_t head) {
     return sprites && sprites->alternates(body, head, nullptr, 0) > 0;
   }
-  void open(ui::SpriteSource* sprites, uint16_t body, uint16_t head, uint8_t pick, const char* name);
+  void open(ui::SpriteSource* sprites, uint16_t body, uint16_t head, uint8_t pick, const char* name, uint8_t shiny = 0);
 
   void enter(ui::Ui& ui) override;
   ui::Result update(ui::Ui& ui) override;
@@ -34,6 +34,7 @@ class SpritePicker : public ui::Screen {
 
   ui::SpriteSource* sprites_ = nullptr;
   uint16_t body_ = 0, head_ = 0;
+  uint8_t shiny_ = 0;
   char name_[64] = {};
   uint8_t picks_[256] = {};  // [0] is the main one
   int n_ = 1, picked_ = 0, shown_ = 0, page_ = 0;

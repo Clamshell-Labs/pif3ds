@@ -11,10 +11,12 @@ using ui::Align;
 
 ui::Rect SpritePicker::cell_rect(int i) { return rect_of(7 + (i % 3) * 103, 3 + (i / 3) * 102, 100, 100); }
 
-void SpritePicker::open(ui::SpriteSource* sprites, uint16_t body, uint16_t head, uint8_t pick, const char* name) {
+void SpritePicker::open(ui::SpriteSource* sprites, uint16_t body, uint16_t head, uint8_t pick, const char* name,
+                        uint8_t shiny) {
   sprites_ = sprites;
   body_ = body;
   head_ = head;
+  shiny_ = shiny;
   std::snprintf(name_, sizeof name_, "%s", name ? name : "");
   picks_[0] = 0;
   constexpr int kMax = static_cast<int>(sizeof picks_) - 1;
@@ -47,7 +49,7 @@ ui::Result SpritePicker::update(ui::Ui& ui) {
     const ui::Id id = static_cast<ui::Id>(kCell0 + c);
     if (ui.button(id, r, "")) picked_ = shown_ = i;
     else if (ui.focused() == id) shown_ = i;
-    if (const int h = sprites_->battler(body_, head_, picks_[i]); h >= 0)
+    if (const int h = sprites_->battler(body_, head_, picks_[i], shiny_); h >= 0)
       p.battler(h, static_cast<float>(r.x + 2), static_cast<float>(r.y + 2), 1.0f, false, 0.55f);
     if (i == picked_) p.outline(r.x, r.y, r.w, r.h, 3, th.primary, 0.6f);
   }
@@ -80,7 +82,7 @@ void SpritePicker::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
-  const int h = sprites_ ? sprites_->battler(body_, head_, picks_[shown_]) : -1;
+  const int h = sprites_ ? sprites_->battler(body_, head_, picks_[shown_], shiny_) : -1;
   if (h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);
   char text[48];
   constexpr float kX = 212;

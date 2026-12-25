@@ -235,7 +235,7 @@ void PartyScreen::draw_top(ui::Painter& p) {
   mon::compose(*data_, m.body, m.head, &sp);
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);  // sprite card (mock a4/a8)
-  const int handle = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m)) : -1;
+  const int handle = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);
   const float x = 212;
@@ -247,6 +247,7 @@ void PartyScreen::draw_top(ui::Painter& p) {
   }
   std::snprintf(buf, sizeof buf, "Lv. %u", m.level);
   p.text(x, 54, buf, 0.55f, th.text, Align::Left, 0.8f);
+  draw_shiny_stars(p, m.shiny, x + 72, 58, 0.8f);
   const int total = m.stats[mon::kHp];
   p.rect(x, 84, 168, 8, 0x303030FF, 0.8f);
   p.rect(x, 84, 168.0f * (total > 0 ? static_cast<float>(m.hp) / total : 0.0f), 8, hp_bar_colour(m.hp, total), 0.81f);

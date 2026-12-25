@@ -95,7 +95,7 @@ ui::Result SummaryScreen::update(ui::Ui& ui) {
   back.glyph = "B";
   const bool close = ui.button(kBackId, rect(4, 212, 72, 24), "Back", back);
   if (drawings_ && ui.button(kSpriteId, rect(80, 212, 72, 24), "Sprite")) {
-    picker_.open(sprites_, mon().body, mon().head, mon().sprite, species_.name);
+    picker_.open(sprites_, mon().body, mon().head, mon().sprite, species_.name, mon().shiny);
     picking_ = true;
     return ui::Result::Push;
   }
@@ -241,7 +241,7 @@ void SummaryScreen::draw_top(ui::Painter& p) {
   const mon::Pokemon& m = mon();
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);  // sprite card (mock a4/a8)
-  const int handle = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m)) : -1;
+  const int handle = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);
   char buf[64];
@@ -304,7 +304,7 @@ void SummaryScreen::draw_top(ui::Painter& p) {
     std::snprintf(buf, sizeof buf, "Body: %s", species_.body_data.name);
     p.text(x, 164, buf, 0.45f, th.dim, Align::Left, 0.8f);
   }
-  if (m.shiny) p.text(x, 186, "Shiny", 0.45f, th.accent, Align::Left, 0.8f);
+  if (const int w = draw_shiny_stars(p, mon::art_shiny(m), x, 188, 0.8f)) p.text(x + static_cast<float>(w + 4), 186, "Shiny", 0.45f, th.accent, Align::Left, 0.8f);
 }
 
 }  // namespace pif::screens

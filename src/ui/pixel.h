@@ -65,6 +65,8 @@ Image card_selected(int w, int h, const CardStyle& s);
 Image party_ball(int state, uint32_t edge, uint32_t empty);
 // 14 x 14 red and white ball, for packs without the game's thrown balls.
 Image plain_ball();
+// 11 x 11 gold star of a shiny Pokémon.
+Image star();
 
 // The bottom screen's teal ground with the DNA weave tile; (ox, oy) is
 // where the image sits on the screen, so pieces of ground line up.

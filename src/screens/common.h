@@ -6,6 +6,8 @@
 #include "mon/fusion.h"
 #include "mon/mon_data.h"
 #include "mon/pokemon.h"
+#include "mon/shiny.h"
+#include "screens/shiny_star.h"
 #include "ui/screen.h"
 #include "ui/pixel.h"
 #include "ui/theme.h"
@@ -84,8 +86,9 @@ inline void draw_mon_card(ui::Painter& p, const mon::MonData& d, const mon::Poke
   const int icon = r.h - 8;
   float tx = r.x + 6;
   if (sprites) {
-    const int h = sprites->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m));
+    const int h = sprites->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m));
     if (h >= 0) draw_battler_icon(p, sprites, h, r.x + 2, r.y + 2, icon + 4, icon + 4, 0.55f);
+    draw_shiny_stars(p, mon::art_shiny(m), static_cast<float>(r.x + 3), static_cast<float>(r.y + 3), 0.57f);
     tx = r.x + icon + 8;
   }
   const uint32_t fg = dim || m.hp == 0 ? th.dim : th.text;

@@ -100,7 +100,7 @@ void HatchScreen::draw_top(ui::Painter& p) {
       if (const int h = sprites_->battler(static_cast<uint16_t>(mon::kEggCracks + crack), 0); h >= 0)
         p.battler(h, x + dx, 0, 2.0f, false, 0.81f);
   } else {
-    if (const int h = sprites_->battler(p_->body, p_->head); h >= 0) p.battler(h, x, 0, 2.0f, false, 0.8f);
+    if (const int h = sprites_->battler(p_->body, p_->head, 0, p_->shiny); h >= 0) p.battler(h, x, 0, 2.0f, false, 0.8f);
     if (step_ != Step::Egg) draw_sprite_credit(p, sprites_, p_->body, p_->head, 0, kTopW / 2, 178, Align::Center, 0.8f);
   }
   if (step_ == Step::Egg && frame_ >= broke) {

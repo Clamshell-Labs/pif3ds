@@ -50,7 +50,9 @@ class TextPainter : public Painter {
 };
 
 struct Sprites : SpriteSource {
-  int battler(uint16_t body, uint16_t head, uint8_t pick = 0) override { return pick * 1000000 + body * 1000 + head; }
+  int battler(uint16_t body, uint16_t head, uint8_t pick = 0, uint8_t shiny = 0) override {
+    return shiny * 100000000 + pick * 1000000 + body * 1000 + head;
+  }
 };
 
 class Bag : public battle::Peer {
