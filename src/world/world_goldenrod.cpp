@@ -37,12 +37,12 @@ void plain(const char* s, char* out, size_t cap) {
 
 bool World::start_trade(Interpreter& in, int slot, uint32_t species, int level, int ability, const char* nickname,
                         const char* trainer, Value* ret) {
-  // pbStartTrade and the events' own edits after it (level, ability). No trade
-  // animation yet.
+  // pbStartTrade and the events' own edits after it (level, ability). The app
+  // shows the trade once it is done.
   GameState& gs = *gs_;
   mon::Pokemon p;
   mon::Species s;
-  if (slot < 0 || slot >= gs.party.count || !species) return true;
+  if (slot < 0 || slot >= gs.party.count || !species || game_pending_) return true;
   mon::Pokemon& mine = gs.party.mons[slot];
   if (!mon::create_pokemon(*mons_, species, mine.level, gs.mon_rng.next(), gs.mon_rng, &p)) return true;
   if (ability >= 0) p.ability_index = static_cast<uint8_t>(ability);
@@ -54,16 +54,20 @@ bool World::start_trade(Interpreter& in, int slot, uint32_t species, int level, 
   p.hp = p.stats[mon::kHp];
   p.obtain_map = static_cast<uint16_t>(in.map_id() > 0 ? in.map_id() : 0);
   std::snprintf(p.nickname, sizeof p.nickname, "%s", nickname);
-  char text[256];
-  std::snprintf(text, sizeof text, "\\PN traded %s for %s's %s!\\me[Pkmn get]", mon_name(mine), trainer,
-                nickname[0] ? p.nickname : s.name);
+  if (mine.item) gs.add_item(mons_->item_hash(mine.item), 1);
+  game_req_ = GameRequest{};
+  game_req_.kind = GameRequest::Kind::Trade;
+  game_req_.slot = slot;
+  game_req_.sent = mine;
+  std::snprintf(game_req_.trader, sizeof game_req_.trader, "%s", trainer);
+  game_pending_ = true;
+  game_taken_ = false;
+  game_owner_ = &in;
   mine = p;
   gs.set_dex_seen(species);
   gs.set_dex_owned(species);
   gs.touch();
   *ret = Value::of_bool(true);
-  show_message(text, false);
-  msg_owner_ = &in;
   in.await_message(Interpreter::Await::Fixed, 1);
   return false;
 }

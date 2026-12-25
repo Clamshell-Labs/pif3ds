@@ -247,6 +247,7 @@ struct GameRequest {
     Hatch,  // the egg in party slot `slot` hatched
     Cards,  // the Trainer Card printer: `cards`, each at `price`
     TownMap,  // a map on a wall (pbShowMap)
+    Trade,  // party slot `slot` came for `sent`, from `trader`
     Wear,   // clothes, hats or hair (`wear`); a shop sells `cards`
   };
   enum class WearMode : uint8_t { Shop, Wardrobe, Dye };
@@ -260,6 +261,8 @@ struct GameRequest {
   WearKind wear = WearKind::Hat;
   bool free = false;
   bool new_species = false;  // Hatch: not in the Pokédex yet
+  mon::Pokemon sent;
+  char trader[48] = {};
 };
 
 struct MessageState {

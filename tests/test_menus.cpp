@@ -29,6 +29,7 @@
 #include "screens/fusion.h"
 #include "mon/item_effects.h"
 #include "screens/summary.h"
+#include "screens/trade.h"
 #include "test.h"
 #include "ui/touch.h"
 
@@ -307,6 +308,54 @@ PIF_TEST(bag_sorts_a_pocket_and_tosses) {
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Threw away 3"), true);
   PIF_EXPECT_EQ(gs.item_quantity(left), 6);
+}
+
+PIF_TEST(a_trade_plays_through) {
+  using T = screens::TradeScreen;
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  mon::Rng rng;
+  static mon::Pokemon mine, theirs;
+  mon::create_pokemon(d, 1, 9, 77, rng, &mine);
+  mon::create_pokemon(d, 2, 9, 5, rng, &theirs);
+  std::snprintf(theirs.nickname, sizeof theirs.nickname, "Pidge");
+  static std::vector<T::Sound> sounds;
+  sounds.clear();
+  static T scr;
+  scr.open(&d, &mine, &theirs, "Red", 77, "Mimi", nullptr, [](T::Sound s, void*) { sounds.push_back(s); }, nullptr);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("ID: 00077   OT: Red"), true);
+  dr.tap(160, 120);
+  PIF_EXPECT_EQ(scr.step() == T::Step::Send, true);
+  for (int i = 0; i < T::kSendFrames; ++i) dr.step(Act::Confirm);  // buttons don't skip it
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("For Red's Leafo,"), true);
+  PIF_EXPECT_EQ(dr.p.has("Mimi sends Pidge."), true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Mimi bids farewell to Pidge."), true);
+  dr.step(Act::Confirm);
+  for (int i = 0; i < T::kReceiveFrames; ++i) dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("NN: Pidge   OT: Mimi"), true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Take good care of Pidge."), true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  const std::vector<T::Sound> want = {T::Sound::Start, T::Sound::Recall, T::Sound::Absorb, T::Sound::Drop, T::Sound::Drop,
+                                      T::Sound::Drop, T::Sound::Drop, T::Sound::Recall, T::Sound::Cry, T::Sound::End};
+  PIF_EXPECT_EQ(sounds == want, true);
+  // The picture is whole at the start and the end, and gone in between.
+  PIF_EXPECT_EQ(T::sending(0).window, 96);
+  PIF_EXPECT_EQ(T::sending(T::kSendFrames - 1).window, 0);
+  PIF_EXPECT_EQ(T::receiving(0).window, 0);
+  PIF_EXPECT_EQ(T::receiving(T::kReceiveFrames - 1).window, 96);
 }
 
 // Give in the Bag, the switch question, and Take in the party.

@@ -778,6 +778,25 @@ void Overworld::hatch_sound(screens::HatchScreen::Sound s, void* user) {
   }
 }
 
+void Overworld::trade_sound(screens::TradeScreen::Sound s, void* user) {
+  using S = screens::TradeScreen::Sound;
+  auto* o = static_cast<Overworld*>(user);
+  const auto cry = [o](const mon::Pokemon* p) { o->audio_.play_cry(static_cast<int>(p->species_id(o->mons_.nb_pokemon()))); };
+  const auto se = [o](const char* name) { o->audio_.play_se(audio::sound_key(audio::Cat::Se, name), 100); };
+  switch (s) {
+    case S::Start:
+      o->audio_.memorize();
+      o->audio_.stop_bgm();
+      cry(o->trade_scr_.sent());
+      break;
+    case S::Recall: se("Battle recall"); break;
+    case S::Absorb: se("Battle jump to ball"); break;
+    case S::Drop: se("Battle ball drop"); break;
+    case S::Cry: cry(o->trade_scr_.got()); break;
+    case S::End: o->audio_.restore(); break;
+  }
+}
+
 // After the battle screen closes: pbEvolutionCheck for party members that
 // levelled up (not after a loss or draw: MECHANICS_GENERATION 5), one
 // evolution screen at a time, then the result goes back to the world.
@@ -921,6 +940,17 @@ void Overworld::update(uint32_t down, uint32_t held) {
       swallow_input_ = true;
       painter_.clear_text();
       stack_.push(&hatch_scr_, ui_);
+      return;
+    }
+    if (game.kind == K::Trade) {
+      traded_ = game.sent;
+      std::snprintf(trader_, sizeof trader_, "%s", game.trader);
+      trade_scr_.open(&mons_, &traded_, &state_.party.mons[game.slot], state_.player_name, state_.trainer_id, trader_,
+                      &battlers_, &Overworld::trade_sound, this);
+      game_for_world_ = true;
+      swallow_input_ = true;
+      painter_.clear_text();
+      stack_.push(&trade_scr_, ui_);
       return;
     }
     if (game.kind == K::Cards) {

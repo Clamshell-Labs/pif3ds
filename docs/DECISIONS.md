@@ -798,3 +798,10 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **Fusions** remember what both halves knew. After unfusing, each half remembers everything the fusion knew, and is offered what it can learn itself.
 - **Saves:** the list is behind bit 6 of the shiny byte, so older saves load as they are. Those Pokémon are given the moves they came with; what they forgot since then was never recorded. The empty section `LRND` marks a save that has the lists.
 - **Bag:** Sort and Toss join Back, Give and Use. Sorting offers what the PC game offers for each pocket. Sorting the same way again turns the order round; on the PC any second sort does. Key items and machines can't be tossed.
+
+## D-118 Trades are shown
+- **Before:** the Pokémon changed places behind one line of text, and the item the player's Pokémon held was lost.
+- **Decision:** `screens/trade` follows `PokemonTrade_Scene`: the player's Pokémon goes into its ball and up, the other trainer's ball drops in with three bounces and opens. Every trade uses it: the ones in towns, the Wonder Trades and Eusine's.
+- **No scaling:** the Pokémon shrink and grow as a circle of their picture at 1x, as for a thrown ball (D-112). Battles and trades share that code (`draw_in_circle`, `draw_poke_ball`).
+- The held item goes to the Bag. No Pokémon in the game's data evolves by trading, so there is no evolution afterwards.
+- The first line names the original trainer only for the player's own Pokémon; the game doesn't keep other trainers' names.
