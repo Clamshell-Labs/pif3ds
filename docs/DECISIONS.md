@@ -813,3 +813,9 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - Seven quest givers have no sheet in the game's folder; the PC game shows none there either.
 - A quest with a running count in its description shows the text without the count.
 - `kConverterVersion` is 36.
+
+## D-120 Background sounds
+- **What the game uses:** event commands 245 (play BGS) and 246 (fade it out), and map 142, whose own background sound starts on entering. Two sounds, "Flee" and "Door". 247 and 248 memorize and restore the music and the background sound together.
+- **Playback** (`audio::Director`): one looping sound at a time beside the music, at the Sound volume. A map without one keeps what plays, as `Game_Map#autoplay` does. It pauses for a battle and stops at the title screen.
+- **On the 3DS:** decoded whole like a sound effect (the longest is under 350 KB) and looped by the DSP on its own channel, so it adds no streaming work.
+- **Packs:** sounds of category 4 and the record `ABGS`. Maps 783 and 784 name a "wind" that isn't in the game's folder and don't autoplay it, so nothing plays there, as on the PC.

@@ -9,7 +9,7 @@
 // tables stay in memory; the streams are read from the file while playing.
 namespace pif::audio {
 
-enum class Cat : uint8_t { Bgm = 0, Me = 1, Se = 2, Cry = 3 };
+enum class Cat : uint8_t { Bgm = 0, Me = 1, Se = 2, Cry = 3, Bgs = 4 };
 
 // How a sound's bytes are stored (AIDX byte 13). Packs from the PC exporter
 // hold Ogg Vorbis only; the converter copies the game's own files (C3).
@@ -72,16 +72,21 @@ class AudioPack {
 
   bool find(uint32_t key, Sound* out) const;
   bool map_music(int map_id, MapMusic* out) const;
+  // The background sound of a map that starts one (or, key 0, silences it).
+  bool map_ambience(int map_id, MapMusic* out) const { return map_track(ambience_, ambience_count_, map_id, out); }
   uint32_t trainer_music(uint32_t trainer_type_hash) const;  // 0 = none
   uint32_t default_key(Default d) const;
 
  private:
+  static bool map_track(const uint8_t* table, int count, int map_id, MapMusic* out);
   char path_[160] = {};
   const uint8_t* index_ = nullptr;
   int count_ = 0;
   uint32_t data_off_ = 0;
   const uint8_t* maps_ = nullptr;
   int map_count_ = 0;
+  const uint8_t* ambience_ = nullptr;  // packs from before converter version 36 have none
+  int ambience_count_ = 0;
   const uint8_t* trainers_ = nullptr;
   int trainer_count_ = 0;
   uint32_t defaults_[static_cast<int>(Default::Count)] = {};

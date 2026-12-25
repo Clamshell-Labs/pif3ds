@@ -1481,6 +1481,16 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       push_audio(AudioCmd{AudioCmd::Kind::BgmFade, 0, 100, 100, num(0, 0) * 60});
       *ret = Value::of_int(0);
       return true;
+    case Native::PbBGSPlay: {
+      const char* name = arg(0).kind == Value::Str ? arg(0).s : "";
+      push_audio(AudioCmd{AudioCmd::Kind::Bgs, name[0] ? audio::sound_key(audio::Cat::Bgs, name) : 0, num(1, 80), num(2, 100), 0});
+      *ret = Value::of_int(0);
+      return true;
+    }
+    case Native::BgsFadeCmd:  // seconds
+      push_audio(AudioCmd{AudioCmd::Kind::BgsFade, 0, 100, 100, num(0, 0) * 60});
+      *ret = Value::of_int(0);
+      return true;
     case Native::BgmMemorize: push_audio(AudioCmd{AudioCmd::Kind::BgmMemorize, 0, 100, 100, 0}); *ret = Value::of_int(0); return true;
     case Native::BgmRestore: push_audio(AudioCmd{AudioCmd::Kind::BgmRestore, 0, 100, 100, 0}); *ret = Value::of_int(0); return true;
     case Native::AudioMeStop: case Native::PbMEStop:

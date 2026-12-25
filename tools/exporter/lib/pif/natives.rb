@@ -317,7 +317,9 @@ module PIF
       "selectHatColor" => [0, 0],
       "selectHairColor" => [0, 0],
       "boutique" => [2, 2],
-      "randomizePlayerOutfitUnlocked" => [0, 0]
+      "randomizePlayerOutfitUnlocked" => [0, 0],
+      "pbBGSPlay" => [1, 3], # event command 245
+      "__bgs_fade" => [1, 1]
     }.freeze
 
     NAMES = TABLE.keys.freeze

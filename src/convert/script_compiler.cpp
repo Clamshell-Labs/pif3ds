@@ -1177,7 +1177,7 @@ bool ScriptCompiler::call_native(const std::string& name, const std::vector<int>
   if (static_cast<int>(all.size()) < info.lo || static_cast<int>(all.size()) > info.hi)
     return fail(name + " arity");
   if (a_.audio() && !all.empty() && N(all[0]).k == K::Str) {
-    const char* cat = name == "pbBGMPlay" ? "bgm" : name == "pbMEPlay" ? "me" : name == "pbSEPlay" ? "se"
+    const char* cat = name == "pbBGMPlay" ? "bgm" : name == "pbMEPlay" ? "me" : name == "pbSEPlay" ? "se" : name == "pbBGSPlay" ? "bgs"
                       : name == "$PokemonGlobal.nextBattleBGM=" ? "bgm" : nullptr;
     if (cat) {
       std::string s;

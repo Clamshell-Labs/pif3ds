@@ -377,6 +377,7 @@ void Overworld::launch_music(Music m) {
   audio::Sound s;
   audio::MapMusic town;
   if (!audio_pack_.find(key, &s) && audio_pack_.map_music(kStartMap, &town)) key = town.key;
+  audio_.fade_bgs(0);
   audio_.play_bgm(key);
 }
 
@@ -1607,6 +1608,8 @@ void Overworld::pump_audio() {
     switch (c.kind) {
       case K::Bgm: audio_.play_bgm(c.key, c.volume, c.pitch); break;
       case K::BgmFade: audio_.fade_bgm(c.frames); break;
+      case K::Bgs: audio_.play_bgs(c.key, c.volume, c.pitch); break;
+      case K::BgsFade: audio_.fade_bgs(c.frames); break;
       case K::BgmMemorize: audio_.memorize(); break;
       case K::BgmRestore: audio_.restore(); break;
       case K::Me: audio_.play_me(c.key, c.volume, c.pitch); break;

@@ -28,7 +28,7 @@ bool ext_is_audio(const char* dot) {
   return false;
 }
 
-const char* kCatNames[] = {"bgm/", "me/", "se/", "cry/"};
+const char* kCatNames[] = {"bgm/", "me/", "se/", "cry/", "bgs/"};
 constexpr uint32_t kIndexEntry = 16, kMapEntry = 12, kTrainerEntry = 8;
 }  // namespace
 
@@ -40,7 +40,7 @@ uint32_t sound_key(Cat cat, const char* name) {
   size_t n = std::strlen(base);
   const char* dot = std::strrchr(base, '.');
   if (dot && ext_is_audio(dot)) n = static_cast<size_t>(dot - base);
-  const char* c = kCatNames[static_cast<int>(cat) & 3];
+  const char* c = kCatNames[static_cast<int>(cat)];
   uint32_t h = fnv(kFnvBasis, c, std::strlen(c));
   for (size_t i = 0; i < n; ++i) {
     char ch = base[i];
@@ -69,7 +69,7 @@ AudioPack::Error AudioPack::open(const char* path, Arena& arena) {
   const uint32_t records = rd32(h + 8), toc = rd32(h + 12);
   struct Rec {
     uint32_t off = 0, size = 0;
-  } aidx, amap, atrn, adef, adat;
+  } aidx, amap, abgs, atrn, adef, adat;
   for (uint32_t i = 0; i < records; ++i) {
     uint8_t e[16];
     if (std::fseek(f, static_cast<long>(toc + i * 16), SEEK_SET) != 0 || std::fread(e, 1, 16, f) != 16) break;
@@ -77,6 +77,7 @@ AudioPack::Error AudioPack::open(const char* path, Arena& arena) {
     Rec r{rd32(e + 4), rd32(e + 8)};
     if (cc == fourcc("AIDX")) aidx = r;
     else if (cc == fourcc("AMAP")) amap = r;
+    else if (cc == fourcc("ABGS")) abgs = r;
     else if (cc == fourcc("ATRN")) atrn = r;
     else if (cc == fourcc("ADEF")) adef = r;
     else if (cc == fourcc("ADAT")) adat = r;
@@ -96,6 +97,7 @@ AudioPack::Error AudioPack::open(const char* path, Arena& arena) {
   };
   const uint8_t* idx = load(aidx);
   const uint8_t* maps = load(amap);
+  const uint8_t* amb = load(abgs);
   const uint8_t* trn = load(atrn);
   const uint8_t* def = load(adef);
   std::fclose(f);
@@ -110,6 +112,11 @@ AudioPack::Error AudioPack::open(const char* path, Arena& arena) {
   if (maps && 4u + kMapEntry * rd16(maps) <= amap.size) {
     maps_ = maps + 4;
     map_count_ = rd16(maps);
+  }
+  ambience_count_ = 0;
+  if (amb && 4u + kMapEntry * rd16(amb) <= abgs.size) {
+    ambience_ = amb + 4;
+    ambience_count_ = rd16(amb);
   }
   if (trn && 4u + kTrainerEntry * rd16(trn) <= atrn.size) {
     trainers_ = trn + 4;
@@ -132,7 +139,7 @@ bool AudioPack::find(uint32_t key, Sound* out) const {
       out->key = k;
       out->offset = data_off_ + rd32(e + 4);
       out->size = rd32(e + 8);
-      out->cat = static_cast<Cat>(e[12] & 3);
+      out->cat = e[12] <= 4 ? static_cast<Cat>(e[12]) : Cat::Se;
       out->codec = e[13] <= 2 ? static_cast<Codec>(e[13]) : Codec::Vorbis;
       return true;
     }
@@ -142,9 +149,11 @@ bool AudioPack::find(uint32_t key, Sound* out) const {
   return false;
 }
 
-bool AudioPack::map_music(int map_id, MapMusic* out) const {
-  for (int i = 0; i < map_count_; ++i) {
-    const uint8_t* e = maps_ + i * kMapEntry;
+bool AudioPack::map_music(int map_id, MapMusic* out) const { return map_track(maps_, map_count_, map_id, out); }
+
+bool AudioPack::map_track(const uint8_t* table, int count, int map_id, MapMusic* out) {
+  for (int i = 0; i < count; ++i) {
+    const uint8_t* e = table + i * kMapEntry;
     if (rd16(e) != map_id) continue;
     out->autoplay = e[2] != 0;
     out->volume = e[3];

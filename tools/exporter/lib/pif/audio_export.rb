@@ -11,10 +11,10 @@ require_relative "pack_writer"
 
 module PIF
   # Names of the sounds the exported events and scripts play, collected while
-  # they compile (event commands 241/249/250, pbBGMPlay/pbMEPlay/pbSEPlay with
+  # they compile (event commands 241/245/249/250, pbBGMPlay/pbMEPlay/pbSEPlay/pbBGSPlay with
   # a literal name).
   module AudioRefs
-    CATEGORIES = %i[bgm me se].freeze
+    CATEGORIES = %i[bgm me se bgs].freeze
 
     def self.all = (@all ||= Hash.new { |h, k| h[k] = {} })
     def self.reset! = (@all = nil)
@@ -41,8 +41,8 @@ module PIF
   # to Ogg Vorbis (BGM/ME stereo 32 kHz, SE and cries mono 22.05 kHz) by
   # ffmpeg, which the user supplies. See docs/FORMATS.md "audio.pak" and D-058.
   class AudioExport
-    CAT_ID = { bgm: 0, me: 1, se: 2, cry: 3 }.freeze
-    DIRS = { bgm: "Audio/BGM", me: "Audio/ME", se: "Audio/SE", cry: "Audio/SE/Cries" }.freeze
+    CAT_ID = { bgm: 0, me: 1, se: 2, cry: 3, bgs: 4 }.freeze
+    DIRS = { bgm: "Audio/BGM", me: "Audio/ME", se: "Audio/SE", cry: "Audio/SE/Cries", bgs: "Audio/BGS" }.freeze
     EXTS = %w[.ogg .mp3 .wav .wma].freeze
 
     # ADEF slots, in order (the runtime's audio::Default enum).
@@ -108,6 +108,8 @@ module PIF
         want[[cat, AudioRefs.key(cat, name)]] ||= src
       end
 
+      ambience = map_ambience
+      ambience.each_value { |name, *| add.call(:bgs, name) }
       maps = map_bgms
       maps.each { |_id, (name, *)| add.call(:bgm, name) if name }
       AudioRefs.all.each { |cat, names| names.each_key { |n| add.call(cat, n) } }
@@ -133,10 +135,11 @@ module PIF
         dat << bytes
         dat << ("\0" * ((-dat.bytesize) % 4))
       end
-      amap = [maps.size, 0].pack("vv")
-      maps.sort.each do |id, (name, auto, vol, pitch)|
-        amap << [id, auto ? 1 : 0, vol.clamp(0, 255), pitch.clamp(0, 255), 0, 0,
-                 name ? AudioRefs.key(:bgm, name) : 0].pack("vCCCCvV")
+      map_table = lambda do |list, cat|
+        list.sort.reduce([list.size, 0].pack("vv")) do |b, (id, (name, auto, vol, pitch))|
+          b << [id, auto ? 1 : 0, vol.clamp(0, 255), pitch.clamp(0, 255), 0, 0,
+                name ? AudioRefs.key(cat, name) : 0].pack("vCCCCvV")
+        end
       end
       atrn = [trainers.size, 0].pack("vv")
       trainers.sort_by { |t, _| Bytecode.symbol_hash(t) }.each do |t, name|
@@ -152,7 +155,7 @@ module PIF
       # The index records come first so the runtime can read them and stream
       # ADAT from the file.
       PackWriter.new(PackWriter::KIND_AUDIO).add("AIDX", [entries.size, 0].pack("vv") + idx)
-                .add("AMAP", amap).add("ATRN", atrn).add("ADEF", adef).add("ADAT", dat)
+                .add("AMAP", map_table.(maps, :bgm)).add("ABGS", map_table.(ambience, :bgs)).add("ATRN", atrn).add("ADEF", adef).add("ADAT", dat)
     end
 
     private
@@ -167,6 +170,19 @@ module PIF
         name = nil if name.nil? || name.empty?
         [id, [auto ? name : nil, auto && !name.nil?, (b && RMXP.iv(b, :volume) || 100).to_i,
               (b && RMXP.iv(b, :pitch) || 100).to_i]]
+      end
+    end
+
+    # The maps that start a background sound of their own, or silence it (nil
+    # name). One whose file is missing changes nothing.
+    def map_ambience
+      @maps.each_with_object({}) do |id, h|
+        m = @game.map(id)
+        b = RMXP.iv(m, :bgs)
+        next unless b && RMXP.iv(m, :autoplay_bgs)
+        name = RMXP.iv(b, :name).to_s
+        next unless name.empty? || resolve(:bgs, name)
+        h[id] = [name.empty? ? nil : name, true, (RMXP.iv(b, :volume) || 80).to_i, (RMXP.iv(b, :pitch) || 100).to_i]
       end
     end
 
@@ -273,7 +289,7 @@ module PIF
     def resolve(cat, name)
       base = File.basename(name.to_s.tr("\\", "/"))
       base = base.sub(/\.(ogg|mp3|wav|mid|midi|wma)\z/i, "")
-      order = cat == :cry ? [:cry] : [cat] + (%i[bgm me se] - [cat])
+      order = %i[cry bgs].include?(cat) ? [cat] : [cat] + (%i[bgm me se] - [cat])
       order.each do |c|
         hit = dir_index(DIRS[c])[norm(base)]
         return hit if hit

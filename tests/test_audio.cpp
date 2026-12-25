@@ -43,11 +43,15 @@ struct Recorder : Backend {
   void jingle_stop() override { jingle = false; }
   bool jingle_playing() const override { return jingle; }
   void se_play(const Sound& s, int volume, int) override { add("se", s.key, volume); }
+  void ambient_play(const Sound& s, int, int pitch) override { add("bgs", s.key, pitch); }
+  void ambient_stop(int frames) override { add("bgs stop", 0, frames); }
 };
 
 // A pack with three sounds, two maps and one trainer type.
-std::string write_pack(uint32_t pallet, uint32_t route, uint32_t heal, uint32_t wild) {
+std::string write_pack(uint32_t pallet, uint32_t route, uint32_t heal, uint32_t wild,
+                       uint32_t rumble = 0) {
   std::vector<uint32_t> keys = {pallet, route, heal, wild};
+  if (rumble) keys.push_back(rumble);
   std::sort(keys.begin(), keys.end());
   std::vector<uint8_t> idx, dat;
   put16(idx, static_cast<uint16_t>(keys.size()));
@@ -56,7 +60,7 @@ std::string write_pack(uint32_t pallet, uint32_t route, uint32_t heal, uint32_t 
     put32(idx, k);
     put32(idx, static_cast<uint32_t>(dat.size()));
     put32(idx, 4);
-    idx.push_back(k == heal ? 1 : 0);
+    idx.push_back(k == heal ? 1 : k == rumble ? 4 : 0);
     idx.push_back(0);
     put16(idx, 0);
     put32(dat, k);
@@ -78,8 +82,16 @@ std::string write_pack(uint32_t pallet, uint32_t route, uint32_t heal, uint32_t 
   put16(atrn, 0);
   std::vector<uint8_t> adef;
   for (int i = 0; i < static_cast<int>(Default::Count); ++i) put32(adef, i == 0 ? wild : 0);
-  const std::vector<uint8_t> bytes = test::PackBuilder(4)
-                                         .add("AIDX", idx)
+  std::vector<uint8_t> abgs;  // the second map starts the background sound
+  put16(abgs, 1);
+  put16(abgs, 0);
+  put16(abgs, 78);
+  for (int b : {1, 80, 50, 0, 0, 0}) abgs.push_back(static_cast<uint8_t>(b));
+  put32(abgs, rumble);
+  test::PackBuilder pack(4);
+  pack.add("AIDX", idx);
+  if (rumble) pack.add("ABGS", abgs);
+  const std::vector<uint8_t> bytes = pack
                                          .add("AMAP", amap)
                                          .add("ATRN", atrn)
                                          .add("ADEF", adef)
@@ -135,6 +147,46 @@ PIF_TEST(audio_director_follows_maps_mes_and_battles) {
   PIF_EXPECT_EQ(rec.log.back() == "volume 00000000 50", true);
   d.play_bgm(sound_key(Cat::Bgm, "not in the pack"));
   PIF_EXPECT_EQ(d.bgm().key, 0u);
+}
+
+PIF_TEST(audio_background_sound_loops_beside_the_music) {
+  const uint32_t pallet = sound_key(Cat::Bgm, "Pallet Town"), route = sound_key(Cat::Bgm, "route1");
+  const uint32_t heal = sound_key(Cat::Me, "Pokemon Healing"), wild = sound_key(Cat::Bgm, "Battle wild");
+  const uint32_t rumble = sound_key(Cat::Bgs, "Flee.WAV");
+  PIF_EXPECT_EQ(rumble, symbol_hash("bgs/flee"));
+  const std::string path = write_pack(pallet, route, heal, wild, rumble);
+  static uint8_t mem[64 * 1024];
+  Arena arena(mem, sizeof mem);
+  AudioPack pack;
+  PIF_EXPECT_EQ(pack.open(path.c_str(), arena) == AudioPack::Error::None, true);
+  Recorder rec;
+  Director d;
+  d.attach(&pack, &rec);
+  d.set_volumes(10, 10);
+  d.enter_map(42);
+  PIF_EXPECT_EQ(d.bgs().key, 0u);
+  d.enter_map(78);
+  PIF_EXPECT_EQ(d.bgs().key, rumble);
+  PIF_EXPECT_EQ(d.bgs().pitch, 50);
+  PIF_EXPECT_EQ(d.bgm().key, route);
+  const size_t plays = rec.log.size();
+  d.enter_map(78);  // already on
+  PIF_EXPECT_EQ(rec.log.size(), plays);
+  d.enter_map(42);  // a map without one keeps it
+  PIF_EXPECT_EQ(d.bgs().key, rumble);
+  d.battle_start(wild);  // silent in battle, back afterwards
+  PIF_EXPECT_EQ(d.bgs().key, 0u);
+  d.battle_end();
+  PIF_EXPECT_EQ(d.bgs().key, rumble);
+  PIF_EXPECT_EQ(d.bgs().pitch, 50);
+  d.memorize();
+  d.fade_bgs(60);
+  PIF_EXPECT_EQ(rec.log.back() == "bgs stop 00000000 60", true);
+  PIF_EXPECT_EQ(d.bgs().key, 0u);
+  d.restore();
+  PIF_EXPECT_EQ(d.bgs().key, rumble);
+  d.play_bgs(0);
+  PIF_EXPECT_EQ(d.bgs().key, 0u);
 }
 
 namespace {

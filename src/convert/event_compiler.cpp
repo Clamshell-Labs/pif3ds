@@ -14,7 +14,7 @@ constexpr int kRouteJump = 14, kRouteWait = 15, kRouteSwitchOn = 27, kRouteSwitc
 constexpr int kRouteFlagRepeat = 1, kRouteFlagSkippable = 2;
 
 bool is_ignored(int64_t code) {
-  static const int kIgnored[] = {104, 108, 408, 221, 222, 234, 245, 246, 251, 133};
+  static const int kIgnored[] = {104, 108, 408, 221, 222, 234, 251, 133};
   return std::find(std::begin(kIgnored), std::end(kIgnored), code) != std::end(kIgnored);
 }
 
@@ -325,10 +325,12 @@ void EventCompiler::compile_list(const MNode& list) {
       case 354: native_call("toTitle", {}); a.op(Op::Pop); break;
       case 314: native_call("pbHealAll", {}); a.op(Op::Pop); break;
       case 241: audio_call("pbBGMPlay", "bgm", param(p, 0), true); break;
+      case 245: audio_call("pbBGSPlay", "bgs", param(p, 0), true); break;
       case 249: audio_call("pbMEPlay", "me", param(p, 0), true); break;
       case 250: audio_call("pbSEPlay", "se", param(p, 0), true); break;
       case 132: audio_call("$PokemonGlobal.nextBattleBGM=", "bgm", param(p, 0), false); break;
       case 242: native_call("__bgm_fade", {to_i(param(p, 0))}); a.op(Op::Pop); break;
+      case 246: native_call("__bgs_fade", {to_i(param(p, 0))}); a.op(Op::Pop); break;
       case 247: native_call("__bgm_memorize", {}); a.op(Op::Pop); break;
       case 248: native_call("__bgm_restore", {}); a.op(Op::Pop); break;
       case 355: i = script(list, i); break;

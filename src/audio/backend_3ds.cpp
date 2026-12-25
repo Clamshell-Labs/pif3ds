@@ -12,7 +12,7 @@ namespace pif::audio {
 
 namespace {
 
-constexpr int kMusicChannel = 0, kJingleChannel = 1, kFirstSeChannel = 2, kSeChannels = 6;
+constexpr int kMusicChannel = 0, kJingleChannel = 1, kFirstSeChannel = 2, kSeChannels = 6, kAmbientChannel = 8;
 constexpr int kBufs = 4, kBufFrames = 4096;
 constexpr int kSeCache = 12;
 constexpr uint32_t kMaxSeBytes = 1024 * 1024;  // decoded PCM per SE
@@ -218,6 +218,15 @@ ndspWaveBuf g_se_buf[kSeChannels];
 const SeEntry* g_se_on[kSeChannels];
 int g_next_se = 0;
 uint32_t g_se_clock = 0;
+// The background sound: decoded like an SE, on repeat.
+SeEntry g_ambient;
+ndspWaveBuf g_ambient_buf;
+int g_ambient_total = 0, g_ambient_left = 0, g_ambient_volume = 100;
+
+void ambient_end() {
+  ndspChnWaveBufClear(kAmbientChannel);
+  g_ambient_left = 0;
+}
 
 void se_release(SeEntry& e) {
   for (int c = 0; c < kSeChannels; ++c)
@@ -229,6 +238,8 @@ void se_release(SeEntry& e) {
   e = SeEntry{};
 }
 
+bool se_decode(const Sound& snd, SeEntry* slot);
+
 SeEntry* se_load(const Sound& snd) {
   SeEntry* slot = &g_se[0];
   for (auto& e : g_se) {
@@ -239,9 +250,13 @@ SeEntry* se_load(const Sound& snd) {
     if (e.used < slot->used) slot = &e;
   }
   se_release(*slot);
+  return se_decode(snd, slot) ? slot : nullptr;
+}
+
+bool se_decode(const Sound& snd, SeEntry* slot) {
   Source src;
   Decoder* d = open_sound(snd, &src);
-  if (!d) return nullptr;
+  if (!d) return false;
   const int ch = d->channels();
   // Decode into a scratch buffer (length unknown up front for MP3), then copy
   // the result into linear memory for the DSP.
@@ -261,7 +276,7 @@ SeEntry* se_load(const Sound& snd) {
   std::free(tmp);
   if (!pcm || got == 0) {
     if (pcm) linearFree(pcm);
-    return nullptr;
+    return false;
   }
   DSP_FlushDataCache(pcm, got);
   slot->key = snd.key;
@@ -269,7 +284,7 @@ SeEntry* se_load(const Sound& snd) {
   slot->channels = ch;
   slot->frames = got / (2u * ch);
   slot->used = ++g_se_clock;
-  return slot;
+  return true;
 }
 
 }  // namespace
@@ -317,6 +332,9 @@ void Backend3ds::shutdown() {
     close_stream(g_music);
     close_stream(g_jingle);
     for (auto& e : g_se) se_release(e);
+    ambient_end();
+    if (g_ambient.pcm) linearFree(g_ambient.pcm);
+    g_ambient = SeEntry{};
     ndspSetCallback(nullptr, nullptr);
     ndspExit();
   }
@@ -390,8 +408,46 @@ void Backend3ds::se_stop() {
   for (int c = 0; c < kSeChannels; ++c) ndspChnWaveBufClear(kFirstSeChannel + c);
 }
 
+void Backend3ds::ambient_play(const Sound& s, int volume, int pitch) {
+  if (!ok_) return;
+  ambient_end();
+  g_ambient_volume = volume;
+  if (g_ambient.key != s.key || !g_ambient.pcm) {
+    if (g_ambient.pcm) linearFree(g_ambient.pcm);
+    g_ambient = SeEntry{};
+    if (!se_decode(s, &g_ambient)) return;
+  }
+  ndspChnReset(kAmbientChannel);
+  ndspChnSetInterp(kAmbientChannel, NDSP_INTERP_LINEAR);
+  ndspChnSetFormat(kAmbientChannel, g_ambient.channels == 1 ? NDSP_FORMAT_MONO_PCM16 : NDSP_FORMAT_STEREO_PCM16);
+  ndspChnSetRate(kAmbientChannel, static_cast<float>(g_ambient.rate) * static_cast<float>(pitch) / 100.0f);
+  set_mix(kAmbientChannel, volume);
+  std::memset(&g_ambient_buf, 0, sizeof g_ambient_buf);
+  g_ambient_buf.data_vaddr = g_ambient.pcm;
+  g_ambient_buf.nsamples = g_ambient.frames;
+  g_ambient_buf.looping = true;
+  ndspChnWaveBufAdd(kAmbientChannel, &g_ambient_buf);
+}
+
+void Backend3ds::ambient_stop(int fade_frames) {
+  if (!ok_) return;
+  if (fade_frames <= 0) ambient_end();
+  else g_ambient_total = g_ambient_left = fade_frames;
+}
+
+void Backend3ds::ambient_volume(int volume) {
+  if (!ok_) return;
+  g_ambient_volume = volume;
+  if (g_ambient_left == 0) set_mix(kAmbientChannel, volume);
+}
+
 void Backend3ds::update() {
-  if (!ok_ || g_fade_left <= 0) return;
+  if (!ok_) return;
+  if (g_ambient_left > 0) {
+    if (--g_ambient_left == 0) ambient_end();
+    else set_mix(kAmbientChannel, g_ambient_volume * g_ambient_left / g_ambient_total);
+  }
+  if (g_fade_left <= 0) return;
   --g_fade_left;
   set_mix(kMusicChannel, g_music_volume * g_fade_left / (g_fade_total > 0 ? g_fade_total : 1));
   if (g_fade_left == 0) post_stop(g_music);

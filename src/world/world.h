@@ -556,11 +556,11 @@ class World : public ScriptHost, public SwitchSource {
   // Sounds the events asked for (pbBGMPlay, Play ME, cries...), oldest first;
   // the app hands them to audio::Director (D-058). Keys are audio::sound_key.
   struct AudioCmd {
-    enum class Kind : uint8_t { Bgm, BgmFade, BgmMemorize, BgmRestore, Me, MeStop, Se, Cry, DefaultSe, MapBgm, SurfBgm, BikeBgm };
+    enum class Kind : uint8_t { Bgm, BgmFade, BgmMemorize, BgmRestore, Me, MeStop, Se, Cry, DefaultSe, MapBgm, SurfBgm, BikeBgm, Bgs, BgsFade };
     Kind kind = Kind::Se;
     uint32_t key = 0;  // Cry: species id; DefaultSe: audio::Default
     int volume = 100, pitch = 100;
-    int frames = 0;    // BgmFade
+    int frames = 0;    // BgmFade, BgsFade
   };
   bool take_audio(AudioCmd* out) {
     if (audio_count_ == 0) return false;
