@@ -1,5 +1,6 @@
 #include "mon/pokemon.h"
 
+#include "mon/breeding.h"
 #include "core/symbol.h"
 
 #include <cstdio>
@@ -372,9 +373,20 @@ void add_learned_move(Pokemon* p, uint16_t move) {
 }
 
 int remembered_moves(const MonData& data, const Pokemon& p, uint16_t* out, int cap) {
+  // LRNM only has the moves of tutors and machines, so the species' own moves
+  // come from its learnset and egg moves.
+  Species s;
+  if (!p.learned_n || !compose(data, p.body, p.head, &s)) return 0;
+  uint16_t eggs[64];
+  const int n_eggs = egg_moves(data, p, eggs, 64);
   int n = 0;
-  for (int i = 0; i < p.learned_n && n < cap; ++i)
-    if (can_teach(data, p, p.learned[i]) == TeachCheck::Ok) out[n++] = p.learned[i];
+  for (int i = 0; i < p.learned_n && n < cap; ++i) {
+    const TeachCheck check = can_teach(data, p, p.learned[i]);
+    bool ok = check == TeachCheck::Ok;
+    for (int k = 0; !ok && k < learnset_size(s); ++k) ok = learnset_move(s, k).move == p.learned[i];
+    for (int k = 0; !ok && k < n_eggs; ++k) ok = eggs[k] == p.learned[i];
+    if (ok && check != TeachCheck::Knows) out[n++] = p.learned[i];
+  }
   return n;
 }
 

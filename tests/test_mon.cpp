@@ -216,8 +216,26 @@ PIF_TEST(mon_create_stats_moves_and_fuse) {
     PIF_EXPECT_EQ(half->learned_n >= move_count(fused), true);
     uint16_t old[kMaxLearned];
     for (int i = 0, n = remembered_moves(d, *half, old, kMaxLearned); i < n; ++i)
-      PIF_EXPECT_EQ(can_teach(d, *half, old[i]) == TeachCheck::Ok, true);
+      PIF_EXPECT_EQ(can_teach(d, *half, old[i]) != TeachCheck::Knows, true);
   }
+  // A level-up move that no machine or tutor teaches counts too.
+  Pokemon blank = birdo;
+  blank.learned_n = 0;
+  int own = 0, unlisted = 0;
+  for (int i = 0; i < learnset_size(bs); ++i) {
+    const uint16_t move = learnset_move(bs, i).move;
+    const TeachCheck check = can_teach(d, blank, move);
+    if (check == TeachCheck::Knows) continue;
+    bool seen = false;
+    for (int k = 0; k < blank.learned_n; ++k) seen |= blank.learned[k] == move;
+    if (seen) continue;
+    ++own;
+    unlisted += check == TeachCheck::Incompatible;
+    add_learned_move(&blank, move);
+  }
+  uint16_t back[kMaxLearned];
+  PIF_EXPECT_EQ(remembered_moves(d, blank, back, kMaxLearned), own);
+  PIF_EXPECT_EQ(unlisted > 0, true);
   for (int i = 0; i < 2 * kMaxLearned; ++i) add_learned_move(&head, static_cast<uint16_t>(1000 + i));
   PIF_EXPECT_EQ(static_cast<int>(head.learned_n), kMaxLearned);
   PIF_EXPECT_EQ(static_cast<int>(head.learned[0]), 1000 + kMaxLearned);  // the oldest go first

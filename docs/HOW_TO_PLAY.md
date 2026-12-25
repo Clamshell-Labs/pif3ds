@@ -19,10 +19,11 @@ The bottom screen while walking is the **dock**: map, badges and clock; the part
 Pokémon for its summary); the minimap; and **Pokémon**, **Bag** and **Save**. Tap them, or press
 X to give the dock the D-pad (A opens, B returns to walking). Y opens the party directly.
 - **Party:** tap a card (or A) for Summary / Switch / Nickname; Switch, then tap the card to swap with. **Take** appears
-  while the Pokémon holds an item.
+  while the Pokémon holds an item. **Change moves** brings back a move it once knew,
+  free of charge and anywhere (D-117).
 - **Bag:** pocket tabs (tap, L/R or swipe sideways), tap a row to select it and again to use it
   (or Use). Medicine opens the party to pick a Pokémon. **Give** hands an item to a Pokémon to hold;
-  berries, Leftovers, Choice items and the rest work in battle. The bike, rods, Escape Rope and Honey close the Bag and act on the map. The top screen shows the description.
+  berries, Leftovers, Choice items and the rest work in battle. **Sort** orders the pocket, **Toss** throws some away. The bike, rods, Escape Rope and Honey close the Bag and act on the map. The top screen shows the description.
   **DNA Splicers** open the fusion screen: pick two Pokémon, tap one of the two fusions shown on
   the top screen, then the ability, nature and moveset; on a fused Pokémon they unfuse it (D-055).
   Each fusion or unfusion uses one up; **Infinite Splicers** never run out.
@@ -34,6 +35,8 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
   need a badge and open sky. They open the town map with the towns you have been to: the D-pad goes from one to the
   next, L/R through all of them, and A flies. By touch, tap a town and tap it again. The **Teleporter** in the Bag
   works the same way. Dig leads out of a cave (D-102).
+- **Quests:** the button in the START menu, or the Devon Scope in the Bag, lists the side quests: who gave them, where, and
+  what to do. The man who hands out quest rewards gives you the Devon Scope. A second tab has the completed ones (D-119).
 - **Town map:** use the Town Map from the Bag, or press A at a map on a wall. Drag it or move the cursor; the top
   screen names the place.
 - **Slot machines:** press Down for each coin (1 to 3), A to spin, then A to stop each reel. **Voltorb Flip:** A turns a

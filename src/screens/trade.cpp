@@ -161,7 +161,7 @@ void TradeScreen::draw_top(ui::Painter& p) {
   if (h >= 0) draw_in_circle(p, h, kMidX - kPicture / 2, static_cast<float>(static_cast<int>(pose.mon_y)), pose.window, false, 0.8f);
   if (pose.ball) draw_poke_ball(p, mon::ball_at(m.ball), kMidX, pose.ball_y, 0, pose.open, 0.81f);
   if (step_ == Step::Got || step_ == Step::Care)
-    draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), kTopW - 8, 8, ui::Align::Right, 0.8f);
+    draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), kTopW - 8, 8, ui::Align::Right, 0.8f, 0xFFFFFFFF);
   if (text_[0][0]) top_message(p, text_, text_[1][0] ? 2 : 1, 0.86f);
 }
 

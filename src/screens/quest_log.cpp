@@ -155,7 +155,7 @@ void QuestLogScreen::draw_top(ui::Painter& p) {
   }
   p.rect(20, 102, 360, 1, th.edge, 0.8f);
   for (int i = 0; i < wrap_n_; ++i) p.text(20, 108 + 16.0f * i, wrap_[i], 0.5f, th.text, Align::Left, 0.8f);
-  p.text(380, 63, done_ ? "Completed" : "Not completed", 0.45f, done_ ? th.ok : th.dim, Align::Right, 0.8f);
+  p.text(q.picture ? 364.0f - q.frame_w : 380.0f, 63, done_ ? "Completed" : "Not completed", 0.45f, done_ ? th.ok : th.dim, Align::Right, 0.8f);
 }
 
 }  // namespace pif::screens
