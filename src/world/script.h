@@ -110,11 +110,14 @@ class ScriptData {
     uint8_t pocket = 0, field_use = 0, battle_use = 0, type = 0;
   };
   bool item_info(uint32_t hash, ItemInfo* out) const;
-  // QUST: a quest by the symbol hash of its id.
+  // QUST, and QSTL for the quest log: a quest by the symbol hash of its id.
   enum QuestKind : uint8_t { kHotelQuest, kFieldQuest, kLegendaryQuest, kRocketQuest, kMainQuest };
   struct QuestInfo {
     const char *name = "", *description = "";
     uint8_t kind = kHotelQuest;
+    const char* place = "";
+    uint32_t picture = 0;  // the quest giver's sheet in PICT, 4 x 4 frames; 0 = none
+    uint8_t frame_w = 0, frame_h = 0;
   };
   bool quest_info(uint32_t id, QuestInfo* out) const;
   const GalleryData& gallery() const { return gallery_; }
@@ -144,7 +147,7 @@ class ScriptData {
   WearData wear_;
   TownMap town_map_;
 
-  PackRecord cevt_, ssws_, itmn_, itmd_, qust_, bttr_, e4rm_, mnam_, anim_;
+  PackRecord cevt_, ssws_, itmn_, itmd_, qust_, qstl_, bttr_, e4rm_, mnam_, anim_;
   int ce_count_ = 0, ss_count_ = 0, item_count_ = 0;
   uint8_t sw_bits_[512] = {};
   Native natives_[kMaxNatives] = {};

@@ -9,6 +9,7 @@
 
 #include "convert/anim_export.h"
 #include "convert/card_export.h"
+#include "convert/quest_export.h"
 #include "convert/town_map_export.h"
 #include "convert/wear_export.h"
 #include "world/wear_offsets.h"
@@ -117,7 +118,7 @@ bool DataExport::build(std::vector<Record>* out, const std::vector<int64_t>& com
   std::vector<uint8_t> logo, cred;
   if (logo_record(logo_png, &logo)) out->push_back({"LOGO", std::move(logo)});
   if (credits_record(&cred)) out->push_back({"CRED", std::move(cred)});
-  out->push_back({"QUST", quest_record()});
+  out->push_back({"QUST", quest_record(game_)});
   std::vector<uint8_t> art;
   if (game_art_record(&art)) out->push_back({"GART", std::move(art)});
   if (weather_art_record(&art)) out->push_back({"WTHR", std::move(art)});
@@ -127,6 +128,7 @@ bool DataExport::build(std::vector<Record>* out, const std::vector<int64_t>& com
   out->push_back({"CARD", card_record(game_)});
   out->push_back({"WEAR", wear_record(game_)});
   out->push_back({"TMAP", town_map_record(game_)});
+  out->push_back({"QSTL", quest_log_record(game_)});
   return true;
 }
 
@@ -184,7 +186,7 @@ std::vector<uint8_t> DataExport::pictures_record() {
     if (game_.files().read("Graphics/Animations/" + name + ".png", bytes) && !bytes.empty())
       found.emplace_back(symbol_hash(("Animations/" + name).c_str()), std::move(bytes));
   }
-  for (const auto& list : {card_pictures(game_), town_map_pictures(game_)})
+  for (const auto& list : {card_pictures(game_), town_map_pictures(game_), quest_pictures(game_)})
     for (const auto& [name, path] : list) {
       std::vector<uint8_t> bytes;
       if (game_.files().read("Graphics/" + path, bytes) && !bytes.empty())
@@ -509,59 +511,6 @@ std::string DataExport::spriter_credits() {
   std::string out;
   for (size_t i = 0; i < counts.size() && i < 100; ++i) out += counts[i].first + ((i & 1) ? "\n" : "<s>");
   return out;
-}
-
-// QUST: the quests of Quests.rb and TRQuests.rb, sorted by id hash.
-std::vector<uint8_t> DataExport::quest_record() {
-  static const char* const kKinds[] = {"HotelQuest", "FieldQuest", "LegendaryQuest", "TRQuest", "MainQuest"};
-  static const std::regex line_re(
-      R"~(^\s*"(\w+)"\s*=>\s*Quest\.new\(\s*"\w+",\s*_INTL\("((?:[^"\\]|\\.)*)"\),\s*_INTL\("((?:[^"\\]|\\.)*)"[^"]*"[^"]*",\s*_INTL\("[^"]*"\),\s*(\w+)Color\))~");
-  struct Quest {
-    std::string name, desc;
-    int kind;
-  };
-  auto text = [](const std::string& s) {
-    std::string t;
-    for (size_t i = 0; i < s.size(); ++i) t += s[i] == '\\' && i + 1 < s.size() ? s[++i] : s[i];
-    const size_t p = t.find(" ({1}/{2})");
-    if (p != std::string::npos) t.erase(p, 10);
-    while (!t.empty() && std::isspace(static_cast<unsigned char>(t.back()))) t.pop_back();
-    size_t b = 0;
-    while (b < t.size() && std::isspace(static_cast<unsigned char>(t[b]))) ++b;
-    return t.substr(b);
-  };
-  std::map<uint32_t, Quest> list;
-  for (const std::string& f : game_.scripts()) {
-    const std::string base = f.substr(f.rfind('/') + 1);
-    if (base != "Quests.rb" && base != "TRQuests.rb") continue;
-    const std::string src = scrub_utf8(game_.read_text(f));
-    for (size_t at = 0; at < src.size();) {
-      size_t e = src.find('\n', at);
-      if (e == std::string::npos) e = src.size();
-      const std::string line = src.substr(at, e - at);
-      at = e + 1;
-      std::smatch m;
-      if (line.find("Quest.new(") == std::string::npos || line.size() > kMaxEventScript || !std::regex_search(line, m, line_re)) continue;
-      Quest q{text(m[2]), text(m[3]), 0};
-      for (int k = 0; k < 5; ++k)
-        if (m[4] == kKinds[k]) q.kind = k;
-      list.emplace(pif::symbol_hash(m[1].str().c_str()), std::move(q));
-    }
-  }
-  Bytes index, strings;
-  const size_t base = 4 + 16 * list.size();
-  auto add = [&](const std::string& s) {
-    const uint32_t at = static_cast<uint32_t>(base + strings.b.size());
-    strings.raw(std::vector<uint8_t>(s.begin(), s.end())).u8(0);
-    return at;
-  };
-  for (const auto& kv : list) {
-    const uint32_t name = add(kv.second.name), desc = add(kv.second.desc);
-    index.u32(kv.first).u32(name).u32(desc).u8(kv.second.kind).u8(0).u8(0).u8(0);
-  }
-  Bytes out;
-  out.u16(static_cast<int64_t>(list.size())).u16(0).raw(index.b).raw(strings.b);
-  return out.b;
 }
 
 bool DataExport::credits_record(std::vector<uint8_t>* out) {

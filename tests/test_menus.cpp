@@ -358,6 +358,50 @@ PIF_TEST(a_trade_plays_through) {
   PIF_EXPECT_EQ(T::receiving(T::kReceiveFrames - 1).window, 96);
 }
 
+PIF_TEST(quest_log_lists_quests_and_shows_who_gave_them) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static world::ScriptData sd;
+  sd.load(pack);
+  world::ScriptData::QuestInfo info;
+  PIF_EXPECT_EQ(sd.quest_info(symbol_hash("pewter_1"), &info), true);
+  PIF_EXPECT_EQ(std::strcmp(info.place, "Pewter City"), 0);
+  PIF_EXPECT_EQ(info.picture, symbol_hash("quest/npc"));
+  PIF_EXPECT_EQ(static_cast<int>(info.frame_w), 8);  // 64 x 96, half size
+  PIF_EXPECT_EQ(static_cast<int>(info.frame_h), 12);
+  PIF_EXPECT_EQ(sd.quest_info(symbol_hash("0"), &info), true);  // its sheet is missing
+  PIF_EXPECT_EQ(info.picture, 0u);
+  PIF_EXPECT_EQ(static_cast<int>(info.kind), static_cast<int>(world::ScriptData::kRocketQuest));
+  static world::GameState gs;
+  gs = world::GameState{};
+  gs.quests[0] = {symbol_hash("pewter_1"), false};
+  gs.quests[1] = {symbol_hash("0"), true};
+  gs.quest_count = 2;
+  gs.add_item(symbol_hash("NOTEBOOK"), 1);
+  static screens::PartyScreen party;
+  static screens::BagScreen bag;
+  static screens::QuestLogScreen log;
+  bag.open(&gs, &sd, nullptr, &party, nullptr);
+  bag.set_quest_log(&log);
+  Driver dr;
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  dr.tap(screens::BagScreen::button_rect(4));
+  PIF_EXPECT_EQ(dr.stack.top() == &log, true);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Side Quests: 1"), true);
+  PIF_EXPECT_EQ(dr.p.has("Nectar garden"), true);
+  PIF_EXPECT_EQ(dr.p.has("Bring \"Honey\" to the lady."), true);
+  PIF_EXPECT_EQ(dr.p.has("Not completed"), true);
+  dr.step(Act::NextPage);
+  dr.step();
+  PIF_EXPECT_EQ(log.completed(), true);
+  PIF_EXPECT_EQ(dr.p.has("Steal it"), true);
+  dr.step(Act::Cancel);
+  PIF_EXPECT_EQ(dr.stack.top() == &bag, true);
+}
+
 // Give in the Bag, the switch question, and Take in the party.
 PIF_TEST(held_items_give_switch_and_take) {
   static std::vector<uint8_t> bytes;
@@ -1144,7 +1188,7 @@ PIF_TEST(start_menu_quit_asks_to_save_first) {
     Driver d;
     menu.open(info);
     d.stack.push(&menu, d.ui);
-    d.tap(StartMenuScreen::tile_rect(6));
+    d.tap(StartMenuScreen::tile_rect(7));
     PIF_EXPECT_EQ(menu.confirming_quit(), true);
     d.step();
     PIF_EXPECT_EQ(d.p.has("Save before quitting?"), true);
@@ -1152,7 +1196,7 @@ PIF_TEST(start_menu_quit_asks_to_save_first) {
     d.step(Act::Cancel);
     PIF_EXPECT_EQ(menu.confirming_quit(), false);
     PIF_EXPECT_EQ(d.stack.empty(), false);
-    d.tap(StartMenuScreen::tile_rect(6));
+    d.tap(StartMenuScreen::tile_rect(7));
     d.tap(160, 102);  // Save and quit
     PIF_EXPECT_EQ(d.stack.empty(), true);
     PIF_EXPECT_EQ(menu.action() == StartMenuScreen::Action::SaveAndQuit, true);

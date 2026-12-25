@@ -57,6 +57,9 @@ bool ScriptData::load(const PackView& data) {
   if (mnam_ && (mnam_.size < 4 || 4 + 8u * rd16(mnam_.data) > mnam_.size)) mnam_ = PackRecord{};
   qust_ = data.find(fourcc("QUST"));
   if (qust_ && (qust_.size < 4 || 4 + 16u * rd16(qust_.data) > qust_.size)) qust_ = PackRecord{};
+  qstl_ = data.find(fourcc("QSTL"));
+  if (!qust_ || (qstl_ && (qstl_.size < 4 || rd16(qstl_.data) != rd16(qust_.data) || 4 + 12u * rd16(qstl_.data) > qstl_.size)))
+    qstl_ = PackRecord{};
   if (cevt_) {
     if (cevt_.size < 4) return false;
     ce_count_ = rd16(cevt_.data);
@@ -205,6 +208,12 @@ bool ScriptData::quest_info(uint32_t id, QuestInfo* out) const {
     out->name = reinterpret_cast<const char*>(qust_.data + name);
     out->description = reinterpret_cast<const char*>(qust_.data + desc);
     out->kind = e[12];
+    if (!qstl_) return true;  // packs from before converter version 36
+    const uint8_t* l = qstl_.data + 4 + 12 * i;
+    if (rd32(l) < qstl_.size) out->place = reinterpret_cast<const char*>(qstl_.data + rd32(l));
+    out->picture = rd32(l + 4);
+    out->frame_w = l[8];
+    out->frame_h = l[9];
     return true;
   }
   return false;

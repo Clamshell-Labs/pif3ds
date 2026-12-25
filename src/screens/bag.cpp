@@ -150,6 +150,11 @@ BagScreen::Go BagScreen::use_selected() {
     next_ = pc_;
     return Go::Push;
   }
+  if (QuestLogScreen::is_journal(item) && quests_) {
+    quests_->open(gs_, items_);
+    next_ = quests_;
+    return Go::Push;
+  }
   if (use_at_once(item)) return Go::Stay;
   if (FusionScreen::is_splicers(item) && fusion_) {
     if (gs_->party.count == 0) {

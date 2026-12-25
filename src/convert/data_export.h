@@ -39,7 +39,6 @@ class DataExport {
   std::vector<uint8_t> item_details();
   bool player_records(std::vector<uint8_t>* chdr, std::vector<uint8_t>* chtx);
   bool logo_record(const std::vector<uint8_t>& logo_png, std::vector<uint8_t>* out);
-  std::vector<uint8_t> quest_record();
   bool game_art_record(std::vector<uint8_t>* out);
   bool weather_art_record(std::vector<uint8_t>* out);
   std::vector<uint8_t> pictures_record();

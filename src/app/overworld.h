@@ -263,6 +263,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   battle::BattleSession session_;
   screens::PartyScreen party_scr_;
   screens::BagScreen bag_scr_;
+  screens::QuestLogScreen quest_scr_;
   screens::SaveScreen save_scr_;
   screens::LaunchScreen launch_;
   screens::SlotScreen slot_scr_;

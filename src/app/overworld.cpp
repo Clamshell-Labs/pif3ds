@@ -231,6 +231,7 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   links.items = &scripts_;
   pc_scr_.connect(links);
   bag_scr_.set_pc(&pc_scr_);
+  bag_scr_.set_quest_log(&quest_scr_);
   ok_ = true;
   // The launch screen's logo and the game's credits (D-061); both optional.
   game_art_ = data.find(fourcc("GART"));
@@ -1694,6 +1695,7 @@ void Overworld::open_start_menu() {
   info.party = state_.party.count;
   info.pokedex = state_.has_pokedex;
   info.town_map = town_map_.ready() && state_.item_quantity(symbol_hash("TOWNMAP")) > 0;
+  info.quests = screens::QuestLogScreen::has_journal(state_);
   info.state = &state_;
   start_menu_.open(info);
   menu_open_ = true;
@@ -1739,6 +1741,11 @@ void Overworld::after_start_menu() {
       town_map_.open(screens::TownMapScreen::Mode::View, "Town Map");
       painter_.clear_text();
       stack_.push(&town_map_, ui_);
+      break;
+    case A::Quests:
+      quest_scr_.open(&state_, &scripts_);
+      painter_.clear_text();
+      stack_.push(&quest_scr_, ui_);
       break;
     case A::Bag:
       bag_scr_.open(&state_, &scripts_, &mons_, &party_scr_, &battlers_, &fusion_scr_, &evo_screen_, &peer_);

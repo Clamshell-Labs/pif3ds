@@ -7,6 +7,7 @@
 #include "screens/evolution.h"
 #include "screens/fusion.h"
 #include "screens/party.h"
+#include "screens/quest_log.h"
 #include "screens/town_map.h"
 #include "ui/screen.h"
 #include "world/game_state.h"
@@ -32,6 +33,8 @@ class BagScreen : public ui::Screen {
   // For the Town Map and the Teleporter.
   void set_town_map(TownMapScreen* m) { town_map_ = m; }
 
+  // For the Notebook and the Devon Scope.
+  void set_quest_log(QuestLogScreen* q) { quests_ = q; }
   // What the Box Link opens.
   void set_pc(StorageScreen* pc) { pc_ = pc; }
   // After open(): only picks an item for a Pokémon to hold (from the PC).
@@ -87,6 +90,7 @@ class BagScreen : public ui::Screen {
   PartyScreen* party_ = nullptr;
   FusionScreen* fusion_ = nullptr;
   StorageScreen* pc_ = nullptr;
+  QuestLogScreen* quests_ = nullptr;
   bool choosing_ = false;    // choose_to_give()
   uint32_t chosen_ = 0;
   TownMapScreen* town_map_ = nullptr;

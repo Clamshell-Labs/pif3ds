@@ -805,3 +805,11 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **No scaling:** the Pokémon shrink and grow as a circle of their picture at 1x, as for a thrown ball (D-112). Battles and trades share that code (`draw_in_circle`, `draw_poke_ball`).
 - The held item goes to the Bag. No Pokémon in the game's data evolves by trading, so there is no evolution afterwards.
 - The first line names the original trainer only for the player's own Pokémon; the game doesn't keep other trainers' names.
+
+## D-119 The quest log
+- **Opening it:** the Notebook and the Devon Scope open it from the Bag, as on the PC. The START menu gets a ninth button, Quests, which works with one of them in the Bag, like Map with the Town Map.
+- **The screen** (`screens/quest_log`): "Side Quests" and "Completed" on the bottom; the focused quest on the top, with its kind, place, description, and whoever gave it. The PC game's second page isn't needed.
+- **Packs:** the record `QSTL` adds each quest's place and quest giver, and `PICT` gets those sheets (about 220 KB). With older packs the log works without both.
+- Seven quest givers have no sheet in the game's folder; the PC game shows none there either.
+- A quest with a running count in its description shows the text without the count.
+- `kConverterVersion` is 36.
