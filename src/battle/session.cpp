@@ -185,6 +185,10 @@ void BattleSession::play_cry(int battler) {
   if (battler >= 0 && battler < kMaxBattlers) push_cry(battle_.battlers[battler]);
 }
 
+void BattleSession::sparkle(const Battler& b) {
+  if (b.pokemon && b.display_pokemon()->shiny) common_animation(symbol_hash("Shiny"), &b, nullptr);
+}
+
 void BattleSession::start_battle(Battle&) {
   // Wild Pokémon are on the field from the start; trainers send theirs out.
   if (battle_.wild) {
@@ -193,6 +197,7 @@ void BattleSession::start_battle(Battle&) {
     push_cry(battle_.battlers[1]);
   }
   animate(Anim::Intro, 1);
+  if (battle_.wild) sparkle(battle_.battlers[1]);
 }
 
 void BattleSession::send_out(const Battler& b, bool) {
@@ -200,6 +205,7 @@ void BattleSession::send_out(const Battler& b, bool) {
   view_.shown_hp[b.index] = b.hp;
   push_cry(b);
   animate(Anim::SendOut, b.index);
+  sparkle(b);
 }
 
 void BattleSession::recall(int idx) {

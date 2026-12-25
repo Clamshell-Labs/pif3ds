@@ -533,6 +533,7 @@ void Overworld::shutdown() {
     chars_[i].unload();
   }
   player_tex_.unload();
+  tint_.shutdown();
   msg_box_.shutdown();
   painter_.shutdown();
   battlers_.shutdown();
@@ -1211,6 +1212,7 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
   int cam_x, cam_y;
   world_.camera(kTopW, kTopH, &cam_x, &cam_y);
   const int grid_y = floor_div(cam_y, T) * T;  // TilemapRenderer's row grid
+  tint_.begin(target, world_.day_tone());
 
   backdrops_.next_frame();
   battle_art_.next_frame();
@@ -1341,6 +1343,8 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
       }
     }
   }
+
+  tint_.end(target);
 
   if (overlay_) {
     for (int ty = floor_div(cam_y, T); ty <= floor_div(cam_y + kTopH, T); ++ty)

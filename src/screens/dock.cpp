@@ -36,7 +36,7 @@ DockPanel::Action DockPanel::update(ui::Ui& ui, const DockInfo& info, const mon:
     }
     const mon::Pokemon& m = info.party->mons[i];
     if (ui.button(static_cast<ui::Id>(kMember0 + i), r, "", st)) a = Action{m.egg() ? Kind::Party : Kind::Summary, i};
-    const int h = sprites ? sprites->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m)) : -1;
+    const int h = sprites ? sprites->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
     if (h >= 0) draw_battler_icon(p, sprites, h, r.x + 1, r.y + 1, r.w - 2, r.h - 8, 0.55f);
     else if (data) p.text(r.x + r.w / 2, r.y + 14, "?", 0.6f, th.dim, Align::Center, 0.55f);
     if (m.egg()) continue;

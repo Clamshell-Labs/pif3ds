@@ -224,6 +224,10 @@ void fusion_ability_choices(const Species& s, uint16_t out[2]) {
   out[1] = s.hidden[3];
 }
 
+uint8_t fused_shiny(const Pokemon& body, const Pokemon& head) {
+  return static_cast<uint8_t>((body.shiny || head.shiny ? kShiny : 0) | (body.shiny ? kShinyBody : 0) | (head.shiny ? kShinyHead : 0));
+}
+
 bool fuse(const MonData& data, const Pokemon& body, const Pokemon& head, bool super_splicers,
           const FuseChoices& c, Pokemon* out) {
   if (body.fused() || head.fused()) return false;
@@ -238,7 +242,7 @@ bool fuse(const MonData& data, const Pokemon& body, const Pokemon& head, bool su
     p.iv[k] = super_splicers ? (body.iv[k] >= head.iv[k] ? body.iv[k] : head.iv[k])
                              : static_cast<uint8_t>((body.iv[k] + head.iv[k]) / 2);
   }
-  if (head.shiny) p.shiny = 1;
+  p.shiny = fused_shiny(body, head);
   for (int i = 0; i < kMaxMoves; ++i) {
     p.moves[i] = c.moves[i];
     p.pp[i] = c.pp[i];
@@ -292,6 +296,14 @@ bool unfuse(const MonData& data, Pokemon* p, Pokemon* head_out, Rng& rng) {
   // Both halves remember everything the fusion knew.
   for (uint16_t move : p->moves) add_learned_move(p, move);
   for (int i = 0; i < p->learned_n; ++i) add_learned_move(&h, p->learned[i]);
+  if (p->shiny) {
+    // Each half gets its own back; one met already fused goes to either.
+    const uint8_t halves = p->shiny & (kShinyBody | kShinyHead);
+    const bool to_body = halves ? halves & kShinyBody : rng.below(2) == 0;
+    const bool to_head = halves ? halves & kShinyHead : !to_body;
+    p->shiny = to_body ? kShiny : 0;
+    if (halves || to_head) h.shiny = to_head ? kShiny : 0;
+  }
   // pokemon.species = poke1.species; .level = poke1.level (Pokemon#level=
   // sets the EXP to that level's minimum); .name; .moves = poke1.moves.
   p->head = 0;

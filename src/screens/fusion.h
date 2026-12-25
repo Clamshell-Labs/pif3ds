@@ -86,6 +86,7 @@ class FusionScreen : public ui::Screen {
   int frame_ = 0;
   // What the top screen shows: one battler, or the two fusions to choose.
   uint16_t show_body_[2] = {}, show_head_[2] = {};
+  uint8_t show_shiny_[2] = {};
   int shown_ = 0;
   uint8_t pick_ = 0;       // which drawing of the shown Pokémon, while only one is
   bool can_pick_ = false;  // Confirm offers the picker

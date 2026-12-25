@@ -355,6 +355,18 @@ Image plain_ball() {
   return a;
 }
 
+Image star() {
+  static const char* const kRows[11] = {".....K.....", "....KhK....", "....KhK....", "KKKKhyyKKKK", "KhhyyyyyydK", ".KhyyyyydK.",
+                                        "..KyyyydK..", "..KyyyydK..", ".KyydKyydK.", ".KydK.KydK.", ".KKK...KKK."};
+  Image a(11, 11);
+  for (int y = 0; y < 11; ++y)
+    for (int x = 0; x < 11; ++x) {
+      const char ch = kRows[y][x];
+      if (ch != '.') a.at(x, y) = ch == 'K' ? 0x704010FF : ch == 'h' ? 0xFFF8B0FF : ch == 'y' ? 0xFFD030FF : 0xE89018FF;
+    }
+  return a;
+}
+
 Image oval(int w, int h, uint32_t fill) {
   Image im(w, h);
   const double a = w / 2.0, b = h / 2.0;

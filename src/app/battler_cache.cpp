@@ -2,6 +2,7 @@
 
 #include "core/swizzle.h"
 #include "mon/breeding.h"
+#include "mon/shiny.h"
 
 namespace pif::app {
 
@@ -36,19 +37,20 @@ bool BattlerCache::load(uint16_t body, uint16_t head, uint8_t pick) {
   return art && pack_->decode(art, size, &scratch_);
 }
 
-int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick) {
+int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny) {
   if (!ready_ || !pack_ || !pack_->is_open()) return -1;
   const uint32_t key = (static_cast<uint32_t>(head) << 16) | body;
   ++clock_;
   int victim = 0;
   for (int i = 0; i < kSlots; ++i) {
-    if (slots_[i].key == key && slots_[i].pick == pick) {
+    if (slots_[i].key == key && slots_[i].pick == pick && slots_[i].shiny == shiny) {
       slots_[i].used = clock_;
       return i;
     }
     if (slots_[i].used < slots_[victim].used) victim = i;
   }
   if (!load(body, head, pick)) return -1;
+  if (shiny && data_) mon::turn_hue(&scratch_, mon::shiny_hue(body, head, shiny, data_->nb_pokemon()));
   // Indexed pixels straight into the tiled texture (0xRRGGBBAA texels).
   auto* dst = static_cast<uint32_t*>(tex_[victim].data);
   for (int y = 0; y < kTexPx; ++y)
@@ -71,14 +73,15 @@ int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick) {
                                          static_cast<int16_t>(x1 - x0 + 1), static_cast<int16_t>(y1 - y0 + 1)};
   slots_[victim].key = key;
   slots_[victim].pick = pick;
+  slots_[victim].shiny = shiny;
   slots_[victim].used = clock_;
   return victim;
 }
 
-bool BattlerCache::loaded(uint16_t body, uint16_t head, uint8_t pick) {
+bool BattlerCache::loaded(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny) {
   const uint32_t key = (static_cast<uint32_t>(head) << 16) | body;
   for (const Slot& s : slots_)
-    if (s.key == key && s.pick == pick) return true;
+    if (s.key == key && s.pick == pick && s.shiny == shiny) return true;
   return false;
 }
 

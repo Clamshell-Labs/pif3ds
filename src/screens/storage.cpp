@@ -524,9 +524,9 @@ ui::Result StorageScreen::update(ui::Ui& ui) {
     if (th.pixel) {
       if (const mon::Pokemon* m = st_.at(loc(c))) {
         const uint16_t body = mon::art_body(*m), head = mon::art_head(*m);
-        const uint8_t pick = mon::art_pick(*m);
-        const bool show = sprites_ && (sprites_->loaded(body, head, pick) || reads-- > 0);
-        const int h = show ? sprites_->battler(body, head, pick) : -1;
+        const uint8_t pick = mon::art_pick(*m), shiny = mon::art_shiny(*m);
+        const bool show = sprites_ && (sprites_->loaded(body, head, pick, shiny) || reads-- > 0);
+        const int h = show ? sprites_->battler(body, head, pick, shiny) : -1;
         if (h >= 0) draw_battler_icon(p, sprites_, h, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 0.55f);
         char lv[8];
         std::snprintf(lv, sizeof lv, m->egg() ? "Egg" : "Lv%u", m->level);
@@ -601,7 +601,7 @@ void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   mon::Species sp;
   mon::compose(*data_, m->body, m->head, &sp);
   if (sprites_) {
-    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m));
+    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), mon::art_shiny(*m));
     if (h >= 0) p.battler(h, 8, 30, 2.0f, false, 0.75f);
     draw_sprite_credit(p, sprites_, mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), 104, 228, Align::Center, 0.8f);
   }
@@ -652,7 +652,7 @@ void StorageScreen::draw_top(ui::Painter& p) {
   mon::Species sp;
   mon::compose(*data_, m->body, m->head, &sp);
   if (sprites_) {
-    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m));
+    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), mon::art_shiny(*m));
     if (h >= 0) p.battler(h, 4, 32, 2.0f, false, 0.75f);
     draw_sprite_credit(p, sprites_, mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), 100, 226, Align::Center, 0.8f);
   }

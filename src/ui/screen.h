@@ -27,10 +27,11 @@ class SpriteSource {
  public:
   virtual ~SpriteSource() = default;
   // pick: which of its drawings (mon::SpritePack), 0 = the main one.
-  virtual int battler(uint16_t body, uint16_t head, uint8_t pick = 0) = 0;
+  // shiny: Pokemon::shiny (mon/shiny.h).
+  virtual int battler(uint16_t body, uint16_t head, uint8_t pick = 0, uint8_t shiny = 0) = 0;
   // Whether battler() can answer without reading the SD card.
-  virtual bool loaded(uint16_t, uint16_t, uint8_t pick = 0) {
-    (void)pick;
+  virtual bool loaded(uint16_t, uint16_t, uint8_t pick = 0, uint8_t shiny = 0) {
+    (void)pick, (void)shiny;
     return true;
   }
   // The opaque area of a loaded handle's 96x96 sprite.

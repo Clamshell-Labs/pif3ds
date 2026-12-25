@@ -166,6 +166,7 @@ class BattleSession : public Scene {
   void effect(Anim a, uint32_t what, int hit, const Battler* user, const Battler* target);
   void push_sound(Sound kind, uint32_t species, int pitch = 100);
   void push_cry(const Battler& b);
+  void sparkle(const Battler& b);  // a shiny one's stars as it comes out
 
   static constexpr int kMaxSounds = 16;
   SoundEvent sounds_[kMaxSounds];

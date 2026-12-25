@@ -15,6 +15,7 @@
 #include "app/backdrop_layer.h"
 #include "app/look_layer.h"
 #include "app/picture_layer.h"
+#include "app/tint_layer.h"
 #include "app/weather_layer.h"
 #include "core/arena.h"
 #include "gfx/sprites.h"
@@ -282,6 +283,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   PictureLayer pictures_;
   LookLayer looks_;
   BackdropLayer backdrops_;
+  TintLayer tint_;
   AnimLayer anims_;
   PackRecord game_art_;  // data.pak GART
   screens::StorageScreen pc_scr_;

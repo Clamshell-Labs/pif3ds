@@ -125,6 +125,17 @@ using Harness = HarnessT<>;
 
 }  // namespace
 
+PIF_TEST(day_tone_follows_the_clock) {
+  PIF_EXPECT_EQ(pif::world::day_tone(12 * 60, false).none(), true);
+  const pif::world::DayTone night = pif::world::day_tone(23 * 60 + 30, false);
+  PIF_EXPECT_EQ(int(night.r), -70);
+  PIF_EXPECT_EQ(int(night.b), 15);
+  PIF_EXPECT_EQ(int(night.gray), 55);
+  const pif::world::DayTone dusk = pif::world::day_tone(17 * 60 + 30, false);  // halfway to 6 PM
+  PIF_EXPECT_EQ(int(dusk.g), -15);
+  PIF_EXPECT_EQ(int(pif::world::day_tone(12 * 60, true).g), -100);
+}
+
 PIF_TEST(world_tap_turns_hold_walks) {
   Harness h;
   h.add(TestMap(1, 6, 6));

@@ -157,7 +157,7 @@ void TradeScreen::draw_top(ui::Painter& p) {
   else if (step_ == Step::Send) pose = sending(frame_);
   else if (step_ == Step::Receive) pose = receiving(frame_);
   else if (theirs) pose.window = kPicture, pose.mon_y = kMonTop;
-  const int h = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m)) : -1;
+  const int h = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
   if (h >= 0) draw_in_circle(p, h, kMidX - kPicture / 2, static_cast<float>(static_cast<int>(pose.mon_y)), pose.window, false, 0.8f);
   if (pose.ball) draw_poke_ball(p, mon::ball_at(m.ball), kMidX, pose.ball_y, 0, pose.open, 0.81f);
   if (step_ == Step::Got || step_ == Step::Care)

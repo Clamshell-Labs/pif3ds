@@ -78,7 +78,7 @@ class EvolutionScreen : public ui::Screen {
   bool day_ = true;
   int candy_map_ = -1;  // Rare Candy: the map it is used on, else -1
   uint16_t old_body_ = 0, old_head_ = 0;
-  uint8_t old_pick_ = 0;
+  uint8_t old_pick_ = 0, old_shiny_ = 0, new_shiny_ = 0;
   uint16_t new_body_ = 0, new_head_ = 0;
   char text_[160] = {};
   const char* choices_[3] = {};

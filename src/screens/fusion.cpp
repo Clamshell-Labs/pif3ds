@@ -204,6 +204,7 @@ void FusionScreen::flow() {
     shown_ = 1;
     show_body_[0] = boxed_->body;
     show_head_[0] = boxed_->head;
+    show_shiny_[0] = boxed_->shiny;
     pick_ = boxed_->sprite;
     unfuse_flow(*boxed_, true);
     return;
@@ -219,6 +220,7 @@ void FusionScreen::flow() {
   shown_ = 1;
   show_body_[0] = m.body;
   show_head_[0] = m.head;
+  show_shiny_[0] = m.shiny;
   pick_ = m.sprite;
   if (m.fused()) unfuse_flow(gs_->party.mons[first], false);
   else fuse_flow(first);
@@ -259,6 +261,7 @@ int FusionScreen::fuse_pair(const mon::Pokemon& a, const mon::Pokemon& b) {
   shown_ = 2;
   show_body_[0] = a.body, show_head_[0] = b.body;
   show_body_[1] = b.body, show_head_[1] = a.body;
+  show_shiny_[0] = mon::fused_shiny(a, b), show_shiny_[1] = mon::fused_shiny(b, a);
   std::snprintf(choices_[0], sizeof choices_[0], "%s", f0.name);
   std::snprintf(choices_[1], sizeof choices_[1], "%s", f1.name);
   n_choices_ = 2;
@@ -270,7 +273,7 @@ int FusionScreen::fuse_pair(const mon::Pokemon& a, const mon::Pokemon& b) {
   name_of(body, body_name, sizeof body_name);
   name_of(head, head_name, sizeof head_name);
   shown_ = 1;
-  show_body_[0] = body.body, show_head_[0] = head.body;
+  show_body_[0] = body.body, show_head_[0] = head.body, show_shiny_[0] = mon::fused_shiny(body, head);
   pick_ = 0;
   can_pick_ = SpritePicker::choices(sprites_, body.body, head.body);
   const bool sure = confirm("Fuse {1} and {2}?", body_name, head_name);
@@ -279,11 +282,11 @@ int FusionScreen::fuse_pair(const mon::Pokemon& a, const mon::Pokemon& b) {
 
   // PokemonFusionScene#pbFusionScreen
   format2(text_, sizeof text_, "The Pok\xC3\xA9mon are being fused!", nullptr, nullptr);
-  show_body_[1] = head.body, show_head_[1] = 0;  // the halves, merging
-  show_body_[0] = body.body, show_head_[0] = 0;
+  show_body_[1] = head.body, show_head_[1] = 0, show_shiny_[1] = head.shiny;  // the halves, merging
+  show_body_[0] = body.body, show_head_[0] = 0, show_shiny_[0] = body.shiny;
   ask(Req::Fusing);
   shown_ = 1;
-  show_body_[0] = body.body, show_head_[0] = head.body;
+  show_body_[0] = body.body, show_head_[0] = head.body, show_shiny_[0] = mon::fused_shiny(body, head);
   mon::Species fused_sp;
   mon::compose(*data_, body.body, head.body, &fused_sp);
   char new_name[64];
@@ -367,8 +370,8 @@ void FusionScreen::unfuse_flow(mon::Pokemon& m, bool in_pc) {
   gs_->set_dex_seen(head.body);
   gs_->set_dex_owned(head.body);
   shown_ = 2;
-  show_body_[0] = m.body, show_head_[0] = 0;
-  show_body_[1] = head.body, show_head_[1] = 0;
+  show_body_[0] = m.body, show_head_[0] = 0, show_shiny_[0] = m.shiny;
+  show_body_[1] = head.body, show_head_[1] = 0, show_shiny_[1] = head.shiny;
   if (full) {
     mon::Pokemon to_pc = head;
     if (keep == 1) {
@@ -444,7 +447,7 @@ ui::Result FusionScreen::update(ui::Ui& ui) {
         ui.consume();
         reply(0);
       } else if (can_pick_ && ui.button(kSpriteId, rect_of(8, 184, 304, 40), "Choose its sprite")) {
-        picker_.open(sprites_, show_body_[0], show_head_[0], pick_, "");
+        picker_.open(sprites_, show_body_[0], show_head_[0], pick_, "", show_shiny_[0]);
         picking_ = true;
         return ui::Result::Push;
       }
@@ -521,20 +524,20 @@ void FusionScreen::draw_top(ui::Painter& p) {
   } else {
     p.rect(0, 0, kTopW, 240, 0x101828FF, 0.75f);
   }
-  auto battler = [&](uint16_t body, uint16_t head, float x, float y, float scale, uint8_t pick = 0) {
-    const int h = sprites_ && body ? sprites_->battler(body, head, pick) : -1;
+  auto battler = [&](int i, float x, float y, float scale, uint8_t pick = 0) {
+    const int h = sprites_ && show_body_[i] ? sprites_->battler(show_body_[i], show_head_[i], pick, show_shiny_[i]) : -1;
     if (h >= 0) p.battler(h, x, y, scale, false, 0.8f);
   };
   if (req_ == Req::Fusing) {
     // The halves slide together, then flash into the fusion.
     const float t = frame_ < kFuseFrames ? static_cast<float>(frame_) / kFuseFrames : 1.0f;
     const float off = 110.0f * (1.0f - t);
-    battler(show_body_[0], 0, kTopW / 2 - 48 - off, 40, 1.0f);
-    battler(show_body_[1], 0, kTopW / 2 - 48 + off, 40, 1.0f);
+    battler(0, kTopW / 2 - 48 - off, 40, 1.0f);
+    battler(1, kTopW / 2 - 48 + off, 40, 1.0f);
     if (frame_ > kFuseFrames - 30 && (frame_ % 8) < 4) p.rect(0, 0, kTopW, 240, 0xFFFFFF60, 0.85f);
   } else if (shown_ == 2) {
-    battler(show_body_[0], show_head_[0], 4, 0, 2.0f);
-    battler(show_body_[1], show_head_[1], kTopW - 4 - 192, 0, 2.0f);
+    battler(0, 4, 0, 2.0f);
+    battler(1, kTopW - 4 - 192, 0, 2.0f);
     if (req_ == Req::Preview && px) {
       p.text_ds(100, 174, choices_[0], 0.55f, 0x404048FFu, 0xD0D0C8FFu, Align::Center, 0.82f);
       p.text_ds(kTopW - 100, 174, choices_[1], 0.55f, 0x404048FFu, 0xD0D0C8FFu, Align::Center, 0.82f);
@@ -543,7 +546,7 @@ void FusionScreen::draw_top(ui::Painter& p) {
       p.text(kTopW - 100, 176, choices_[1], 0.55f, 0xFFFFFFFF, Align::Center, 0.82f);
     }
   } else if (shown_ == 1) {
-    battler(show_body_[0], show_head_[0], kTopW / 2 - 96, 0, 2.0f, pick_);
+    battler(0, kTopW / 2 - 96, 0, 2.0f, pick_);
     draw_sprite_credit(p, sprites_, show_body_[0], show_head_[0], pick_, kTopW / 2, 178, Align::Center, 0.82f);
   }
   if (text_[0] && req_ != Req::Pick) {

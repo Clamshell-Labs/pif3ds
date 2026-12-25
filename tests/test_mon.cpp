@@ -13,6 +13,7 @@
 #include "mon/fusion.h"
 #include "mon/mon_data.h"
 #include "mon/pokemon.h"
+#include "mon/shiny.h"
 #include "mon/sprite_pack.h"
 #include "fixture_files.h"
 #include "test.h"
@@ -240,6 +241,54 @@ PIF_TEST(mon_create_stats_moves_and_fuse) {
   PIF_EXPECT_EQ(static_cast<int>(head.learned_n), kMaxLearned);
   PIF_EXPECT_EQ(static_cast<int>(head.learned[0]), 1000 + kMaxLearned);  // the oldest go first
   PIF_EXPECT_EQ(unfuse(d, &body, &head, rng), false);  // not fused
+
+  // Shiny halves: the fusion remembers which, and gives each its own back.
+  for (int which = 0; which < 4; ++which) {
+    Pokemon a = leafo, b = birdo, f;
+    a.shiny = which & 1 ? kShiny : 0;
+    b.shiny = which & 2 ? kShiny : 0;
+    PIF_EXPECT_EQ(fuse(d, a, b, false, c, &f), true);
+    PIF_EXPECT_EQ(int(f.shiny), (which ? kShiny : 0) | (which & 1 ? kShinyBody : 0) | (which & 2 ? kShinyHead : 0));
+    PIF_EXPECT_EQ(int(f.shiny_swapped()), (which ? kShiny : 0) | (which & 1 ? kShinyHead : 0) | (which & 2 ? kShinyBody : 0));
+    if (!which) continue;
+    PIF_EXPECT_EQ(unfuse(d, &f, &head, rng), true);
+    PIF_EXPECT_EQ(int(f.shiny), which & 1 ? 1 : 0);
+    PIF_EXPECT_EQ(int(head.shiny), which & 2 ? 1 : 0);
+  }
+  // Met already fused and shiny: one half of it is, at random.
+  int bodies = 0;
+  for (int i = 0; i < 64; ++i) {
+    Pokemon f = fused;
+    f.shiny = kShiny;
+    PIF_EXPECT_EQ(unfuse(d, &f, &head, rng), true);
+    PIF_EXPECT_EQ(f.shiny || head.shiny, true);
+    bodies += f.shiny;
+  }
+  PIF_EXPECT_EQ(bodies > 10 && bodies < 54, true);
+}
+
+// The angles are what the game's calculateShinyHueOffset gives.
+PIF_TEST(shiny_colours_turn_as_the_game_turns_them) {
+  constexpr int kNb = 501;
+  PIF_EXPECT_EQ(shiny_hue(25, 0, 0, kNb), 0);
+  PIF_EXPECT_EQ(shiny_hue(25, 0, kShiny, kNb), 100);
+  PIF_EXPECT_EQ(shiny_hue(1, 0, kShiny, kNb), -30);
+  PIF_EXPECT_EQ(shiny_hue(250, 0, kShiny, kNb), 40);  // 325 is too near a full turn
+  PIF_EXPECT_EQ(shiny_hue(490, 0, kShiny, kNb), 40);  // 565 / 360
+  PIF_EXPECT_EQ(shiny_hue(6, 9, kShiny | kShinyBody | kShinyHead, kNb), 180);
+  PIF_EXPECT_EQ(shiny_hue(6, 9, kShiny | kShinyBody, kNb), 130);
+  PIF_EXPECT_EQ(shiny_hue(6, 9, kShiny | kShinyHead, kNb), 50);
+  PIF_EXPECT_EQ(shiny_hue(25, 30, kShiny | kShinyBody, kNb), 140);
+  PIF_EXPECT_EQ(shiny_hue(25, 150, kShiny | kShinyBody, kNb), 100);
+  PIF_EXPECT_EQ(shiny_hue(25, 150, kShiny | kShinyHead, kNb), 225);
+  PIF_EXPECT_EQ(shiny_hue(150, 25, kShiny, kNb), (150 * 501 + 25 + 75) / 360);
+  static IndexedSprite s;
+  s.colours = 2;
+  s.palette[1] = 0xFF0000FFu;
+  s.palette[2] = 0x808080FFu;
+  turn_hue(&s, 120);
+  PIF_EXPECT_EQ(s.palette[1], 0x00FF00FFu);
+  PIF_EXPECT_EQ(s.palette[2], 0x808080FFu);  // grey stays
 }
 
 PIF_TEST(mon_gift_scripts_fill_the_party) {

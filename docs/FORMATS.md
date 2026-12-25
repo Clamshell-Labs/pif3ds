@@ -265,7 +265,7 @@ Little-endian. Header (16 bytes): `"PIFS"`, `u16 version` (1), `u16 0`, `u32 pay
 | `DEX ` | `u32 n` × `u32 species id` seen, then the same for owned (fusion ids included) |
 | `LRND` | Empty. The save's Pokémon carry their learned moves (D-117); without it they are given the moves they know. |
 
-A Pokémon is 106 bytes: `u16 body, head`, `u8 level, nature, gender (bits 2-6: Hidden Power type + 1, bit 7: an egg), happiness`, `u32 exp, personal_id, owner_id`, `u8 iv[6], ev[6]`, `u16 ability`, `u8 ability_index`, `u8 shiny (bit 0: shiny, bit 6: learned moves follow, bit 7: a sprite pick follows)`, `u16 moves[4]`, `u8 pp[4], pp_ups[4]`, `u16 hp`, `u16 stats[6]`, `u8 status, status_count`, `u16 item, obtain_map`, `u8 obtain_level, ball`, `u32 body_exp, head_exp`, `char nickname[24]`, then for eggs `u16` steps, with bit 7 `u8` sprite pick, and with bit 6 `u8` count and that many `u16` moves it once knew.
+A Pokémon is 106 bytes: `u16 body, head`, `u8 level, nature, gender (bits 2-6: Hidden Power type + 1, bit 7: an egg), happiness`, `u32 exp, personal_id, owner_id`, `u8 iv[6], ev[6]`, `u16 ability`, `u8 ability_index`, `u8 shiny (bit 0: shiny, bits 1 and 2: the body, the head of a fusion were, bit 6: learned moves follow, bit 7: a sprite pick follows)`, `u16 moves[4]`, `u8 pp[4], pp_ups[4]`, `u16 hp`, `u16 stats[6]`, `u8 status, status_count`, `u16 item, obtain_map`, `u8 obtain_level, ball`, `u32 body_exp, head_exp`, `char nickname[24]`, then for eggs `u16` steps, with bit 7 `u8` sprite pick, and with bit 6 `u8` count and that many `u16` moves it once knew.
 
 ## wear.pak (kind 6)
 

@@ -31,7 +31,8 @@ void write_pokemon(ByteWriter& w, const mon::Pokemon& p) {
   w.bytes(p.ev, mon::kStatCount);
   w.u16(p.ability);
   w.u8(p.ability_index);
-  w.u8(static_cast<uint8_t>((p.shiny ? 1 : 0) | (p.learned_n ? 0x40 : 0) | (p.sprite ? 0x80 : 0)));  // bit 6: learned moves, bit 7: D-101
+  // bits 1, 2: the halves (D-115); bit 6: learned moves (D-117); bit 7: D-101
+  w.u8(static_cast<uint8_t>(p.shiny | (p.learned_n ? 0x40 : 0) | (p.sprite ? 0x80 : 0)));
   for (int i = 0; i < mon::kMaxMoves; ++i) w.u16(p.moves[i]);
   w.bytes(p.pp, mon::kMaxMoves);
   w.bytes(p.pp_ups, mon::kMaxMoves);
@@ -71,7 +72,7 @@ void read_pokemon(ByteReader& r, mon::Pokemon* p) {
   p->ability = static_cast<uint16_t>(r.u16());
   p->ability_index = static_cast<uint8_t>(r.u8());
   const uint32_t shiny = r.u8();
-  p->shiny = static_cast<uint8_t>(shiny & 1);
+  p->shiny = static_cast<uint8_t>(shiny & 1 ? shiny & (mon::kShiny | mon::kShinyBody | mon::kShinyHead) : 0);
   for (int i = 0; i < mon::kMaxMoves; ++i) p->moves[i] = static_cast<uint16_t>(r.u16());
   r.bytes(p->pp, mon::kMaxMoves);
   r.bytes(p->pp_ups, mon::kMaxMoves);
