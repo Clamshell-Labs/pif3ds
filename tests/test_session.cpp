@@ -306,7 +306,7 @@ PIF_TEST(session_difficulty_and_battle_options) {
   Party start;
   Pokemon p;
   for (int i = 0; i < 2; ++i) {
-    PIF_EXPECT_EQ(create_pokemon(d, 2, 40, 1, rng, &p), true);
+    PIF_EXPECT_EQ(create_pokemon(d, 2, 9, 1, rng, &p), true);
     start.add(p);
   }
   Pokemon foe[2];
@@ -347,7 +347,6 @@ PIF_TEST(session_difficulty_and_battle_options) {
   PIF_EXPECT_EQ(pl.said(named), true);
   PIF_EXPECT_EQ(party.mons[0].exp > start.mons[0].exp, true);
   PIF_EXPECT_EQ(party.mons[1].exp, start.mons[1].exp);  // never took part
-  const uint32_t full = party.mons[0].exp - start.mons[0].exp;
   pl = fight(true);  // the second one comes in and wins the second round
   PIF_EXPECT_EQ(party.mons[1].exp > start.mons[1].exp, true);
   setup.switch_style = false;
@@ -362,13 +361,12 @@ PIF_TEST(session_difficulty_and_battle_options) {
   pl = fight(false);
   PIF_EXPECT_EQ(party.mons[1].exp > start.mons[1].exp, true);
   setup.easy = false;
-  // Level 40 is over the cap without badges, if this pack has caps at all.
-  if (d.level_cap(0) > 0 && d.level_cap(0) <= 40) {
-    PIF_EXPECT_EQ(full > 0, true);
-    setup.level_caps = true;
-    pl = fight(false);
-    PIF_EXPECT_EQ(party.mons[0].exp, start.mons[0].exp);
-  }
+  // Level 9 is over the cap of 8 without badges.
+  PIF_EXPECT_EQ(d.level_cap(0), 8);
+  PIF_EXPECT_EQ(d.level_cap(1, true), 11);  // hard: 1.1 times, rounded down
+  setup.level_caps = true;
+  pl = fight(false);
+  PIF_EXPECT_EQ(party.mons[0].exp, start.mons[0].exp);
 }
 
 PIF_TEST(session_loss_costs_money_unless_can_lose) {

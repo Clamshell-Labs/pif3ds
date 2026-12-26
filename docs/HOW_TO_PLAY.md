@@ -9,7 +9,7 @@ Options and Credits. There are three save slots for separate playthroughs (`game
 Save slots lists them, continues or starts any of them, and deletes one after asking. Credits
 rolls the game's own credits (from your game files) and then this port's. New Game opens the
 character screen (name and gender, D-073); names are typed on the on-screen keyboard (tap keys, or
-D-pad + A; B deletes, START is OK). After Confirm the player wakes up in the bedroom in pajamas, as the game's intro leaves you (D-051). Controls
+D-pad + A; B deletes, START is OK). After Confirm comes the difficulty (Easy, Normal or Hard, D-121), and the player wakes up in the bedroom in pajamas, as the game's intro leaves you (D-051). Controls
 while walking: D-pad walks (tap to turn), hold B to run, A talks to the event you face and
 advances messages (B also advances; D-pad and A pick choices), and START opens the menu. Events run their real command
 lists: Mom's intro and the wardrobe, the rival's nickname prompt (keyboard), Oak's walk to the
@@ -63,6 +63,12 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
   Running: B walks), Battle effects (off skips what moves look like, for faster battles) and Debug tools. Saved to `sdmc:/3ds/pif3ds/options.dat`, separate from the save.
   Debug tools turns on the header bar, fps line, L/R map jump, SELECT blocked-tile tint,
   SELECT+Y random Pokémon and SELECT+X boy/girl sprite.
+- **Options while playing** has two more pages (tabs, or L/R), saved with your game (D-121). **Challenge:** Difficulty,
+  Level caps (no EXP at the cap), Battle style (Switch asks "Will you switch your Pokémon?" before a trainer's next one; Set
+  doesn't), No reviving, and No heals in battles or outside. **Autosave** (off at first): when healing at a Pokémon
+  Center, after trainer battles, or every 100 to 2,000 steps.
+- **Easy** gives the whole party EXP, and poison doesn't hurt while walking. **Hard** raises trainers' levels by a tenth and
+  makes them play their best.
 - **Summary:** Info / Stats / Moves / Fusion tabs; L/R, the arrows or a vertical swipe change
   Pokémon; B closes. The battler is shown at 2x on the top screen. **Sprite** appears when artists
   drew the Pokémon more than once: it shows every version, six to a page (L/R turns), with the

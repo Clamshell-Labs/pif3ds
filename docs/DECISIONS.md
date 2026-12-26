@@ -849,3 +849,14 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **Playback** (`audio::Director`): one looping sound at a time beside the music, at the Sound volume. A map without one keeps what plays, as `Game_Map#autoplay` does. It pauses for a battle and stops at the title screen.
 - **On the 3DS:** decoded whole like a sound effect (the longest is under 350 KB) and looped by the DSP on its own channel, so it adds no streaming work.
 - **Packs:** sounds of category 4 and the record `ABGS`. Maps 783 and 784 name a "wind" that isn't in the game's folder and don't autoplay it, so nothing plays there, as on the PC.
+
+## D-121 Difficulty, battle options and autosave
+- **What the game does (6.9.5):** Easy and Hard are switches 665 and 666. Hard: every trainer Pokémon has 1.1 times its level (rounded up), trainers play at skill 100, and the level caps are 1.1 times higher (rounded down). Easy: the whole party gets EXP without the Exp. All, and poison doesn't hurt while walking. The description of Hard also promises healing items for trainers, but no script does that, so ours doesn't say it.
+- **Where:** New Game asks for the difficulty after "Is this information correct?". Options has three pages while a game runs: General, Challenge (difficulty, level caps, battle style, no reviving, no heals in battle and outside) and Autosave. The launch screen's Options has only the first.
+- **Saved with the game,** in the section `CHAL` and in the game's own switches and variables, not in `options.dat`: they are rules of one playthrough. The PC game keeps some of them in `$PokemonSystem`, which is in its save too. Older saves are Normal with every option off; older versions of the app skip the section.
+- **"Will you switch your Pokémon?"** is on by default, as in the game: single trainer battles only, before the foe's next Pokémon; on Hard its name isn't given.
+- **Poison while walking** was missing from the port altogether: 1 HP every fourth step, down to 1 HP, where it fades.
+- **Different on purpose:** "No heals" and "No reviving" also stop Full Restore, Max Revive, Revival Herb and Sacred Ash, which the game's checks forget; with "No reviving", a lost battle that the story goes on from leaves one Pokémon with 1 HP, where the game can leave none.
+- **Autosave** happens after healing at a Pokémon Center, after trainer battles or every x steps, and is off by default. It waits until the player could have opened the menu, so never inside an event; steps count from the last save.
+- **Not here:** the "Battle type" option (all battles 2v2 or 3v3), and Remix, Expert, Randomized, Legendary and New Game+.
+- **Packs:** nothing new; `kConverterVersion` stays 36.

@@ -325,7 +325,7 @@ module Fixture
     water.save(File.join(root, "Graphics/Autotiles/water.png"))
 
     patterns = Array.new(6) { Array.new(8) { [27, 28, 33, 34] } }
-    File.write(File.join(root, "Data/Scripts/001_Settings.rb"), "GAME_VERSION = '9.9.9'\nNB_POKEMON = 10\nMAXIMUM_LEVEL = 10\n")
+    File.write(File.join(root, "Data/Scripts/001_Settings.rb"), "GAME_VERSION = '9.9.9'\nNB_POKEMON = 10\nMAXIMUM_LEVEL = 10\nNB_BADGES = 8\nLEVEL_CAPS_KANTO = [8, 10]\n")
     File.write(File.join(root, "Data/Scripts/Quests.rb"), <<~'RUBY')
       QUESTS = {
         "pewter_1" => Quest.new("pewter_1", _INTL("Nectar garden"), _INTL("Bring \"Honey\" to the lady. ({1}/{2})", 1, 2), "npc", _INTL("Pewter City"), HotelQuestColor),
