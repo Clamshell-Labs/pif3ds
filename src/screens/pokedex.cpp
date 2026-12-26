@@ -300,7 +300,7 @@ void PokedexScreen::draw_top(ui::Painter& p) {
   std::snprintf(line, sizeof line, "Seen %d   Owned %d", seen_, gs_ ? gs_->dex_owned_count() : 0);
   if (!only_) p.text(kX, 220, line, 0.45f, th.dim, Align::Left, 0.8f);
   if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
-  ui::draw_info_frame(p, {206, 12, 190, 200});
+  ui::draw_info_frame(p, {206, 4, 190, 208});
   if (!have_) return;
   const int h = sprites_ ? sprites_->battler(sp_.body, sp_.head, pick_) : -1;
   if (h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);

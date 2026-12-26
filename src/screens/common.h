@@ -193,10 +193,14 @@ class MessageOverlay {
     s.primary = true;
     const uint32_t green = th.pixel ? ui::button_colour(s) : th.primary;
     ui::draw_capsule(p, ok, green, true, false, 0.88f);
-    const float ty = ok.y + (ok.h - 3) / 2 - 6;
-    p.text(ok.x + 8, ty + 1, "A", 0.4f, th.pixel ? 0xFFFFFFC0u : th.dim, ui::Align::Left, 0.89f);
-    if (th.pixel) p.text_ds(ok.x + ok.w / 2 + 4, ty, "OK", 0.5f, 0xFFFFFFFFu, ui::px::shade(green, .4), ui::Align::Center, 0.89f);
-    else p.text(ok.x + ok.w / 2 + 4, ty, "OK", 0.5f, th.text, ui::Align::Center, 0.89f);
+    const auto ty = static_cast<float>(ui::button_text_y(ok));
+    if (th.look == ui::Look::KantoClassic) {  // the cursor is on the left
+      p.text(ok.x + ok.w - 8, ty + 1, "A", 0.4f, th.dim, ui::Align::Right, 0.89f);
+      ui::button_text(p, ok.x + ok.w / 2, ty, "OK", 0.5f, green, 0, ui::Align::Center, 0.89f);
+    } else {
+      p.text(ok.x + 8, ty + 1, "A", 0.4f, th.pixel ? 0xFFFFFFC0u : th.dim, ui::Align::Left, 0.89f);
+      ui::button_text(p, ok.x + ok.w / 2 + 4, ty, "OK", 0.5f, green, ui::px::shade(green, .4), ui::Align::Center, 0.89f);
+    }
     // Screens call this first and draw nothing else while it is up, so the
     // tap cannot reach a widget underneath.
     const ui::InputFrame& in = ui.input();
