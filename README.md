@@ -14,7 +14,8 @@ on the 3DS as a native app, with touch menus on the bottom screen.
 **Playable now:** the start of the game, from Pallet Town through Cerulean City and
 Vermilion City to Lavender Town, Celadon City, Fuchsia City with its Safari Zone, Saffron City with Silph Co., Cinnabar Island with the Seafoam Islands and Mt. Ember, on to Victory Road, the Pokémon League and the credits, then the Sevii Islands with diving and the Sealed Chamber, all of Johto the PC game has, Mt. Silver, the Cerulean Cave, Mt. Moon's summit, the moon islands, Crimson City, the Battle Factory, the Battle Tower, the art gallery and the Secret Garden. That includes wild and trainer battles, catching, breeding, evolution, fusing and
 unfusing, trades, shops, PC boxes, the story scenes in that area, music, and three save slots. You can
-walk through the rest of the world's maps, but their story isn't playable yet.
+play it in Classic, Remix, Expert or Randomized mode, on Easy, Normal or Hard, with true double battles
+and partners. You can walk through the rest of the world's maps, but their story isn't playable yet.
 
 ## Background
 
@@ -120,7 +121,9 @@ copy the packs to the SD card.
 ## Updating
 
 When a new release is out, the launch screen shows "Version x is out: tap to update". Tap it to
-download and install the update. Your saves and packs are kept. You can also install a newer
+download and install the update. Your saves and packs are kept. Some updates need you to
+[convert your game](#convert-and-install) again for everything new: the release's notes say so. Back up your
+saves first, because an older version may not read a save from a newer one. You can also install a newer
 `pif3ds.cia` over the old one with FBI.
 
 ## Website
