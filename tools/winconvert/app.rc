@@ -1,10 +1,13 @@
 #include <windows.h>
 #include "resource.h"
+#ifndef PIF_RC_ICON
+#define PIF_RC_ICON "app.ico"
+#endif
 #ifndef PIF_RC_VERSION
 #define PIF_RC_VERSION 0,0,0,0
 #define PIF_RC_VERSION_TEXT "0.0.0"
 #endif
-IDI_APP ICON "app.ico"
+IDI_APP ICON PIF_RC_ICON
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "app.manifest"
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION PIF_RC_VERSION

@@ -342,7 +342,8 @@ int run_window() {
   wc.cbSize = sizeof wc;
   wc.lpfnWndProc = proc;
   wc.hInstance = me;
-  wc.hIcon = wc.hIconSm = w.LoadIconW(me, MAKEINTRESOURCEW(IDI_APP));
+  // hIconSm stays null: Windows then takes the small size from the same icon.
+  wc.hIcon = w.LoadIconW(me, MAKEINTRESOURCEW(IDI_APP));
   wc.hCursor = w.LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_ARROW));
   wc.hbrBackground = w.GetSysColorBrush(COLOR_WINDOW);
   wc.lpszClassName = L"PifConverter";

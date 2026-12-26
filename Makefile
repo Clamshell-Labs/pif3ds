@@ -393,6 +393,7 @@ icon-art:
 	@mkdir -p $(BUILD_DIR)/meta
 	curl -fsSL -o $(BUILD_DIR)/meta/icon_src.png "$(ICON_ART_URL)"
 	python3 tools/meta/art_icon.py $(BUILD_DIR)/meta/icon_src.png $(ART_ICON)
+	python3 tools/meta/converter_icon.py $(BUILD_DIR)/meta/icon_src.png $(BUILD_DIR)/meta/converter.ico
 
 logo-src:
 	@mkdir -p $(BUILD_DIR)/meta

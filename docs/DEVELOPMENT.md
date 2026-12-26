@@ -34,6 +34,7 @@ Host tests need only a C++17 compiler: `make test`.
 
 ```sh
 sudo apt install g++-mingw-w64-x86-64-posix libz-mingw-w64-dev    # Ubuntu 24.04 gives the same bytes as CI
+make icon-art          # the converter's icon: the game's with a badge (needs curl and Pillow)
 make win-converter     # build/win/PIF-3DS-Converter.exe
 make -j4 fuzz          # attack the parsers with broken files; GAME=folder MAPS=42,78 for a real game
 ```

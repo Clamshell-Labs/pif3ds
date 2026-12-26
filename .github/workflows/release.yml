@@ -31,6 +31,10 @@ jobs:
       - run: |
           sudo apt-get update -q
           sudo apt-get install -qy g++-mingw-w64-x86-64-posix libz-mingw-w64-dev binutils-mingw-w64-x86-64
+      - name: The icon (artwork from SteamGridDB)
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          make icon-art
       - run: make -j4 win-converter APP_VERSION="${TAG#v}"
       - run: python3 tools/ci/check_exe.py build/win/PIF-3DS-Converter.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
