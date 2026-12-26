@@ -529,9 +529,10 @@ class World : public ScriptHost, public SwitchSource {
     return true;
   }
   void finish_mart();
-  // The artwork the player looks at in the gallery, while its message is up.
+  // The artwork the player looks at in the gallery, or the starter in Oak's
+  // ball, while its message (and the question with it) is up.
   bool artwork(uint16_t* body, uint16_t* head) const {
-    if (!art_body_ || !msg_.active || msg_.serial != art_serial_) return false;
+    if (!art_body_ || !msg_.active || msg_.serial - art_serial_ >= art_texts_) return false;
     *body = art_body_;
     *head = art_head_;
     return true;
@@ -836,7 +837,7 @@ class World : public ScriptHost, public SwitchSource {
   // pointsMart: the variable with the points, and the money put aside.
   int points_var_ = 0;
   uint16_t art_body_ = 0, art_head_ = 0;
-  uint32_t art_serial_ = 0;
+  uint32_t art_serial_ = 0, art_texts_ = 1;  // the first MessageView::serial with it, and how many
   int stats_species_ = 0;
   int frontier_step_ = 0, frontier_slot_ = -1;  // what a party pick is for
   mon::Party frontier_party_;  // the party while a picker shows another, or during a battle

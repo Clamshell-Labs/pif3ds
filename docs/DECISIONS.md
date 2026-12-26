@@ -885,6 +885,7 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 
 ## D-125 Legendary Mode and New Game+
 - **Legendary Mode:** every trainer Pokémon has a legendary half (in gyms the half with the gym's type stays), the starters are fused with legendaries, and the PC holds an egg of each of the 37 legendaries, which hatch in half the steps.
+- Oak's balls show the starter's picture above the question, since a randomized or fused one is hard to tell by its name. The game shows it with a message of its own first.
 - **New Game+** appears on the launch screen once a save won the League or beat Mt. Silver. As in the game, the new save gets that save's Pokémon (party and PC, at level 5 and the first stage of their line, with new moves) in the PC, its boxes' names and wallpapers, and its clothes and hats. The Bag doesn't come along; the old save stays as it is, because New Game+ needs a free slot.
 - Pokémon in the Day Care and with Cerulean's officer come along too; the PC game leaves them behind.
 - Every new game now gets its own Trainer ID and dice. Before, all had the same ID, and the first Pokémon the same IVs.

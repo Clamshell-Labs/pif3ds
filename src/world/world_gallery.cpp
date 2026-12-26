@@ -174,6 +174,7 @@ bool World::gallery_call(Interpreter& in, Native id, const Value* a, int argc, V
       art_body_ = g.art[i][0];
       art_head_ = g.art[i][1];
       art_serial_ = msg_.serial;
+      art_texts_ = 1;
       return false;
     }
     case Native::GalleryPick: {  // select_spriter: typed, as the list has thousands of names

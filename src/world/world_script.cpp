@@ -1599,12 +1599,6 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       return true;
     }
     case Native::VIdNumber: case Native::VSpecies: *ret = Value::of_int(num(0, 0)); return true;
-    case Native::VRealName: {
-      mon::BaseSpecies sp;
-      const int32_t v = num(0, 0);
-      *ret = Value::of_str(mons_ && v > 0 && v < 0x10000 && mons_->species(static_cast<uint16_t>(v), &sp) ? sp.name : "");
-      return true;
-    }
     case Native::PlayCryFromSpecies: case Native::PlayCry: {
       // GameData::Species.play_cry_from_species(species, form, volume, pitch):
       // a fusion cries with its head's cry (check_cry_file).
@@ -1895,7 +1889,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
         gs.party.mons[i].happiness = static_cast<uint8_t>(h > 255 ? 255 : h);
       }
       return true;
-    case Native::SpeciesName: {
+    case Native::VRealName: case Native::SpeciesName: {
       mon::Species s;
       const uint32_t sp = species_from_value(arg(0));
       static char name[64];
@@ -2627,7 +2621,20 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
     case Native::PbAddQuest: case Native::GiveJigglypuffScribbles:
     case Native::PbGlobalLock: case Native::PbGlobalUnlock:
     case Native::FixRivalStarter:  // setRivalStarter has always run in this build
-    case Native::ShowStarter: case Native::SetDialogIconOff: case Native::SetDialogIconOn: case Native::SetStarterEasterEgg:
+    // The starter in a window above the question that follows; the game shows it
+    // with a message of its own first.
+    case Native::ShowStarter: {
+      mon::Species s;
+      if (const uint32_t sp = species_from_value(arg(0)); sp && mon::compose_id(*mons_, sp, &s)) {
+        art_body_ = s.body;
+        art_head_ = s.head;
+        art_serial_ = msg_.serial + 1;
+        art_texts_ = 2;  // the question, then its answers
+      }
+      *ret = Value::of_int(0);
+      return true;
+    }
+    case Native::SetDialogIconOff: case Native::SetDialogIconOn: case Native::SetStarterEasterEgg:
       *ret = Value::of_int(0);
       return true;
 
