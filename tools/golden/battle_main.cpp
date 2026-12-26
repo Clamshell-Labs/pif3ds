@@ -498,10 +498,12 @@ int coverage(const MonData& d, const PackView& pack) {
 // game's pbLoadTrainer. The personal id is random (it decides the ability
 // when the party doesn't set one), so that is not compared; everything
 // else must match. With hard, as on hard difficulty.
-int check_trainers(const MonData& d, const PackView& pack, const char* path, bool hard) {
+// how: "" (Classic, normal), "hard", "remix" or "expert".
+int check_trainers(const MonData& d, const PackView& pack, const char* path, const std::string& how) {
+  const bool hard = how == "hard";
   mon::TrainerData td;
-  if (!td.load(pack.find(fourcc("TRNR")))) {
-    std::fprintf(stderr, "data.pak: bad TRNR record\n");
+  if (!td.load(pack.find(how == "remix" ? fourcc("TRNM") : how == "expert" ? fourcc("TRNX") : fourcc("TRNR")))) {
+    std::fprintf(stderr, "data.pak: bad trainer record\n");
     return 1;
   }
   const std::vector<std::string> lines = read_lines(path);
@@ -534,7 +536,9 @@ int check_trainers(const MonData& d, const PackView& pack, const char* path, boo
         break;
       }
       const Pokemon& got = party[k];
-      const uint8_t* e = t.party + 20 * k;
+      const uint8_t* e = t.party + t.mon_size * static_cast<uint32_t>(k);
+      const bool listed = e[5] != 0xFF || (t.mon_size > 20 && rd32(e + 20));
+      if (!listed && got.ability != want.ability && (got.hp == 1 || want.hp == 1)) continue;  // rolled Wonder Guard
       same = got.body == want.body && got.head == want.head && got.level == want.level &&
              got.nature == want.nature && got.gender == want.gender && got.happiness == want.happiness &&
              got.exp == want.exp && got.hp == want.hp && std::memcmp(got.iv, want.iv, sizeof got.iv) == 0 &&
@@ -542,7 +546,7 @@ int check_trainers(const MonData& d, const PackView& pack, const char* path, boo
              std::memcmp(got.stats, want.stats, sizeof got.stats) == 0 &&
              std::memcmp(got.moves, want.moves, sizeof got.moves) == 0 &&
              std::memcmp(got.pp, want.pp, sizeof got.pp) == 0 && got.item == want.item &&
-             (e[5] == 0xFF || got.ability == want.ability);
+             (!listed || got.ability == want.ability);
       if (!same) {
         why = "Pokémon " + std::to_string(k + 1) + ":";
         if (got.nature != want.nature) why += " nature";
@@ -692,7 +696,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   if (std::strcmp(argv[2], "--coverage") == 0) return coverage(d, pack);
-  if (std::strcmp(argv[2], "--trainers") == 0 && argc > 3) return check_trainers(d, pack, argv[3], argc > 4);
+  if (std::strcmp(argv[2], "--trainers") == 0 && argc > 3) return check_trainers(d, pack, argv[3], argc > 4 ? argv[4] : "");
   if (std::strcmp(argv[2], "--brock") == 0) return brock(d, pack, argc > 3 ? std::atoi(argv[3]) : 200);
   const PackRecord itmn = pack.find(fourcc("ITMN"));
   const std::vector<Scenario> scenarios = parse(read_lines(argv[2]));

@@ -22,7 +22,7 @@ using namespace pif::world;
 
 int main(int argc, char** argv) {
   if (argc < 3) {
-    std::fprintf(stderr, "usage: pif_encounter_golden data.pak encounters_ruby.txt\n");
+    std::fprintf(stderr, "usage: pif_encounter_golden data.pak encounters_ruby.txt [remix]\n");
     return 2;
   }
   FILE* f = std::fopen(argv[1], "rb");
@@ -53,7 +53,8 @@ int main(int argc, char** argv) {
   int matched = 0, differed = 0;
   char line[256];
   static Encounters enc;
-  enc.load(pack.find(fourcc("ENCT")), &d);
+  enc.load(pack.find(fourcc("ENCT")), &d, pack.find(fourcc("ENCM")));
+  enc.remix = argc > 3;
   while (std::fgets(line, sizeof line, in)) {
     int n = 0, map_id = 0, hour = 0, lead_level = 0;
     unsigned long ability = 0, seed = 0;

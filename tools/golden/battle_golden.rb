@@ -38,6 +38,7 @@ OptionParser.new do |o|
   o.on("--items [LIST]", Array, "Pokémon hold items (three in four, any the battle knows, or one of LIST)") { |v| opts[:items] = v || [] }
   o.on("--trainers", "the exported trainers' parties (GameData::Trainer#to_trainer) instead of battles") { opts[:trainers] = true }
   o.on("--hard", "with --trainers: as on hard difficulty") { opts[:hard] = true }
+  o.on("--mode MODE", "with --trainers or --encounters: remix or expert") { |v| opts[:mode] = v }
   o.on("--sides", "battles of up to three on a side, with partners and pairs of trainers") { opts[:sides] = true }
   o.on("--ai", "the foe uses the game's AI (trainer types with three skill levels)") { opts[:ai] = true }
 end.parse!
@@ -530,6 +531,7 @@ FileUtils.mkdir_p(File.dirname(opts[:out]))
 if opts[:encounters]
   GameData::EncounterType.load rescue nil
   GameData::Encounter.load
+  GameData::EncounterModern.load if opts[:mode] == "remix"
   GameData::TerrainTag.load rescue nil
   enct_off = count.times.map { |i| pak.byteslice(toc_off + (i * 16), 16).unpack("a4VVV") }.find { |r| r[0] == "ENCT" }&.at(1)
   abort("data.pak has no ENCT record") unless enct_off
@@ -554,6 +556,7 @@ if opts[:encounters]
       leads.each do |ability, lead_level|
         $golden_hour = hour
         $game_switches = mk(:Game_Switches)
+        $game_switches[SWITCH_MODERN_MODE] = true if opts[:mode] == "remix"
         $game_variables = mk(:Game_Variables)
         $game_system = EncSystem.new(false)
         $game_map = EncMap.new(map_id)
@@ -606,14 +609,17 @@ if opts[:encounters]
   $stderr.puts "wrote #{opts[:out]}: #{n} walks over #{maps.size} maps"
   exit
 end
-# --trainers: every trainer in data.pak's TRNR record, built by the game
+# --trainers: every trainer in data.pak's TRNR record (or the mode's), built by the game
 # (pbLoadTrainer) with the rival's starter placeholder set to Bulbasaur.
 if opts[:trainers]
-  trnr_off, trnr_size = count.times.map { |i| pak.byteslice(toc_off + (i * 16), 16).unpack("a4VVV") }.find { |r| r[0] == "TRNR" }&.values_at(1, 2)
-  abort("data.pak has no TRNR record") unless trnr_off
+  record = { "remix" => "TRNM", "expert" => "TRNX" }.fetch(opts[:mode], "TRNR")
+  trnr_off, trnr_size = count.times.map { |i| pak.byteslice(toc_off + (i * 16), 16).unpack("a4VVV") }.find { |r| r[0] == record }&.values_at(1, 2)
+  abort("data.pak has no #{record} record") unless trnr_off
   rec = pak.byteslice(trnr_off, trnr_size)
   cstr = ->(off) { rec.byteslice(off, rec.bytesize - off).unpack1("Z*").force_encoding(Encoding::UTF_8) }
   GameData::Trainer.load
+  GameData::TrainerModern.load if opts[:mode] == "remix"
+  GameData::TrainerExpert.load if opts[:mode] == "expert"
   types = {}
   GameData::TrainerType.each { |t| types[h.(t.id)] = t.id }
   out = File.open(opts[:out], "w")
@@ -622,6 +628,8 @@ if opts[:trainers]
     name = cstr.(name_off)
     $game_switches = mk(:Game_Switches)
     $game_switches[666] = true if opts[:hard]  # SWITCH_GAME_DIFFICULTY_HARD
+    $game_switches[SWITCH_MODERN_MODE] = true if opts[:mode] == "remix"
+    $game_switches[SWITCH_EXPERT_MODE] = true if opts[:mode] == "expert"
     $game_variables = mk(:Game_Variables)
     $game_variables[250] = :BULBASAUR
     $Trainer = Player.new("Red", :POKEMONTRAINER_Red)

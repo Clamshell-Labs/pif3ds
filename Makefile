@@ -207,6 +207,10 @@ trainer-golden: $(BATTLE_GOLDEN_BIN)
 	./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --trainers $(GOLDEN_DIR)/trainers_ruby.txt
 	$(RUBY) tools/golden/battle_golden.rb --game "$(GAME)" --data $(BUILD_DIR)/packs/data.pak --trainers --hard --out $(GOLDEN_DIR)/trainers_hard_ruby.txt
 	./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --trainers $(GOLDEN_DIR)/trainers_hard_ruby.txt hard
+	for mode in remix expert; do \
+	  $(RUBY) tools/golden/battle_golden.rb --game "$(GAME)" --data $(BUILD_DIR)/packs/data.pak --trainers --mode $$mode --out $(GOLDEN_DIR)/trainers_$${mode}_ruby.txt && \
+	  ./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --trainers $(GOLDEN_DIR)/trainers_$${mode}_ruby.txt $$mode || exit 1; \
+	done
 	./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --brock $(BROCK_ROUNDS)
 
 ENCOUNTER_GOLDEN_BIN := $(BUILD_DIR)/host/pif_encounter_golden
@@ -219,6 +223,8 @@ encounter-golden: $(ENCOUNTER_GOLDEN_BIN)
 	@test -n "$(GAME)" || (echo "usage: make encounter-golden GAME=/path/to/InfiniteFusion" && false)
 	$(RUBY) tools/golden/battle_golden.rb --game "$(GAME)" --data $(BUILD_DIR)/packs/data.pak --encounters --out $(GOLDEN_DIR)/encounters_ruby.txt
 	./$(ENCOUNTER_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak $(GOLDEN_DIR)/encounters_ruby.txt
+	$(RUBY) tools/golden/battle_golden.rb --game "$(GAME)" --data $(BUILD_DIR)/packs/data.pak --encounters --mode remix --out $(GOLDEN_DIR)/encounters_remix_ruby.txt
+	./$(ENCOUNTER_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak $(GOLDEN_DIR)/encounters_remix_ruby.txt remix
 
 #---------------------------------------------------------------------------------
 clean:

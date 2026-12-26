@@ -321,6 +321,8 @@ PIF_TEST(difficulty_and_challenge_options_are_saved) {
   fill(g_a);
   g_a.set_difficulty(GS::kHard);
   g_a.lowest_difficulty = GS::kEasy;
+  g_a.new_game_plus = true;
+  g_a.modes.reseed(77);
   g_a.challenge.level_caps = g_a.challenge.no_reviving = g_a.challenge.no_heals_field = true;
   g_a.set_switch(GS::kSwitchAutosave, true);
   g_a.set_variable(GS::kVarAutosaveSteps, 200);
@@ -330,6 +332,8 @@ PIF_TEST(difficulty_and_challenge_options_are_saved) {
   PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), 0);
   PIF_EXPECT_EQ(int(g_b.difficulty()), int(GS::kHard));
   PIF_EXPECT_EQ(std::strcmp(g_b.shown_difficulty(), "Easy"), 0);  // the lowest ever played on
+  PIF_EXPECT_EQ(g_b.new_game_plus, true);
+  for (int i = 0; i < pif::world::Modes::kSeeds; ++i) PIF_EXPECT_EQ(g_b.modes.seed[i], g_a.modes.seed[i]);
   const GS::Challenge& c = g_b.challenge;
   PIF_EXPECT_EQ(c.level_caps && c.no_reviving && c.no_heals_field, true);
   PIF_EXPECT_EQ(c.set_style || c.no_heals_battle, false);
