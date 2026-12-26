@@ -68,7 +68,7 @@ ui::Result KeyboardScreen::update(ui::Ui& ui) {
   std::snprintf(count, sizeof count, "%d/%d", len_, max_);
   ui::ground_text(p, 312, 4, count, 0.42f, th.dim, Align::Right);
   // The field, with a cursor block after the text.
-  if (th.pixel) ui::draw_card(p, {8, 26, 304, 30}, false, 0xFFFFFFFFu, 0.5f);
+  if (th.pixel) ui::draw_card(p, {8, 26, 304, 30}, false, ui::theme().panel_hi, 0.5f);
   else p.rect(8, 26, 304, 30, th.panel_hi);
   p.text(16, 32, text_, 0.6f, th.text);
   const float cx = 16 + p.text_width(text_, 0.6f) + 2;
@@ -104,11 +104,11 @@ void KeyboardScreen::draw_top(ui::Painter& p) {
   if (th.pixel) {
     // Mock a12: title bar, then the name on a card.
     ui::draw_top_title(p, title_);
-    ui::draw_card(p, {60, 72, 280, 96}, false, 0xF8F8F8FFu, 0.75f);
+    ui::draw_card(p, {60, 72, 280, 96}, false, ui::theme().panel, 0.75f);
     char count[16];
     std::snprintf(count, sizeof count, "%d / %d", len_, max_);
-    p.text_ds(200, 140, count, 0.42f, th.dim, 0xD0D0C8FFu, Align::Center, 0.8f);
-    p.text_ds(200, 104, len_ ? text_ : (fallback_[0] ? fallback_ : ""), 0.6f, len_ ? th.text : th.dim, 0xD0D0C8FFu,
+    p.text_ds(200, 140, count, 0.42f, th.dim, ui::theme().shadow, Align::Center, 0.8f);
+    p.text_ds(200, 104, len_ ? text_ : (fallback_[0] ? fallback_ : ""), 0.6f, len_ ? th.text : th.dim, ui::theme().shadow,
               Align::Center, 0.8f);
     return;
   }

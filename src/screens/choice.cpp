@@ -1,5 +1,6 @@
 #include "screens/choice.h"
 
+#include "screens/common.h"
 #include "ui/theme.h"
 
 namespace pif::screens {
@@ -8,6 +9,7 @@ namespace {
 using ui::Act;
 using ui::Rect;
 constexpr int kW = 320, kH = 240;
+using screens::kHintColour;
 
 Rect R(int x, int y, int w, int h) {
   return Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(w), static_cast<int16_t>(h)};
@@ -37,8 +39,8 @@ PromptResult ChoicePanel::update(ui::Ui& ui, const Prompt& p) {
       ui::Style g;
       g.ghost = true;
       if (ui.button(kContinueId, R(0, 0, kW, kH), "", g)) out.kind = PromptResult::Kind::Advance;
-      ui::draw_capsule(pt, {80, 100, 160, 36}, 0x0E5A60FFu, false);
-      pt.text_ds(160, 110, label, 0.5f, 0xFFFFFFFFu, 0x083C40FFu, ui::Align::Center, 0.5f);
+      ui::draw_capsule(pt, {80, 100, 160, 36}, kHintColour, false);
+      ui::button_text(pt, 160, 110, label, 0.5f, kHintColour, 0x083C40FFu);
       return out;
     }
     if (ui.button(kContinueId, R(0, 0, kW, kH), label)) out.kind = PromptResult::Kind::Advance;

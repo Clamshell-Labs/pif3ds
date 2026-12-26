@@ -254,7 +254,8 @@ void SummaryScreen::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
   const mon::Pokemon& m = mon();
   ui::draw_top_sheet(p, 0x101420E0);
-  if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);  // sprite card (mock a4/a8)
+  if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
+  ui::draw_info_frame(p, {206, 12, 190, 200});  // sprite card (mock a4/a8)
   const int handle = mon_picture(sprites_, m);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);

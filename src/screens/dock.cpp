@@ -17,7 +17,7 @@ DockPanel::Action DockPanel::update(ui::Ui& ui, const DockInfo& info, const mon:
     const ui::Rect m = minimap_rect();
     ui::draw_card(p, {static_cast<int16_t>(m.x - 6), static_cast<int16_t>(m.y - 6), static_cast<int16_t>(m.w + 12),
                       static_cast<int16_t>(m.h + 12)},
-                  false, 0xF8F8F8FFu, 0.2f);
+                  false, ui::theme().panel, 0.2f);
   }
   ui::draw_footer(p, {0, 0, 320, 24});
   ui::ground_text(p, 6, 4, info.map_name, 0.5f, th.accent, Align::Left, 0.3f);

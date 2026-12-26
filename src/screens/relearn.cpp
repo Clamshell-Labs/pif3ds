@@ -95,7 +95,7 @@ ui::Result RelearnScreen::update(ui::Ui& ui) {
     }
   }
   bool pick = false;
-  if (th.pixel) ui::draw_card(p, {4, 28, 312, 174}, false, 0xF8F8F8FFu, 0.4f);
+  if (th.pixel) ui::draw_card(p, {4, 28, 312, 174}, false, ui::theme().panel, 0.4f);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {
     const int c = scroll_ + k;
     const ui::Rect r = row_rect(k);
@@ -146,7 +146,8 @@ void RelearnScreen::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
   static const char* const kCategory[] = {"Physical", "Special", "Status"};
   ui::draw_top_sheet(p, 0x101420E0);
-  if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
+  if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
+  ui::draw_info_frame(p, {206, 12, 190, 200});
   const int handle = mon_picture(sprites_, *mon_);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(*mon_), mon::art_head(*mon_), mon::art_pick(*mon_), 104, th.pixel ? 218 : 212,

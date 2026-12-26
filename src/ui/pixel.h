@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-// The pixel-art kit behind the Fusion Lab style (D-062). Every UI piece is
+// The pixel-art kit behind the UI styles (D-062, D-132). Every UI piece is
 // built here, on the CPU, at 1x, by the same rules as the design tools that
 // produced the approved mockups (tools/skin): hand-tuned corner profiles, 1px
 // outlines grown from one mask, hue-shifted shading ramps, dither seams and
@@ -55,6 +55,7 @@ int capsule_radius(int h, bool round_ends);
 struct CardStyle {
   uint32_t fill = 0xF8F8F8FF, outline = 0x0E5A60FF, inner = 0xFFFFFFFF, lip = 0xC8DCDCFF;
   int r = 8;
+  uint32_t ring = 0xF8F8F8FF, ring_edge = 0xF82020FF;  // of card_selected()
 };
 // White rounded info panel: one outline, a 1px top bevel and a 2px bottom lip.
 Image card(int w, int h, const CardStyle& s);
@@ -75,5 +76,52 @@ Image oval(int w, int h, uint32_t fill);
 // Pale dotted sheet for top-screen menus (Fusion Lab keyboard/summary mocks).
 Image lattice(int w, int h);
 Image dna_ground(int w, int h, int ox = 0, int oy = 0);
+
+// --- the other styles (pixel_styles.cpp, D-132) ---
+
+// Johto Touch: a glossy dome button, with kRingPad of room around it like capsule().
+Image dome(int w, int h, uint32_t base, int r, bool selected);
+constexpr int kOrbPx = 55;  // the round menu buttons, (kOrbPx + 6) square with the room
+Image orb(uint32_t base, bool selected);
+// The Poké Ball lattice, on the bottom screen's navy with its two bars, or in any two colours.
+Image ball_ground(int w, int h, int ox, int oy);
+Image ball_sheet(int w, int h, uint32_t ground, uint32_t line);
+Image gold_box(int w, int h);  // the message box
+Image meadow(int w, int h);    // sky and grass behind a Pokémon's picture
+
+// Kanto Classic: a framed window; `ring` is the frame's light line.
+Image window(int w, int h, uint32_t fill, uint32_t ring = 0xA0B8D0FFu);
+// A button: a window with a line of its colour. The cursor shows when it is
+// selected, or an orange frame where there is no room for one.
+Image window_button(int w, int h, uint32_t colour, bool selected);
+constexpr int window_line(int h) { return h >= 60 ? 6 : h >= 36 ? 3 : h >= 24 ? 2 : 0; }
+Image stripes(int w, int h, int oy = 0);
+Image arrow();  // the 6 x 10 cursor
+Image dark_box(int w, int h);  // the battle's message box
+Image kanto_plate(int w, int h, uint32_t base);  // a Pokémon in the party
+// The HP box, with its pointer below: the image is kTailX wider on each side and kTailY higher.
+constexpr int kTailX = 12, kTailY = 9;
+Image callout(int w, int h, bool foe, bool tail, uint32_t fill);
+
+// Unova Sleek: a button or card with two cut corners, kRingPad of room around it.
+Image chamfer(int w, int h, uint32_t base, int cut, bool selected);
+Image pinstripes(int w, int h, int ox = 0, int oy = 0);
+Image fight_oval(int w, int h, bool selected);
+Image disc(int w, int h);  // behind a Pokémon's picture
+
+// An HP box slanted 1:2 towards the middle of the screen. outline 0: none (a see-through one).
+Image slant_plate(int w, int h, bool foe, uint32_t fill, uint32_t outline);
+
+// The hand-made label font: capitals, é and spaces, 11 px high (or 16 px for FIGHT).
+bool label_ok(const char* s, bool big = false);
+void label_size(const char* s, bool big, int* w, int* h);
+Image label(const char* s, uint32_t ink, uint32_t shadow, bool big = false);
+
+// A plain rounded shape with an edge: the disc behind an icon, the strip on a move.
+Image slot(int w, int h, int r, uint32_t fill, uint32_t edge);
+
+// 16 x 16 menu icons.
+enum class Icon : uint8_t { Dex, Ball, Bag, Map, Quests, Card, Save, Gear, Quit, Close, Count };
+Image icon(Icon i);
 
 }  // namespace pif::ui::px

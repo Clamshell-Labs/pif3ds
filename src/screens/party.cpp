@@ -126,18 +126,19 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
   const bool can_change = sheet_ && !party_->mons[cursor_].egg() && mon::remembered_moves(*data_, party_->mons[cursor_], &forgotten, 1) > 0;
   const bool can_hat = sheet_ && hats_ && hats_->allowed(party_->mons[cursor_]);
   const int n_extra = n_moves + can_change + can_hat;
-  const int first_row = n_extra > 0 && cursor_ >= 4 ? 1 : 0;
+  const bool columns = kanto();  // its row of field moves has a place of its own
+  const int first_row = !columns && n_extra > 0 && cursor_ >= 4 ? 1 : 0;
   for (int i = 0; i < party_->count; ++i) {
     const int row = (i >> 1) - first_row;
-    if (n_extra > 0 && (row < 0 || row > 1)) continue;
+    if (!columns && n_extra > 0 && (row < 0 || row > 1)) continue;
     const ui::Rect r = card_rect(i - 2 * first_row);
     const ui::Id id = static_cast<ui::Id>(kCard0 + i);
     bool hit = false;
     if (!sheet_) {
-      hit = ui.button(id, r, "");
+      hit = ui.button(id, r, "", mon_card_style());
       if (ui.focused() == id) cursor_ = i;
     } else {
-      ui::draw_card(p, r, i == cursor_);
+      ui::draw_plate(p, r, i == cursor_);
     }
     if (i == moving_) p.outline(r.x, r.y, r.w, r.h, 2, th.primary, 0.6f);
     draw_mon_card(p, *data_, party_->mons[i], r, sprites_);
@@ -159,6 +160,13 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
     sheet_ = true;
     ui.focus(kSummaryId);
     return ui::Result::Stay;
+  }
+
+  if (columns && n_extra == 0) {
+    const char* what = moving_ >= 0 ? "Move it to where?" : sheet_ ? "Do what with this" : mode_ == Mode::Choose ? "Choose one." : "Choose a";
+    ui::draw_card(p, {6, 120, 145, 78}, false);
+    p.text_ds(16, 130, what, 0.5f, th.text, th.shadow);
+    if (moving_ < 0 && (sheet_ || mode_ != Mode::Choose)) p.text_ds(16, 146, sheet_ ? "Pok\xC3\xA9mon?" : "Pok\xC3\xA9mon.", 0.5f, th.text, th.shadow);
   }
 
   // Footer: the action sheet, or Back.
@@ -185,7 +193,7 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
     }
     const bool egg = party_->mons[cursor_].egg();
     if (n_extra > 0) {
-      ui::draw_footer(p, {0, 168, 320, 36});
+      if (!columns) ui::draw_footer(p, {0, 168, 320, 36});
       for (int i = 0; i < n_moves; ++i) {
         ui::Style st;
         st.primary = true;
@@ -193,7 +201,7 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
         data_->move(data_->move_by_hash(moves[i]), &info);
         if (ui.button(static_cast<ui::Id>(kMove0 + i), move_rect(i, n_extra), info.name, st)) return use_move(moves[i]);
       }
-      if (can_change && ui.button(kChangeId, change_rect(n_moves, n_extra), n_extra > 3 ? "Moves" : "Change moves")) {
+      if (can_change && ui.button(kChangeId, change_rect(n_moves, n_extra), n_extra > 3 || columns ? "Moves" : "Change moves")) {
         sheet_ = false;
         relearning_ = relearn_.open(data_, &party_->mons[cursor_], sprites_);
         return relearning_ ? ui::Result::Push : ui::Result::Stay;
@@ -262,7 +270,8 @@ void PartyScreen::draw_top(ui::Painter& p) {
   mon::Species sp;
   mon::compose(*data_, m.body, m.head, &sp);
   ui::draw_top_sheet(p, 0x101420E0);
-  if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);  // sprite card (mock a4/a8)
+  if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
+  ui::draw_info_frame(p, {206, 12, 190, 200});  // sprite card (mock a4/a8)
   const int handle = mon_picture(sprites_, m);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);

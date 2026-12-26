@@ -4,6 +4,8 @@
 #include <cmath>
 #include <map>
 
+#include "ui/pixel_kit.h"
+
 namespace pif::ui::px {
 
 namespace {
@@ -23,6 +25,24 @@ uint32_t pack(double r, double g, double b) {
 
 bool same_rgb(uint32_t a, uint32_t b) { return (a >> 8) == (b >> 8); }
 
+std::vector<int> sym(const std::vector<int>& p) {
+  const int n = static_cast<int>(p.size());
+  std::vector<int> out(p.size());
+  for (int i = 0; i < n; ++i) {
+    int first = n;
+    for (int y = 0; y < n; ++y)
+      if (p[y] <= i) {
+        first = y;
+        break;
+      }
+    out[i] = std::min(p[i], first);
+  }
+  return out;
+}
+
+}  // namespace
+
+namespace kit {
 // tk.CORNERS: the profile the drawing steps use before the outline is redrawn.
 const std::vector<int>& tk_corner(int r) {
   static const std::map<int, std::vector<int>> k = {
@@ -66,21 +86,6 @@ void rr_fill(Image& img, int x0, int y0, int x1, int y1, int r, uint32_t c) {
       if (m.get(x, y) && img.in(x0 + x, y0 + y)) img.at(x0 + x, y0 + y) = c;
 }
 
-std::vector<int> sym(const std::vector<int>& p) {
-  const int n = static_cast<int>(p.size());
-  std::vector<int> out(p.size());
-  for (int i = 0; i < n; ++i) {
-    int first = n;
-    for (int y = 0; y < n; ++y)
-      if (p[y] <= i) {
-        first = y;
-        break;
-      }
-    out[i] = std::min(p[i], first);
-  }
-  return out;
-}
-
 Image ring_generic(const Image& a, uint32_t fill, uint32_t edge) {
   Mask inside(a.w, a.h);
   for (int y = 0; y < a.h; ++y)
@@ -98,29 +103,57 @@ Image ring_generic(const Image& a, uint32_t fill, uint32_t edge) {
 }
 
 // The hand-drawn r10 selection ring, stretched by its straight runs.
-Image ring_from_template(const Image& a) {
+Image ring_from_template(const Image& a, const uint32_t* corners, const uint32_t* runs) {
   const int W = a.w, H = a.h, k = kRingK;
   Image out(W, H);
   for (int y = 0; y < kRingPad; ++y)
     for (int x = 0; x < W; ++x) {
-      out.at(x, y) = kRingRuns[y];
-      out.at(x, H - 1 - y) = kRingRuns[kRingPad + y];
+      out.at(x, y) = runs[y];
+      out.at(x, H - 1 - y) = runs[kRingPad + y];
     }
   for (int x = 0; x < kRingPad; ++x)
     for (int y = 0; y < H; ++y) {
-      out.at(x, y) = kRingRuns[2 * kRingPad + x];
-      out.at(W - 1 - x, y) = kRingRuns[3 * kRingPad + x];
+      out.at(x, y) = runs[2 * kRingPad + x];
+      out.at(W - 1 - x, y) = runs[3 * kRingPad + x];
     }
   const int ox[4] = {0, W - k, 0, W - k}, oy[4] = {0, 0, H - k, H - k};
   for (int c = 0; c < 4; ++c)
     for (int y = 0; y < k; ++y)
-      for (int x = 0; x < k; ++x) out.at(ox[c] + x, oy[c] + y) = kRingCorners[(c * k + y) * k + x];
+      for (int x = 0; x < k; ++x) out.at(ox[c] + x, oy[c] + y) = corners[(c * k + y) * k + x];
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x)
       if (a.at(x, y) & 0xFF) out.at(x, y) = a.at(x, y);
   return out;
 }
-}  // namespace
+// The hand corrections of the glossy buttons: the outline redrawn on the corner
+// curve, and the dither seam kept only under a full gloss band.
+void finish_glossy(Image& a, int w, int h, int r, uint32_t outline, uint32_t base, uint32_t gloss) {
+  const int P = kRingPad, W = a.w, H = a.h;
+  Mask m(W, H);
+  {
+    Mask rm = rmask(w, h, r);
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < w; ++x) m.set(P + x, P + y, rm.get(x, y));
+  }
+  Mask e = edge4(m);
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      uint32_t& c = a.at(x, y);
+      if (m.get(x, y) && !(c & 0xFF)) c = outline;
+      if (e.get(x, y)) c = outline;
+      if (!m.get(x, y)) c = 0;
+    }
+  std::vector<uint8_t> isg(static_cast<size_t>(W * H));
+  for (int i = 0; i < W * H; ++i) isg[i] = (a.px[i] & 0xFF) && same_rgb(a.px[i], gloss);
+  auto G = [&](int x, int y) { return isg[static_cast<size_t>(y * W + x)] != 0; };
+  for (int y = 1; y < H - 1; ++y)
+    for (int x = 1; x < W - 1; ++x)
+      if (G(x, y) && !G(x, y + 1) && same_rgb(a.at(x - 1, y), base) && same_rgb(a.at(x + 1, y), base) &&
+          !(G(x - 1, y - 1) && G(x, y - 1) && G(x + 1, y - 1)))
+        a.at(x, y) = base | 0xFF;
+}
+}  // namespace kit
+using namespace kit;
 
 void Image::over(const Image& src, int x0, int y0) {
   for (int y = 0; y < src.h; ++y)
@@ -263,32 +296,9 @@ Image capsule(int w, int h, uint32_t base, bool selected, bool round_ends) {
     const int lo = std::min(x0 + r, x1 - r), hi = std::max(x0 + r, x1 - r);
     for (int x = lo; x <= hi; ++x) a.at(x, y0 + 2) = shade(base, 1.3);
   }
-  // ... then the hand corrections: the outline redrawn on the r10 corner curve,
-  // and the seam kept only under a full gloss band.
-  Mask m(W, H);
-  {
-    Mask rm = rmask(w, h, r);
-    for (int y = 0; y < h; ++y)
-      for (int x = 0; x < w; ++x) m.set(P + x, P + y, rm.get(x, y));
-  }
-  Mask e = edge4(m);
-  for (int y = 0; y < H; ++y)
-    for (int x = 0; x < W; ++x) {
-      uint32_t& c = a.at(x, y);
-      if (m.get(x, y) && !(c & 0xFF)) c = dark;
-      if (e.get(x, y)) c = dark;
-      if (!m.get(x, y)) c = 0;
-    }
-  std::vector<uint8_t> isg(static_cast<size_t>(W * H));
-  for (int i = 0; i < W * H; ++i) isg[i] = (a.px[i] & 0xFF) && same_rgb(a.px[i], gloss);
-  auto G = [&](int x, int y) { return isg[static_cast<size_t>(y * W + x)] != 0; };
-  for (int y = 1; y < H - 1; ++y)
-    for (int x = 1; x < W - 1; ++x)
-      if (G(x, y) && !G(x, y + 1) && same_rgb(a.at(x - 1, y), base) && same_rgb(a.at(x + 1, y), base) &&
-          !(G(x - 1, y - 1) && G(x, y - 1) && G(x + 1, y - 1)))
-        a.at(x, y) = base | 0xFF;
+  finish_glossy(a, w, h, r, dark, base, gloss);
   if (!selected) return a;
-  return r == 10 ? ring_from_template(a) : ring_generic(a, 0xF8F8F8FF, 0xF82020FF);
+  return r == 10 ? ring_from_template(a, kRingCorners, kRingRuns) : ring_generic(a, 0xF8F8F8FF, 0xF82020FF);
 }
 
 Image card(int w, int h, const CardStyle& s) {
@@ -316,7 +326,7 @@ Image card(int w, int h, const CardStyle& s) {
 Image card_selected(int w, int h, const CardStyle& s) {
   Image pad(w + 2 * kRingPad, h + 2 * kRingPad);
   pad.over(card(w, h, s), kRingPad, kRingPad);
-  return ring_generic(pad, 0xF8F8F8FF, 0xF82020FF);
+  return ring_generic(pad, s.ring, s.ring_edge);
 }
 
 Image party_ball(int state, uint32_t edge, uint32_t empty) {

@@ -106,7 +106,7 @@ ui::Result CardScreen::update(ui::Ui& ui) {
     } else {
       std::snprintf(line, sizeof line, "You purchased the %s background! Use it for your Trainer Card now?", name);
     }
-    ui::draw_card(p, {8, 24, 304, 84}, false, 0xF8F8F8FFu, 0.2f);
+    ui::draw_card(p, {8, 24, 304, 84}, false, ui::theme().panel, 0.2f);
     char wrapped[3][72];
     const int lines = ui::wrap_text(p, line, 0.5f, 280, &wrapped[0][0], 72, 3);
     for (int i = 0; i < lines; ++i) p.text(160, 38 + 20.0f * static_cast<float>(i), wrapped[i], 0.5f, th.text, Align::Center, 0.5f);
@@ -157,7 +157,7 @@ ui::Result CardScreen::update(ui::Ui& ui) {
       set_cursor(cursor_ + step, ui);
     }
   }
-  ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+  ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
   money_text(price_, money, sizeof money);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {
     const int c = scroll_ + k;

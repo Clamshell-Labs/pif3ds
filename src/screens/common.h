@@ -85,20 +85,56 @@ inline void draw_egg_state(ui::Painter& p, const mon::Pokemon& m, float x, float
   for (int i = 0; i < 4; ++i) p.text(x, y + 20 * i, text[i], 0.5f, ui::theme().text, ui::Align::Left, 0.8f);
 }
 
+// The text of a Pokémon's card as in the other styles' mockups (D-132): x is
+// where it starts, beside the picture. Kanto Classic's first card is larger than
+// the rest, which are slim.
+inline void draw_mon_plate_text(ui::Painter& p, const mon::Pokemon& m, const char* name, ui::Rect r, int x, bool dim) {
+  const ui::Theme& th = ui::theme();
+  const bool sleek = th.look == ui::Look::UnovaSleek, slim = r.h < 40, lead = r.h > 70;
+  const bool off = dim || (m.hp == 0 && !m.egg());
+  const uint32_t ink = off ? (sleek ? 0x787C88FFu : 0xC0CCDCFFu) : th.plate_ink;
+  const int right = r.x + r.w - 9, top = r.y + (lead ? 14 : slim ? 3 : 6), second = top + 15;
+  p.text_ds(x, top, name, 0.45f, ink, th.plate_shadow, ui::Align::Left, 0.56f);
+  if (m.egg()) return;
+  const int total = m.stats[mon::kHp];
+  char line[24];
+  std::snprintf(line, sizeof line, "Lv%u", m.level);
+  p.text_ds(x, second, line, 0.4f, th.plate_dim, th.plate_shadow, ui::Align::Left, 0.56f);
+  std::snprintf(line, sizeof line, "%d/%d", m.hp, total);
+  const int hp_y = lead ? r.y + 74 : slim ? top : second;
+  p.text_ds(right, hp_y, line, 0.4f, ink, th.plate_shadow, ui::Align::Right, 0.56f);
+  if (const char* tag = m.hp == 0 ? "FNT" : status_tag(m.status)) {
+    const int ty = lead ? hp_y : slim ? second : top;
+    ui::draw_type_tag(p, lead ? r.x + 12 : slim ? x : right - 26, ty, 26, tag, m.hp == 0 ? 0x803030FFu : 0xA05AB0FFu, 0.565f);
+  }
+  const int bar = lead ? r.x + 28 : slim ? x + 46 : sleek ? x : x + 14;
+  const int bar_y = lead ? r.y + 64 : slim ? second + 4 : r.y + r.h - (sleek ? 13 : 16);
+  ui::draw_hp_bar(p, bar, bar_y, right - bar, m.hp, total, 0.56f);
+  if (sleek) p.rect(r.x + 2, r.y + 12, 4, r.h - 15, ui::hp_tone(m.hp, total), 0.56f);  // the strip on the left
+}
+
 // Name, level, HP bar and status inside r (a button drawn with no label).
 inline void draw_mon_card(ui::Painter& p, const mon::MonData& d, const mon::Pokemon& m, ui::Rect r,
                           ui::SpriteSource* sprites, bool dim = false) {
   const ui::Theme& th = ui::theme();
   mon::Species sp;
   mon::compose(d, m.body, m.head, &sp);
-  const int icon = r.h - 8;
+  const bool plain = th.look == ui::Look::FusionLab;
+  if (!plain && sprites && th.look != ui::Look::UnovaSleek) {  // a disc behind the picture
+    const int d = r.h > 70 ? 45 : r.h < 40 ? 29 : 37;
+    const uint32_t c = th.look == ui::Look::JohtoTouch ? 0x00000028u : 0x00000030u;
+    ui::draw_slot(p, r.h > 70 ? rect_of(r.x + 8, r.y + 10, d, d) : rect_of(r.x + 4, r.y + (r.h - d) / 2, d, d), d / 2, c, c, 0.54f);
+  }
+  const int icon = plain ? r.h - 8 : r.h > 70 ? 44 : r.h < 40 ? 26 : 34;
   float tx = r.x + 6;
   if (sprites) {
     const int h = sprites->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m));
-    if (h >= 0) draw_battler_icon(p, sprites, h, r.x + 2, r.y + 2, icon + 4, icon + 4, 0.55f);
+    if (h >= 0 && plain) draw_battler_icon(p, sprites, h, r.x + 2, r.y + 2, icon + 4, icon + 4, 0.55f);
+    else if (h >= 0) draw_battler_icon(p, sprites, h, r.x + (r.h > 70 ? 8 : 5), r.h > 70 ? r.y + 10 : r.y + (r.h - icon) / 2, icon, icon, 0.55f);
     draw_shiny_stars(p, mon::art_shiny(m), static_cast<float>(r.x + 3), static_cast<float>(r.y + 3), 0.57f);
     tx = r.x + icon + 8;
   }
+  if (!plain) return draw_mon_plate_text(p, m, mon::display_name(m, sp), r, static_cast<int>(tx), dim);
   const uint32_t fg = dim || m.hp == 0 ? th.dim : th.text;
   p.text(tx, r.y + 5, mon::display_name(m, sp), 0.45f, fg, ui::Align::Left, 0.56f);
   if (m.egg()) return;
@@ -116,6 +152,13 @@ inline void draw_mon_card(ui::Painter& p, const mon::MonData& d, const mon::Poke
     p.rect(tx, r.y + r.h - 15, 26, 12, m.hp == 0 ? 0x803030FF : 0xA05AB0FF, 0.56f);
     p.text(tx + 13, r.y + r.h - 15, tag, 0.32f, 0xFFFFFFFF, ui::Align::Center, 0.57f);
   }
+}
+
+// For the button under draw_mon_card().
+inline ui::Style mon_card_style() {
+  ui::Style s;
+  s.plate = true;
+  return s;
 }
 
 // A message on the bottom screen, on a card with an OK button in the footer;
@@ -141,7 +184,7 @@ class MessageOverlay {
     const ui::Theme& th = ui::theme();
     if (dim) p.rect(0, 0, 320, 240, 0x000000A0, 0.85f);
     const ui::Rect card = rect_of(8, 40, 304, 124), ok = ok_rect();
-    ui::draw_card(p, card, false, 0xF8F8F8FFu, 0.86f);
+    ui::draw_card(p, card, false, ui::theme().panel, 0.86f);
     if (!line_n_) line_n_ = ui::wrap_text(p, text_, 0.5f, 288, lines_[0], kLineChars, kLines);
     float y = card.y + (card.h - 22 * line_n_) / 2 + 3;
     for (int i = 0; i < line_n_; ++i, y += 22) p.text(160, y, lines_[i], 0.5f, th.text, ui::Align::Center, 0.88f);
@@ -182,16 +225,21 @@ inline bool pixel_list_row(ui::Ui& ui, ui::Id id, ui::Rect r, bool selected, con
   ui::Style g;
   g.ghost = true;
   const bool hit = ui.button(id, r, "", g);
-  if (selected) {
+  if (selected && th.look == ui::Look::KantoClassic) {  // a tinted row with the cursor
+    p.rect(r.x - 1, r.y, r.w + 2, r.h, 0xF8E8D8FFu, 0.5f);
+    ui::draw_cursor(p, r.x + 2, r.y + r.h / 2 - 5, 0.55f);
+    p.text_ds(r.x + 12, r.y + 7, left, 0.5f, th.text, th.shadow, ui::Align::Left, 0.55f);
+    if (right) p.text_ds(r.x + r.w - 12, r.y + 7, right, 0.5f, th.text, th.shadow, ui::Align::Right, 0.55f);
+  } else if (selected) {
     const uint32_t sh = ui::px::shade(sel_colour, 0.5);
     ui::draw_capsule(p, {static_cast<int16_t>(r.x + 2), r.y, static_cast<int16_t>(r.w - 4), r.h}, sel_colour, false,
                      false, 0.5f);
-    p.text_ds(r.x + 12, r.y + 7, left, 0.5f, 0xFFFFFFFFu, sh, ui::Align::Left, 0.55f);
-    if (right) p.text_ds(r.x + r.w - 12, r.y + 7, right, 0.5f, 0xFFFFFFFFu, sh, ui::Align::Right, 0.55f);
+    ui::button_text(p, r.x + 12, r.y + 7, left, 0.5f, sel_colour, sh, ui::Align::Left, 0.55f);
+    if (right) ui::button_text(p, r.x + r.w - 12, r.y + 7, right, 0.5f, sel_colour, sh, ui::Align::Right, 0.55f);
   } else {
-    p.text_ds(r.x + 12, r.y + 7, left, 0.5f, th.text, 0xD0D0C8FFu, ui::Align::Left, 0.55f);
-    if (right) p.text_ds(r.x + r.w - 12, r.y + 7, right, 0.5f, th.dim, 0xD0D0C8FFu, ui::Align::Right, 0.55f);
-    if (divider) p.rect(r.x + 8, r.y + r.h, r.w - 16, 1, 0xD8E4E4FFu, 0.45f);
+    p.text_ds(r.x + 12, r.y + 7, left, 0.5f, th.text, ui::theme().shadow, ui::Align::Left, 0.55f);
+    if (right) p.text_ds(r.x + r.w - 12, r.y + 7, right, 0.5f, th.dim, ui::theme().shadow, ui::Align::Right, 0.55f);
+    if (divider) p.rect(r.x + 8, r.y + r.h, r.w - 16, 1, ui::theme().divider, 0.45f);
   }
   return hit;
 }
@@ -217,6 +265,9 @@ inline void choose_quantity(ui::Ui& ui, ui::Id minus, ui::Id plus, int max, int*
   ui.painter().text(160, 100, q, 0.8f, th.text, ui::Align::Center, 0.5f);
 }
 
+// The button that says a tap anywhere will do.
+constexpr uint32_t kHintColour = 0x0E5A60FFu;
+
 // "Tap to continue" over the whole bottom screen. Fusion Lab keeps the ground
 // visible with a small hint capsule; other styles show one big button.
 inline bool tap_to_continue(ui::Ui& ui, ui::Id id, int w, int h) {
@@ -227,8 +278,8 @@ inline bool tap_to_continue(ui::Ui& ui, ui::Id id, int w, int h) {
   g.ghost = true;
   const bool hit = ui.button(id, all, "", g);
   ui::draw_capsule(ui.painter(), {static_cast<int16_t>(w / 2 - 80), static_cast<int16_t>(h / 2 - 20), 160, 36},
-                   0x0E5A60FFu, false);
-  ui.painter().text_ds(w / 2.0f, h / 2.0f - 10, label, 0.5f, 0xFFFFFFFFu, 0x083C40FFu, ui::Align::Center, 0.5f);
+                   kHintColour, false);
+  ui::button_text(ui.painter(), w / 2.0f, h / 2.0f - 10, label, 0.5f, kHintColour, 0x083C40FFu);
   return hit;
 }
 
@@ -236,9 +287,9 @@ inline bool tap_to_continue(ui::Ui& ui, ui::Id id, int w, int h) {
 // band otherwise.
 inline void top_message(ui::Painter& p, const char (*lines)[96], int n, float depth) {
   if (ui::theme().pixel) {
-    ui::draw_card(p, {4, 188, 392, 50}, false, 0xF8F8F8FFu, depth);
+    const ui::Ink ink = ui::draw_message(p, {4, 188, 392, 50}, false, depth);
     for (int i = 0; i < n && i < 2; ++i)
-      p.text_ds(14, 196 + 16.0f * i, lines[i], 0.5f, 0x404048FFu, 0xD0D0C8FFu, ui::Align::Left, depth + 0.01f);
+      p.text_ds(14, 196 + 16.0f * i, lines[i], 0.5f, ink.text, ink.shadow, ui::Align::Left, depth + 0.01f);
     return;
   }
   p.rect(0, 192, 400, 48, 0x202838F0, depth);
@@ -248,9 +299,9 @@ inline void top_message(ui::Painter& p, const char (*lines)[96], int n, float de
 // Fusion Lab scrollbar: a slim track and thumb on the list card's right edge.
 inline void pixel_scrollbar(ui::Painter& p, int x, int y, int h, int first, int shown, int total) {
   if (total <= shown) return;
-  p.rect(x, y, 4, h, 0xD8E4E4FFu, 0.5f);
+  p.rect(x, y, 4, h, ui::theme().divider, 0.5f);
   const int th = h * shown / total, ty = y + h * first / total;
-  p.rect(x, ty, 4, th < 8 ? 8 : th, 0x2898A0FFu, 0.51f);
+  p.rect(x, ty, 4, th < 8 ? 8 : th, ui::theme().mark, 0.51f);
 }
 
 }  // namespace pif::screens

@@ -58,7 +58,7 @@ class ListPanel {
         go(cursor_ + 1);
       }
     }
-    if (th.pixel && n > 0) ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+    if (th.pixel && n > 0) ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
     int picked = -1;
     for (int k = 0; k < kRows && scroll_ + k < n; ++k) {
       const int c = scroll_ + k;

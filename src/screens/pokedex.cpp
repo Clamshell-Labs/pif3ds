@@ -154,7 +154,7 @@ ui::Result PokedexScreen::update_list(ui::Ui& ui) {
   const ui::Swipe sw = ui.swipe(rect_of(0, 32, 320, 168));
 
   if (n == 0) ui::ground_text(p, 160, 100, search_[0] ? "Nothing found." : "Nothing here yet.", 0.5f, th.dim, Align::Center);
-  else ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+  else ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
   mon::Species s;
   for (int k = 0; k < kRows && scroll_ + k < n; ++k) {
     const int c = scroll_ + k;
@@ -227,7 +227,7 @@ ui::Result PokedexScreen::update_list(ui::Ui& ui) {
 ui::Result PokedexScreen::update_page(ui::Ui& ui) {
   ui::Painter& p = ui.painter();
   const ui::Theme& th = ui::theme();
-  ui::draw_card(p, {4, 4, 312, 198}, false, 0xF8F8F8FFu, 0.25f);
+  ui::draw_card(p, {4, 4, 312, 198}, false, ui::theme().panel, 0.25f);
   const bool owned = gs_->dex_owned(selected());
   if (wrap_) {
     wrap_ = false;
@@ -299,7 +299,8 @@ void PokedexScreen::draw_top(ui::Painter& p) {
   constexpr float kX = 212;
   std::snprintf(line, sizeof line, "Seen %d   Owned %d", seen_, gs_ ? gs_->dex_owned_count() : 0);
   if (!only_) p.text(kX, 220, line, 0.45f, th.dim, Align::Left, 0.8f);
-  if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
+  if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
+  ui::draw_info_frame(p, {206, 12, 190, 200});
   if (!have_) return;
   const int h = sprites_ ? sprites_->battler(sp_.body, sp_.head, pick_) : -1;
   if (h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);

@@ -913,9 +913,9 @@ void BattleScreen::draw_top(ui::Painter& p) {
     wrap_message(p, text);
     if (ui::theme().pixel) {
       // The same card as the overworld message box.
-      ui::draw_card(p, {4, 186, 392, 52}, false, 0xF8F8F8FFu, 0.7f);
+      ui::draw_card(p, {4, 186, 392, 52}, false, ui::theme().panel, 0.7f);
       for (int i = 0; i < line_n_; ++i)
-        p.text_ds(14, 195 + 16.0f * i, lines_[i], 0.55f, 0x404048FFu, 0xD0D0C8FFu, Align::Left, 0.72f);
+        p.text_ds(14, 195 + 16.0f * i, lines_[i], 0.55f, 0x404048FFu, ui::theme().shadow, Align::Left, 0.72f);
     } else {
       p.rect(0, 186, kTopW, 54, 0x202838F0, 0.7f);
       p.outline(2, 188, kTopW - 4, 50, 2, 0xE0E0E0FF, 0.71f);

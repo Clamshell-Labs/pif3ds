@@ -550,12 +550,12 @@ ui::Result LaunchScreen::update(ui::Ui& ui) {
     // The title: any tap, A or START opens the menu.
     if (th.pixel) {
       if (frame_ % 60 < 45) {
-        ui::draw_capsule(p, {48, 92, 224, 40}, 0x0E5A60FFu, false);
-        p.text_ds(160, 105, "Touch the screen to start", 0.55f, 0xFFFFFFFFu, 0x083C40FFu, Align::Center, 0.5f);
+        ui::draw_capsule(p, {48, 92, 224, 40}, kHintColour, false);
+        ui::button_text(p, 160, 105, "Touch the screen to start", 0.55f, kHintColour, 0x083C40FFu);
       }
       ui::draw_footer(p, {0, 200, 320, 40});
-      p.text_ds(160, 208, s_.version, 0.38f, 0xFFFFFFFFu, 0x083C40FFu, Align::Center, 0.5f);
-      p.text_ds(160, 222, "Fan-made port, not affiliated with Nintendo", 0.38f, 0xFFFFFFFFu, 0x083C40FFu,
+      p.text_ds(160, 208, s_.version, 0.38f, th.ground_ink, th.look == ui::Look::FusionLab ? 0x083C40FFu : th.ground_shadow, Align::Center, 0.5f);
+      p.text_ds(160, 222, "Fan-made port, not affiliated with Nintendo", 0.38f, th.ground_ink, th.look == ui::Look::FusionLab ? 0x083C40FFu : th.ground_shadow,
                 Align::Center, 0.5f);
     } else {
       p.rect(0, 0, 320, 240, 0x0E1428FF, 0.12f);
@@ -596,7 +596,7 @@ ui::Result LaunchScreen::update(ui::Ui& ui) {
     draw_save_card(p, s_.slots[cont].summary(), rect_of(r.x + 4, r.y + 4, r.w - 8, r.h - 8), false);
     char line[40];
     std::snprintf(line, sizeof line, "Continue - Slot %d", cont + 1);
-    p.text(r.x + r.w - 12, r.y + 10, line, 0.45f, th.pixel ? 0x2898A0FFu : th.text, Align::Right, 0.57f);
+    p.text(r.x + r.w - 12, r.y + 10, line, 0.45f, th.pixel ? ui::theme().mark : th.text, Align::Right, 0.57f);
   }
   const int bh = th.pixel ? (cont >= 0 ? 40 : 46) : 34;
   const int y0 = cont >= 0 ? 142 : th.pixel ? 118 : 8;
@@ -604,8 +604,8 @@ ui::Result LaunchScreen::update(ui::Ui& ui) {
   const int big = cont >= 0 || th.pixel ? 0 : 94;
   if (cont < 0 && th.pixel) {
     ui::draw_card(p, {8, 8, 304, 104}, false);
-    p.text_ds(160, 42, "No saved game yet", 0.6f, th.text, 0xD0D0C8FFu, Align::Center);
-    p.text_ds(160, 62, "Start a New Game to begin.", 0.45f, th.dim, 0xD0D0C8FFu, Align::Center);
+    p.text_ds(160, 42, "No saved game yet", 0.6f, th.text, ui::theme().shadow, Align::Center);
+    p.text_ds(160, 62, "Start a New Game to begin.", 0.45f, th.dim, ui::theme().shadow, Align::Center);
   }
   ui::Style ng;
   ng.primary = cont < 0;

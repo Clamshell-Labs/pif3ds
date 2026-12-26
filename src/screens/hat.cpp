@@ -139,7 +139,7 @@ void HatScreen::update_pick(ui::Ui& ui) {
   }
   char text[48];
   ui::ground_text(p, 8, 10, "Choose a hat", 0.5f, th.accent);
-  ui::draw_card(p, kPad, false, 0xF8F8F8FFu, 0.4f);
+  ui::draw_card(p, kPad, false, ui::theme().panel, 0.4f);
   if (ui.button(kPrevId, rect_of(18, 76, 44, 40), "<")) show(at_ - 1);
   if (ui.button(kNextId, rect_of(258, 76, 44, 40), ">")) show(at_ + 1);
   world::WearData::Item it;
@@ -179,7 +179,7 @@ void HatScreen::update_place(ui::Ui& ui) {
       dragging_ = false;
     }
     ui::ground_text(p, 8, 10, "Move the hat", 0.5f, th.accent);
-    ui::draw_card(p, kPad, false, 0xF8F8F8FFu, 0.4f);
+    ui::draw_card(p, kPad, false, ui::theme().panel, 0.4f);
     p.text(160, 78, "Use the D-pad,", 0.5f, th.text, Align::Center, 0.55f);
     p.text(160, 98, "or drag the pen here.", 0.5f, th.text, Align::Center, 0.55f);
   }
@@ -220,7 +220,8 @@ void HatScreen::draw_top(ui::Painter& p) {
   if (!mon_) return;
   const ui::Theme& th = ui::theme();
   ui::draw_top_sheet(p, 0x101420E0);
-  if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
+  if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
+  ui::draw_info_frame(p, {206, 12, 190, 200});
   mon::Pokemon shown = *mon_;
   shown.hat = hat_;
   if (const int h = mon_picture(sprites_, shown); h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);

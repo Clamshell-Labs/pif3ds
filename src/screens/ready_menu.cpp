@@ -87,7 +87,7 @@ void ReadyMenuScreen::draw_top(ui::Painter& p) {
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) {
     ui::draw_top_title(p, "Ready Menu");
-    ui::draw_card(p, {8, 30, 384, 120}, false, 0xF8F8F8FFu, 0.75f);
+    ui::draw_card(p, {8, 30, 384, 120}, false, ui::theme().panel, 0.75f);
   } else {
     p.text(12, 8, "Ready Menu", 0.5f, th.accent, Align::Left, 0.8f);
   }

@@ -215,16 +215,16 @@ void TownMapScreen::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
   constexpr float kD = 0.72f;
   p.rect(0, 0, 400, 240, 0x00000070u, 0.7f);
-  ui::draw_card(p, {60, 72, 280, 96}, false, 0xF8F8F8FFu, kD);
-  p.text_ds(76, 84, title_, 0.45f, th.dim, 0xD0D0C8FFu, Align::Left, kD + 0.01f);
+  ui::draw_card(p, {60, 72, 280, 96}, false, ui::theme().panel, kD);
+  p.text_ds(76, 84, title_, 0.45f, th.dim, ui::theme().shadow, Align::Left, kD + 0.01f);
   world::TownMap::Place at;
   const bool place = map_->get(map_->at(cx_, cy_), &at);
-  p.text_ds(200, 106, place ? at.name : "---", 0.75f, th.text, 0xD0D0C8FFu, Align::Center, kD + 0.01f);
-  if (place && at.detail[0]) p.text_ds(200, 128, at.detail, 0.45f, th.dim, 0xD0D0C8FFu, Align::Center, kD + 0.01f);
+  p.text_ds(200, 106, place ? at.name : "---", 0.75f, th.text, ui::theme().shadow, Align::Center, kD + 0.01f);
+  if (place && at.detail[0]) p.text_ds(200, 128, at.detail, 0.45f, th.dim, ui::theme().shadow, Align::Center, kD + 0.01f);
   if (cx_ == gs_->town_x && cy_ == gs_->town_y)
-    p.text_ds(324, 148, "You are here", 0.45f, th.accent, 0xD0D0C8FFu, Align::Right, kD + 0.01f);
+    p.text_ds(324, 148, "You are here", 0.45f, th.accent, ui::theme().shadow, Align::Right, kD + 0.01f);
   else if (mode_ == Mode::Fly && spot_at(cx_, cy_) < 0)
-    p.text_ds(324, 148, "You can't land here", 0.45f, th.dim, 0xD0D0C8FFu, Align::Right, kD + 0.01f);
+    p.text_ds(324, 148, "You can't land here", 0.45f, th.dim, ui::theme().shadow, Align::Right, kD + 0.01f);
 }
 
 }  // namespace pif::screens

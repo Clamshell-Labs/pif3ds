@@ -229,11 +229,11 @@ void CharacterScreen::draw_top(ui::Painter& p) {
     char text[96];
     std::snprintf(text, sizeof text, "The three Pok\xC3\xA9mon Professor Oak lets you choose from%s.",
                   starters_ == world::kStarterSets - 1 ? ", each from any region" : "");
-    p.rect(0, 0, 400, 240, 0xC8DCE0FFu, 0.1f);
+    ui::draw_top_plain(p, 0.1f);
     ui::draw_top_title(p, mode       ? world::game_mode_name(mode_)
                           : starters ? world::kStarterSetNames[starters_]
                                      : world::GameState::difficulty_name(difficulty_));
-    ui::draw_card(p, {40, 56, 320, 116}, false, 0xF8F8F8FFu, 0.2f);
+    ui::draw_card(p, {40, 56, 320, 116}, false, ui::theme().panel, 0.2f);
     char lines[5][80];
     const int n = ui::wrap_text(p, mode ? mode_help(mode_) : starters ? text : difficulty_help(difficulty_), 0.5f, 288,
                                 &lines[0][0], 80, 5);
@@ -245,16 +245,16 @@ void CharacterScreen::draw_top(ui::Painter& p) {
     return;
   }
   // Kept below depth 0.5, where the app draws the sprites.
-  p.rect(0, 0, 400, 240, 0xC8DCE0FFu, 0.1f);
+  ui::draw_top_plain(p, 0.1f);
   ui::draw_top_title(p, "Your character");
   for (int g = 0; g < 2; ++g) {
     const ui::Rect r = preview_rect(g == 1);
-    ui::draw_card(p, r, female_ == (g == 1), 0xF8F8F8FFu, 0.2f);
+    ui::draw_card(p, r, female_ == (g == 1), ui::theme().panel, 0.2f);
   }
   char line[64];
   std::snprintf(line, sizeof line, "%s, %s", name(), female_ ? "Female" : "Male");
-  ui::draw_card(p, {68, 160, 264, 40}, false, 0xF8F8F8FFu, 0.2f);
-  p.text_ds(200, 174, line, 0.5f, th.text, 0xD0D0C8FFu, Align::Center, 0.4f);
+  ui::draw_card(p, {68, 160, 264, 40}, false, ui::theme().panel, 0.2f);
+  p.text_ds(200, 174, line, 0.5f, th.text, ui::theme().shadow, Align::Center, 0.4f);
 }
 
 }  // namespace pif::screens

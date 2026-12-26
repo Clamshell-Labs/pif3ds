@@ -54,7 +54,7 @@ ui::Result SelectionScreen::update(ui::Ui& ui) {
   for (int i = 0; i < party_->count; ++i) {
     const ui::Rect r = card_rect(i);
     const ui::Id id = static_cast<ui::Id>(kCard0 + i);
-    const bool hit = ui.button(id, r, "");
+    const bool hit = ui.button(id, r, "", mon_card_style());
     if (ui.focused() == id) focus_ = i;
     const mon::Pokemon& m = party_->mons[i];
     int pos = -1;

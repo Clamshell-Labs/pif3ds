@@ -65,21 +65,28 @@ class PartyScreen : public ui::Screen {
   bool sheet_open() const { return sheet_; }
   int moving() const { return moving_; }
   // The row above the footer: field moves, then Change moves and Hat, n in all.
+  // Kanto Classic has the first Pokémon on the left and the others in a column
+  // on the right; the row is a block of its own below the first one.
+  static bool kanto() { return ui::theme().look == ui::Look::KantoClassic; }
   static ui::Rect move_rect(int i, int n = 1) {
+    if (kanto()) return rect_of(6 + (i & 1) * 74, 118 + (i >> 1) * 28, 71, 26);
     const int step = n > 5 ? 53 : n > 4 ? 63 : 79;
     return rect_of((n > 5 ? 2 : 4) + i * step, 172, step - (n > 5 ? 2 : 4), 28);
   }
   static ui::Rect change_rect(int i, int n) {
     ui::Rect r = move_rect(i, n);
-    if (n <= 3) r.w = 116;
+    if (n <= 3 && !kanto()) r.w = 116;
     return r;
   }
   static ui::Rect hat_rect(int n, bool after_change) {
     ui::Rect r = move_rect(n - 1, n);
-    if (n <= 3 && after_change) r.x += 41;  // Change moves is wider
+    if (n <= 3 && after_change && !kanto()) r.x += 41;  // Change moves is wider
     return r;
   }
-  static ui::Rect card_rect(int i) { return rect_of(8 + (i & 1) * 156, 28 + (i >> 1) * 60, 148, 56); }
+  static ui::Rect card_rect(int i) {
+    if (kanto()) return i == 0 ? rect_of(6, 22, 145, 93) : rect_of(156, 8 + (i - 1) * 38, 159, 35);
+    return rect_of(8 + (i & 1) * 156, 28 + (i >> 1) * 60, 148, 56);
+  }
 
  private:
   const mon::MonData* data_ = nullptr;

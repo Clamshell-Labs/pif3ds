@@ -324,7 +324,7 @@ void PcScreen::update_quantity(ui::Ui& ui) {
     return;
   }
   ui::draw_ground(p, {0, 0, 320, 240});
-  if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, 0xF8F8F8FFu, 0.2f);
+  if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, ui::theme().panel, 0.2f);
   const char* names = items_->item_name(item_, true);
   char text[96];
   if (depositing_) std::snprintf(text, sizeof text, "How many do you want to deposit?");
@@ -366,12 +366,12 @@ void PcScreen::draw_top(ui::Painter& p) {
     char points[32];
     std::snprintf(points, sizeof points, "Quest Points: %d", gs_->quest_points());
     if (step_ == Step::Prize && frame_ >= kLotteryFrames && prize_ >= 0) {
-      if (th.pixel) ui::draw_card(p, {110, 34, 180, 166}, false, 0xF8F8F8FFu, 0.72f);
+      if (th.pixel) ui::draw_card(p, {110, 34, 180, 166}, false, ui::theme().panel, 0.72f);
       p.wallpaper(prize_, true, 119, 43, 0.8f);
-      if (th.pixel) ui::draw_card(p, {110, 206, 180, 26}, false, 0xF8F8F8FFu, 0.72f);
+      if (th.pixel) ui::draw_card(p, {110, 206, 180, 26}, false, ui::theme().panel, 0.72f);
       p.text(200, 212, kWallpaperNames[prize_], 0.5f, th.text, Align::Center, 0.8f);
     } else {
-      if (th.pixel) ui::draw_card(p, {100, 100, 200, 40}, false, 0xF8F8F8FFu, 0.72f);
+      if (th.pixel) ui::draw_card(p, {100, 100, 200, 40}, false, ui::theme().panel, 0.72f);
       p.text(200, 112, points, 0.5f, th.text, Align::Center, 0.8f);
     }
     return;
@@ -384,7 +384,7 @@ void PcScreen::draw_top(ui::Painter& p) {
 
 void PcScreen::draw_item(ui::Painter& p, uint32_t item) {
   const ui::Theme& th = ui::theme();
-  if (th.pixel) ui::draw_card(p, {8, 30, 384, 140}, false, 0xF8F8F8FFu, 0.75f);
+  if (th.pixel) ui::draw_card(p, {8, 30, 384, 140}, false, ui::theme().panel, 0.75f);
   world::ScriptData::ItemInfo info;
   if (wrap_item_ != item) {
     wrap_item_ = item;

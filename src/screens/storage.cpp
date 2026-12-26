@@ -535,8 +535,8 @@ ui::Result StorageScreen::update(ui::Ui& ui) {
     return ui::Result::Stay;
   }
   if (th.pixel) {  // mock a11: the box and the party column on cards
-    ui::draw_card(p, {1, 29, 258, 168}, false, 0xD8F0F0FFu, 0.2f);
-    ui::draw_card(p, {259, 29, 60, 168}, false, 0xD8F0F0FFu, 0.2f);
+    ui::draw_card(p, {1, 29, 258, 168}, false, ui::theme().panel_lo, 0.2f);
+    ui::draw_card(p, {259, 29, 60, 168}, false, ui::theme().panel_lo, 0.2f);
   }
 
   // D-pad moves the cursor over the box and the party column.
@@ -639,21 +639,21 @@ ui::Result StorageScreen::update(ui::Ui& ui) {
 // Mock a11: title bar, the sprite on a card, the details on a second card.
 void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   const ui::Theme& th = ui::theme();
-  constexpr uint32_t kSh = 0xD0D0C8FFu;
+  const uint32_t kSh = ui::theme().shadow;
   char line[48], box_name[world::GameState::kBoxNameBytes];
   int shown = box();
   if (boxes_ != Boxes::No && focused_box_ >= 0) shown = focused_box_;
   std::snprintf(line, sizeof line, "Bill's PC \xC2\xB7 %s", box_title(*gs_, shown, box_name));
   ui::draw_top_title(p, line);
   if (papering_ && !opening_papers_) {
-    ui::draw_card(p, {110, 34, 180, 166}, false, 0xF8F8F8FFu, 0.72f);
+    ui::draw_card(p, {110, 34, 180, 166}, false, ui::theme().panel, 0.72f);
     p.wallpaper(paper_[papers_.cursor()], true, 119, 43, 0.8f);
-    ui::draw_card(p, {110, 206, 180, 26}, false, 0xF8F8F8FFu, 0.72f);
+    ui::draw_card(p, {110, 206, 180, 26}, false, ui::theme().panel, 0.72f);
     p.text_ds(200, 212, kWallpaperNames[paper_[papers_.cursor()]], 0.5f, th.text, kSh, Align::Center, 0.8f);
     return;
   }
-  ui::draw_card(p, {4, 26, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
-  ui::draw_card(p, {212, 26, 184, 132}, false, 0xF8F8F8FFu, 0.72f);
+  ui::draw_picture_frame(p, {4, 26, 200, 200}, 0.72f);
+  ui::draw_card(p, {212, 26, 184, 132}, false, ui::theme().panel, 0.72f);
   if (!m || !data_) {
     p.text_ds(104, 120, "Empty", 0.55f, th.dim, kSh, Align::Center, 0.8f);
     return;
@@ -688,7 +688,7 @@ void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   if (st_.group_count()) std::snprintf(rows[4].value, sizeof rows[4].value, "%d Pok\xC3\xA9mon", st_.group_count());
   for (int i = 0; i < 5; ++i) {
     const int y = 58 + i * 20;
-    if (i > 0) p.rect(222, y - 3, 164, 1, 0xD8E4E4FFu, 0.78f);
+    if (i > 0) p.rect(222, y - 3, 164, 1, ui::theme().divider, 0.78f);
     p.text_ds(224, y, rows[i].label, 0.45f, i == 4 ? th.primary : th.dim, kSh, Align::Left, 0.8f);
     p.text_ds(384, y, rows[i].value, 0.45f, th.text, kSh, Align::Right, 0.8f);
   }

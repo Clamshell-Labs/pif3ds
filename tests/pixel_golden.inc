@@ -26,3 +26,27 @@ struct BallCase { int state; uint32_t edge, empty, crc; };
 const BallCase kBallCases[] = {{0, 0x0E3A40FFu, 0x305860FFu, 0x9C95EFE5u}, {1, 0x101820FFu, 0x3A4660FFu, 0x87CAEC30u}, {2, 0x0E3A40FFu, 0x305860FFu, 0xA81854BFu}};
 constexpr uint32_t kGroundCrc = 0xCF33B974u;
 constexpr uint32_t kShade42 = 0x2B3036FFu;
+#define PIF_STYLE_PIECES(X) \
+  X("B_johto_touch/buttons/bag", (px::dome(111, 73, 0xE8B018FFu, 10, false)), 0x13CFB813u) \
+  X("B_johto_touch/buttons/bag_selected", (px::dome(111, 73, 0xE8B018FFu, 10, true)), 0x55C9B407u) \
+  X("B_johto_touch/buttons/fight", (px::dome(281, 105, 0xE83838FFu, 14, false)), 0x7D7A9A5Eu) \
+  X("B_johto_touch/buttons/fight_selected", (px::dome(281, 105, 0xE83838FFu, 14, true)), 0x47E70D9Au) \
+  X("B_johto_touch/buttons/run_selected", (px::dome(73, 51, 0x3878E0FFu, 10, true)), 0x28E19E5Du) \
+  X("B_johto_touch/buttons/cancel", (px::dome(201, 45, 0x788898FFu, 10, false)), 0xA66AB60Cu) \
+  X("B_johto_touch/buttons/move_water_selected", (px::dome(151, 73, 0x6890F0FFu, 12, true)), 0x7FF85A15u) \
+  X("B_johto_touch/buttons/small_back", (px::dome(93, 33, 0x788898FFu, 8, false)), 0xDF5E339Cu) \
+  X("B_johto_touch/menu_orbs/green", (px::orb(0x38B048FFu, false)), 0xDCBD0ECDu) \
+  X("B_johto_touch/menu_orbs/purple", (px::orb(0x9050D0FFu, false)), 0x45C4602Cu) \
+  X("B_johto_touch/bottom_background", (px::ball_ground(320, 240, 0, 0)), 0x0E054F11u) \
+  X("C_kanto_classic/windows/window_white_150x80", (px::window(150, 80, 0xF8F8F8FFu)), 0xA1717689u) \
+  X("C_kanto_classic/windows/window_help_dark", (px::window(304, 50, 0x285068FFu)), 0x93AD8D7Du) \
+  X("C_kanto_classic/windows/window_small", (px::window(114, 26, 0xF8F8F8FFu)), 0xF0CCA4FDu) \
+  X("C_kanto_classic/bottom_background", (px::stripes(320, 240)), 0xC98B745Cu) \
+  X("C_kanto_classic/cursor_arrow", (px::arrow()), 0xBA8B491Du) \
+  X("C_kanto_classic/battle_message_box", (px::dark_box(400, 48)), 0x87C1AF57u) \
+  X("D_unova_sleek/buttons/card", (px::chamfer(149, 53, 0x2A2D36FFu, 10, false)), 0x49518575u) \
+  X("D_unova_sleek/buttons/card_selected", (px::chamfer(149, 53, 0x2A2D36FFu, 10, true)), 0xE47856B7u) \
+  X("D_unova_sleek/buttons/bag", (px::chamfer(101, 45, 0xE8B018FFu, 8, false)), 0x27FCB72Fu) \
+  X("D_unova_sleek/buttons/back", (px::chamfer(95, 39, 0x606470FFu, 8, false)), 0x4286BB4Fu) \
+  X("D_unova_sleek/buttons/fight_oval", (px::fight_oval(181, 111, true)), 0x981904C3u) \
+  X("D_unova_sleek/bottom_background", (px::pinstripes(320, 240)), 0xCE04449Bu)

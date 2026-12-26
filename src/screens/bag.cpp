@@ -452,7 +452,7 @@ void BagScreen::update_quantity(ui::Ui& ui) {
   ui::Painter& p = ui.painter();
   const ui::Theme& th = ui::theme();
   const int max = gs_->item_quantity(asked_item_);
-  if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, 0xF8F8F8FFu, 0.2f);
+  if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, ui::theme().panel, 0.2f);
   p.text(160, 54, "Toss out how many?", 0.5f, th.text, Align::Center, 0.5f);
   choose_quantity(ui, kMinusId, kPlusId, max, &toss_n_);
   ui::draw_footer(p, {0, 204, 320, 36});
@@ -751,7 +751,7 @@ ui::Result BagScreen::update(ui::Ui& ui) {
       set_cursor(cursor_ + (up ? -1 : 1), ui);
     }
   }
-  if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+  if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {
     const int c = scroll_ + k;
     const ui::Rect r = row_rect(k);
@@ -860,24 +860,24 @@ void BagScreen::draw_top(ui::Painter& p) {
     char title[48];
     std::snprintf(title, sizeof title, "Bag \xC2\xB7 %s", kPocketNames[(pocket_ - 1) % kPockets]);
     ui::draw_top_title(p, title);
-    ui::draw_card(p, {8, 30, 384, 120}, false, 0xF8F8F8FFu, 0.75f);
+    ui::draw_card(p, {8, 30, 384, 120}, false, ui::theme().panel, 0.75f);
     if (!item || !items_) {
-      p.text_ds(200, 82, "No items.", 0.55f, th.dim, 0xD0D0C8FFu, Align::Center, 0.8f);
+      p.text_ds(200, 82, "No items.", 0.55f, th.dim, ui::theme().shadow, Align::Center, 0.8f);
       return;
     }
     world::ScriptData::ItemInfo info;
     items_->item_info(item, &info);
     const char* name = item_label(item);
-    p.text_ds(20, 40, name ? name : "???", 0.6f, th.text, 0xD0D0C8FFu, Align::Left, 0.8f);
+    p.text_ds(20, 40, name ? name : "???", 0.6f, th.text, ui::theme().shadow, Align::Left, 0.8f);
     char q[24];
     std::snprintf(q, sizeof q, "x%d", gs_->item_quantity(item));
-    p.text_ds(380, 40, q, 0.5f, th.dim, 0xD0D0C8FFu, Align::Right, 0.8f);
+    p.text_ds(380, 40, q, 0.5f, th.dim, ui::theme().shadow, Align::Right, 0.8f);
     if (item != wrap_item_) {
       wrap_item_ = item;
       wrap_n_ = ui::wrap_text(p, info.description, 0.55f, 356, &wrap_[0][0], kWrapChars, kWrapLines);
     }
     for (int i = 0; i < wrap_n_ && i < 5; ++i)
-      p.text_ds(20, 62 + i * 16, wrap_[i], 0.5f, th.text, 0xD0D0C8FFu, Align::Left, 0.8f);
+      p.text_ds(20, 62 + i * 16, wrap_[i], 0.5f, th.text, ui::theme().shadow, Align::Left, 0.8f);
     return;
   }
   p.text(12, 8, kPocketNames[(pocket_ - 1) % kPockets], 0.5f, th.accent, Align::Left, 0.8f);

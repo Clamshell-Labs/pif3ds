@@ -63,17 +63,17 @@ ui::Result StartMenuScreen::update(ui::Ui& ui) {
       return ui::Result::Pop;
     }
     ui::draw_card(p, {8, 8, 304, 56}, ui.focused() == kCardId);
-    p.text_ds(302, 31, "Card background", 0.45f, th.accent, 0xD0D0C8FFu, Align::Right);
-    p.text_ds(18, 16, info_.player_name, 0.6f, th.text, 0xD0D0C8FFu);
+    p.text_ds(302, 31, "Card background", 0.45f, th.accent, ui::theme().shadow, Align::Right);
+    p.text_ds(18, 16, info_.player_name, 0.6f, th.text, ui::theme().shadow);
     char line[48];
     std::snprintf(line, sizeof line, "$%d", info_.money);
-    p.text_ds(18, 32, line, 0.45f, th.dim, 0xD0D0C8FFu);
+    p.text_ds(18, 32, line, 0.45f, th.dim, ui::theme().shadow);
     std::snprintf(line, sizeof line, "Badges %d", info_.badges);
-    p.text_ds(18, 46, line, 0.45f, th.dim, 0xD0D0C8FFu);
+    p.text_ds(18, 46, line, 0.45f, th.dim, ui::theme().shadow);
     std::snprintf(line, sizeof line, "%u:%02u", static_cast<unsigned>(info_.play_seconds / 3600),
                   static_cast<unsigned>(info_.play_seconds / 60 % 60));
-    p.text_ds(302, 16, line, 0.45f, th.text, 0xD0D0C8FFu, Align::Right);
-    p.text_ds(302, 46, info_.map_name, 0.45f, th.dim, 0xD0D0C8FFu, Align::Right);
+    p.text_ds(302, 16, line, 0.45f, th.text, ui::theme().shadow, Align::Right);
+    p.text_ds(302, 46, info_.map_name, 0.45f, th.dim, ui::theme().shadow, Align::Right);
   } else {
     p.text(160, 6, "Menu", 0.55f, th.accent, Align::Center);
   }

@@ -91,7 +91,7 @@ ui::Result QuestLogScreen::update(ui::Ui& ui) {
     }
   }
   if (n_ == 0) ui::ground_text(p, 160, 100, done_ ? "No completed quests" : "No side quests", 0.5f, th.dim, Align::Center);
-  if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+  if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {
     const int c = scroll_ + k;
     const ui::Rect r = row_rect(k);
@@ -132,7 +132,7 @@ void QuestLogScreen::draw_top(ui::Painter& p) {
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) {
     ui::draw_top_title(p, "Quest Log");
-    ui::draw_card(p, {8, 30, 384, 200}, false, 0xF8F8F8FFu, 0.75f);
+    ui::draw_card(p, {8, 30, 384, 200}, false, ui::theme().panel, 0.75f);
   } else {
     p.text(12, 8, "Quest Log", 0.5f, th.accent, Align::Left, 0.8f);
   }

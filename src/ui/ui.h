@@ -3,6 +3,7 @@
 
 #include "ui/input.h"
 #include "ui/painter.h"
+#include "ui/pixel.h"
 #include "ui/theme.h"
 
 // Immediate-mode widgets for the bottom screen (docs/TOUCH_UI.md 7.1): each
@@ -26,24 +27,63 @@ struct Style {
   const char* glyph = nullptr;  // physical button hint, e.g. "B"
   uint32_t colour = 0;          // pixel styles: capsule colour (0 = from the flags above)
   bool ghost = false;           // pixel styles: hit area only, nothing drawn
+  bool plate = false;           // pixel styles: draw_plate() instead of a card
 };
 
-// Fusion Lab pieces (D-062), built once by ui::px and kept by the painter.
-// With a code-drawn style they fall back to flat rectangles.
+constexpr uint32_t kDisabled = 0x98A8ACFFu;  // the colour of a button that can't be used
+
+// The pieces of the current style (D-062, D-132), built once by ui::px and kept by
+// the painter. Screens call these and never ask which style it is, unless the
+// style's mockup lays the whole screen out in another way (Theme::look).
 void draw_ground(Painter& p, Rect r);
 void draw_capsule(Painter& p, Rect r, uint32_t base, bool selected, bool round_ends = true, float depth = 0.3f);
-void draw_card(Painter& p, Rect r, bool selected, uint32_t fill = 0xF8F8F8FFu, float depth = 0.3f);
-// Theme-aware panel (card in pixel styles, flat rect otherwise) and footer bar.
+void draw_card(Painter& p, Rect r, bool selected, uint32_t fill = 0, float depth = 0.3f);  // fill 0: Theme::panel
 void draw_panel(Painter& p, Rect r, bool hi = false, float depth = 0.3f);
 void draw_footer(Painter& p, Rect r, float depth = 0.2f);
-// Text straight on the bottom-screen ground: white with a dark teal shadow in
-// pixel styles, else plain text in the given colour.
+// Under a Pokémon in a list; its text is in Theme::plate_ink.
+void draw_plate(Painter& p, Rect r, bool selected, float depth = 0.3f);
+// Behind a Pokémon's large picture, and behind the text beside it (only where a style has that).
+void draw_picture_frame(Painter& p, Rect r, float depth = 0.72f);
+void draw_info_frame(Painter& p, Rect r, float depth = 0.72f);
+// Text straight on the bottom-screen ground, in the style's ink; `classic` is
+// for the code-drawn look. plain_ground_text: with Fusion Lab, `fusion_ink` and no shadow.
 void ground_text(Painter& p, float x, float y, const char* s, float scale, uint32_t classic, Align a = Align::Left,
                  float depth = 0.5f);
-// Top-screen menu backdrop: pale sheet in pixel styles, else a translucent shade.
-void draw_top_sheet(Painter& p, uint32_t classic_shade);
-// Pixel styles: the slate title bar along the top of a top-screen sheet.
+void plain_ground_text(Painter& p, float x, float y, const char* s, float scale, uint32_t fusion_ink, Align a = Align::Left,
+                       float depth = 0.5f);
+// Text on a draw_capsule() of colour `base`. Fusion Lab takes the shadow and the
+// ink as given, the others choose what can be read on theirs.
+void button_text(Painter& p, float x, float y, const char* s, float scale, uint32_t base, uint32_t fusion_shadow,
+                 Align a = Align::Center, float depth = 0.5f, uint32_t ink = 0xFFFFFFFFu);
+int button_text_y(Rect r);  // where one line of the 13 px font sits in a button
+// Top-screen menu backdrop, and the title bar along its top.
+void draw_top_sheet(Painter& p, uint32_t classic_shade, float depth = 0.7f);
+void draw_top_plain(Painter& p, float depth);  // without a pattern in Fusion Lab
 void draw_top_title(Painter& p, const char* title);
+
+// Battles. The HP box's plate; `alone` on its side it may have a pointer.
+void draw_hp_plate(Painter& p, Rect r, bool mine, bool alone, bool pointed, float depth);
+// The message box along the bottom of the top screen, and the ink for its text.
+struct Ink {
+  uint32_t text, shadow;
+  bool on_dark;
+};
+Ink draw_message(Painter& p, Rect r, bool battle, float depth);
+// "HP" and a bar w wide from x (the tag is 15 px to its left); Unova Sleek has a thin line.
+void draw_hp_bar(Painter& p, float x, float y, float w, int hp, int total, float depth);
+uint32_t hp_tone(int hp, int total);  // green, yellow or red
+void draw_type_tag(Painter& p, int x, int y, int w, const char* name, uint32_t colour, float depth);  // 13 high
+
+// Pieces of one mockup.
+void draw_cursor(Painter& p, int x, int y, float depth);  // Kanto Classic's, 6 x 10
+void draw_icon(Painter& p, px::Icon i, int x, int y, float depth = 0.45f);
+void draw_orb(Painter& p, int cx, int cy, uint32_t base, bool selected, float depth = 0.3f);
+void draw_slot(Painter& p, Rect r, int radius, uint32_t fill, uint32_t edge, float depth);
+void draw_party_ball(Painter& p, int x, int y, int state);  // px::party_ball
+void draw_fight_oval(Painter& p, Rect r, bool selected, float depth = 0.3f);
+// The hand-made capitals on a button of colour `base`, centred.
+void draw_label(Painter& p, float cx, float cy, const char* s, uint32_t base, bool big = false, float depth = 0.4f);
+
 // Colour a capsule button gets from its style.
 uint32_t button_colour(const Style& s);
 

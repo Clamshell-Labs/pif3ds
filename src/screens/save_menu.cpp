@@ -23,7 +23,7 @@ void draw_save_card(ui::Painter& p, const SaveSummary& s, ui::Rect r, bool frame
   if (framed || !th.pixel) ui::draw_panel(p, r);
   if (!th.pixel) p.outline(r.x, r.y, r.w, r.h, 1, th.edge, 0.55f);
   const float x = r.x + 12, v = r.x + r.w - 12;
-  p.text(x, r.y + 8, s.location, 0.55f, th.pixel ? 0x2898A0FFu : th.accent, Align::Left, 0.56f);
+  p.text(x, r.y + 8, s.location, 0.55f, th.pixel ? ui::theme().mark : th.accent, Align::Left, 0.56f);
   char buf[32];
   const struct {
     const char* label;

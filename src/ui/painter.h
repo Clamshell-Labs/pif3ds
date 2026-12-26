@@ -102,9 +102,11 @@ class Painter {
   // Text with the DS drop shadow: the shadow colour right, below and diagonally.
   void text_ds(float x, float y, const char* s, float scale, uint32_t rgba, uint32_t shadow, Align a = Align::Left,
                float depth = 0.5f) {
-    text(x + 1, y, s, scale, shadow, a, depth);
-    text(x, y + 1, s, scale, shadow, a, depth);
-    text(x + 1, y + 1, s, scale, shadow, a, depth);
+    if (shadow & 0xFF) {  // a clear one is none
+      text(x + 1, y, s, scale, shadow, a, depth);
+      text(x, y + 1, s, scale, shadow, a, depth);
+      text(x + 1, y + 1, s, scale, shadow, a, depth);
+    }
     text(x, y, s, scale, rgba, a, depth + 0.001f);
   }
 

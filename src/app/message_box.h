@@ -6,6 +6,7 @@
 
 #include "screens/choice.h"
 #include "ui/painter.h"
+#include "ui/ui.h"
 #include "world/text.h"
 #include "world/world.h"
 
@@ -44,6 +45,7 @@ class MessageBox {
   bool pixel() const;
 
   ui::Painter* painter_ = nullptr;
+  ui::Ink ink_{};  // of the box as drawn this frame
 
   C2D_TextBuf measure_buf_ = nullptr;
   C2D_TextBuf draw_buf_ = nullptr;

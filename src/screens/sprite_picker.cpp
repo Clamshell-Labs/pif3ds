@@ -81,7 +81,8 @@ ui::Result SpritePicker::update(ui::Ui& ui) {
 void SpritePicker::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
   ui::draw_top_sheet(p, 0x101420E0);
-  if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
+  if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});
+  ui::draw_info_frame(p, {206, 12, 190, 200});
   const int h = sprites_ ? sprites_->battler(body_, head_, picks_[shown_], shiny_) : -1;
   if (h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);
   char text[48];

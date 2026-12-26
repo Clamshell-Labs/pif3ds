@@ -164,8 +164,8 @@ ui::Result MartScreen::update(ui::Ui& ui) {
     else
       std::snprintf(line, sizeof line, "%s? How many would you like to sell?", name ? name : "That");
     if (th.pixel) {  // mock a10: the prompt and the quantity on cards
-      ui::draw_card(p, {8, 8, 304, 76}, false, 0xF8F8F8FFu, 0.2f);
-      ui::draw_card(p, {8, 90, 304, 108}, false, 0xF8F8F8FFu, 0.2f);
+      ui::draw_card(p, {8, 8, 304, 76}, false, ui::theme().panel, 0.2f);
+      ui::draw_card(p, {8, 90, 304, 108}, false, ui::theme().panel, 0.2f);
     }
     if (!prompt_ready_) {  // measuring text is slow on the console: once per panel
       prompt_n_ = ui::wrap_text(p, line, 0.5f, 296, &prompt_[0][0], 72, 3);
@@ -254,7 +254,7 @@ ui::Result MartScreen::update(ui::Ui& ui) {
       set_cursor(cursor_ + (up ? -1 : 1), ui);
     }
   }
-  if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+  if (th.pixel && n_ > 0) ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {
     const int c = scroll_ + k;
     const ui::Rect r = row_rect(k);
@@ -313,15 +313,15 @@ ui::Result MartScreen::update(ui::Ui& ui) {
 // Mock a10: title bar, the selected item on a card, the clerk's line below.
 void MartScreen::draw_top_pixel(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
-  constexpr uint32_t kSh = 0xD0D0C8FFu;
+  const uint32_t kSh = ui::theme().shadow;
   char money[24], line[48];
   money_text(gs_ ? gs_->money : 0, points_, money, sizeof money);
   std::snprintf(line, sizeof line, "%s", money);
   ui::draw_top_title(p, "Pok\xC3\xA9 Mart");
-  p.text_ds(394, 4, line, 0.5f, 0xFFFFFFFFu, 0x3A5668FFu, Align::Right, 0.8f);
-  ui::draw_card(p, {8, 28, 384, 112}, false, 0xF8F8F8FFu, 0.75f);
-  ui::draw_card(p, {8, 148, 384, 84}, false, 0xF8F8F8FFu, 0.75f);
-  p.text_ds(20, 158, "Clerk", 0.5f, 0x2898A0FFu, kSh, Align::Left, 0.8f);
+  p.text_ds(394, 4, line, 0.5f, ui::theme().title_ink, ui::theme().title_shadow, Align::Right, 0.8f);
+  ui::draw_card(p, {8, 28, 384, 112}, false, ui::theme().panel, 0.75f);
+  ui::draw_card(p, {8, 148, 384, 84}, false, ui::theme().panel, 0.75f);
+  p.text_ds(20, 158, "Clerk", 0.5f, ui::theme().mark, kSh, Align::Left, 0.8f);
   if (std::strcmp(speech_, speech_wrapped_) != 0) {
     std::snprintf(speech_wrapped_, sizeof speech_wrapped_, "%s", speech_);
     speech_n_ = ui::wrap_text(p, speech_, 0.5f, 356, &speech_wrap_[0][0], kWrapChars, 3);
@@ -342,7 +342,7 @@ void MartScreen::draw_top_pixel(ui::Painter& p) {
   }
   for (int i = 0; i < wrap_n_ && i < 4; ++i) p.text_ds(20, 58 + i * 16, wrap_[i], 0.5f, th.text, kSh, Align::Left, 0.8f);
   std::snprintf(line, sizeof line, "In bag: %d", gs_->item_quantity(item));
-  p.text_ds(20, 122, line, 0.45f, 0x2898A0FFu, kSh, Align::Left, 0.8f);
+  p.text_ds(20, 122, line, 0.45f, ui::theme().mark, kSh, Align::Left, 0.8f);
 }
 
 void MartScreen::draw_top(ui::Painter& p) {

@@ -285,7 +285,7 @@ ui::Result WearScreen::update(ui::Ui& ui) {
     else if (ask_ == Ask::Wear) std::snprintf(line, sizeof line, "%s is yours. Would you like to put it on right now?", it.name);
     else std::snprintf(line, sizeof line, "%s", it.name);
     const int h = option_n_ <= 2 ? 84 : 56;
-    ui::draw_card(p, {8, 24, 304, static_cast<int16_t>(h)}, false, 0xF8F8F8FFu, 0.2f);
+    ui::draw_card(p, {8, 24, 304, static_cast<int16_t>(h)}, false, ui::theme().panel, 0.2f);
     char lines[3][72];
     const int n = ui::wrap_text(p, line, 0.5f, 280, &lines[0][0], 72, h > 60 ? 3 : 2);
     for (int i = 0; i < n; ++i) p.text(160, 34 + 20.0f * static_cast<float>(i), lines[i], 0.5f, th.text, Align::Center, 0.5f);
@@ -334,7 +334,7 @@ ui::Result WearScreen::update(ui::Ui& ui) {
       set_cursor(to < 0 ? 0 : to >= n_ ? n_ - 1 : to, ui);
     }
   }
-  ui::draw_card(p, {4, 34, 312, 168}, false, 0xF8F8F8FFu, 0.4f);
+  ui::draw_card(p, {4, 34, 312, 168}, false, ui::theme().panel, 0.4f);
   if (n_ == 0) p.text(160, 100, "There is nothing here.", 0.5f, th.dim, Align::Center, 0.5f);
   for (int k = 0; k < kRows && scroll_ + k < n_; ++k) {
     const int c = scroll_ + k;
@@ -409,11 +409,11 @@ ui::Result WearScreen::update(ui::Ui& ui) {
 
 void WearScreen::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
-  p.rect(0, 0, 400, 240, 0xC8DCE0FFu, 0.7f);
-  ui::draw_card(p, {12, 32, 184, 192}, false, 0xF8F8F8FFu, 0.71f);
+  ui::draw_top_plain(p, 0.7f);
+  ui::draw_card(p, {12, 32, 184, 192}, false, ui::theme().panel, 0.71f);
   p.player_front(look_, 24, 48, 2, 0.74f);
-  ui::draw_card(p, {204, 32, 184, 128}, false, 0xF8F8F8FFu, 0.71f);
-  ui::draw_card(p, {204, 168, 184, 56}, false, 0xF8F8F8FFu, 0.71f);
+  ui::draw_card(p, {204, 32, 184, 128}, false, ui::theme().panel, 0.71f);
+  ui::draw_card(p, {204, 168, 184, 56}, false, ui::theme().panel, 0.71f);
   // Walking on the spot, turning now and then.
   static constexpr int kDirs[4] = {2, 4, 8, 6};
   p.player_walk(look_, frame_ / 10 % 4, kDirs[frame_ / 120 % 4], 296, 216, 0.74f);
@@ -425,7 +425,7 @@ void WearScreen::draw_top(ui::Painter& p) {
     wrapped_ = at;
     wrapped_n_ = ui::wrap_text(p, it.description, 0.42f, 168, &text_[0][0], sizeof text_[0], 6);
   }
-  p.text_ds(212, 40, it.name, 0.5f, th.text, 0xD0D0C8FFu, Align::Left, 0.75f);
+  p.text_ds(212, 40, it.name, 0.5f, th.text, ui::theme().shadow, Align::Left, 0.75f);
   for (int i = 0; i < wrapped_n_; ++i) p.text(212, 60 + 16.0f * static_cast<float>(i), text_[i], 0.42f, th.text, Align::Left, 0.75f);
 }
 

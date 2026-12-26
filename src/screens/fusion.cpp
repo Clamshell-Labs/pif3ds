@@ -478,7 +478,7 @@ ui::Result FusionScreen::update(ui::Ui& ui) {
       ui::ground_text(p, kW / 2, 6, text_, 0.5f, th.accent, Align::Center);
       for (int i = 0; i < gs_->party.count; ++i) {
         const ui::Rect r = rect_of(8 + (i & 1) * 156, 28 + (i >> 1) * 56, 148, 52);
-        const bool hit = ui.button(static_cast<ui::Id>(kPick0 + i), r, "");
+        const bool hit = ui.button(static_cast<ui::Id>(kPick0 + i), r, "", mon_card_style());
         draw_mon_card(p, *data_, gs_->party.mons[i], r, sprites_);
         if (hit) {
           reply(i);
@@ -539,8 +539,8 @@ void FusionScreen::draw_top(ui::Painter& p) {
     battler(0, 4, 0, 2.0f);
     battler(1, kTopW - 4 - 192, 0, 2.0f);
     if (req_ == Req::Preview && px) {
-      p.text_ds(100, 174, choices_[0], 0.55f, 0x404048FFu, 0xD0D0C8FFu, Align::Center, 0.82f);
-      p.text_ds(kTopW - 100, 174, choices_[1], 0.55f, 0x404048FFu, 0xD0D0C8FFu, Align::Center, 0.82f);
+      p.text_ds(100, 174, choices_[0], 0.55f, ui::theme().strong, ui::theme().shadow, Align::Center, 0.82f);
+      p.text_ds(kTopW - 100, 174, choices_[1], 0.55f, ui::theme().strong, ui::theme().shadow, Align::Center, 0.82f);
     } else if (req_ == Req::Preview) {
       p.text(100, 176, choices_[0], 0.55f, 0xFFFFFFFF, Align::Center, 0.82f);
       p.text(kTopW - 100, 176, choices_[1], 0.55f, 0xFFFFFFFF, Align::Center, 0.82f);

@@ -58,6 +58,14 @@ uint32_t to_rgba(u32 c) {
   return ((c & 0xFF) << 24) | (((c >> 8) & 0xFF) << 16) | (((c >> 16) & 0xFF) << 8) | (c >> 24);
 }
 
+// The windowskin's colours for a dark box: plain text turns white, the others lighter.
+uint32_t lit(uint32_t rgba) {
+  const uint32_t r = rgba >> 24, g = rgba >> 16 & 0xFF, b = rgba >> 8 & 0xFF;
+  if (r < 0x50 && g < 0x50 && b < 0x50) return 0xF8F8F8FFu;
+  const auto up = [](uint32_t v) { return v + (0xFF - v) * 9 / 20; };
+  return up(r) << 24 | up(g) << 16 | up(b) << 8 | 0xFF;
+}
+
 float measure(const char* s, int n, void* user) {
   char tmp[world::MessageState::kTextLen];
   strip(s, n, tmp, sizeof tmp);
@@ -187,7 +195,8 @@ void MessageBox::draw_line(const char* s, int n, float x, float y, uint32_t colo
     std::memcpy(seg, s + i, static_cast<size_t>(k));
     seg[k] = 0;
     if (pixel()) {
-      painter_->text_ds(x, y, seg, kScale, to_rgba(color), 0xD0D0C8FFu, ui::Align::Left, 0.9f);
+      painter_->text_ds(x, y, seg, kScale, ink_.on_dark ? lit(to_rgba(color)) : color == text_color('0') ? ink_.text : to_rgba(color), ink_.shadow,
+                         ui::Align::Left, 0.9f);
       x += painter_->text_width(seg, kScale);
       i = j;
       continue;
@@ -209,7 +218,7 @@ void MessageBox::draw(const world::World& w) {
   C2D_TextBufClear(draw_buf_);
   const bool px = pixel();
   if (px) {
-    ui::draw_card(*painter_, {kPxX, kPxY, kPxW, kPxH}, false, 0xF8F8F8FFu, 0.85f);
+    ink_ = ui::draw_message(*painter_, {kPxX, kPxY, kPxW, kPxH}, false, 0.85f);
   } else {
     C2D_DrawRectSolid(kBoxX - 2, kBoxY - 2, 0.85f, kBoxW + 4, kBoxH + 4, kBoxEdge);
     C2D_DrawRectSolid(kBoxX, kBoxY, 0.86f, kBoxW, kBoxH, kBoxBg);
@@ -219,8 +228,8 @@ void MessageBox::draw(const world::World& w) {
     const bool coins = m.purse == world::MessageState::Purse::Coins;
     std::snprintf(line, sizeof line, coins ? "%d Coins" : "$%d", static_cast<int>(coins ? w.state().coins : w.state().money));
     if (px) {
-      ui::draw_card(*painter_, {288, 4, 108, 26}, false, 0xF8F8F8FFu, 0.85f);
-      painter_->text_ds(388, 10, line, kScale, 0x404048FFu, 0xD0D0C8FFu, ui::Align::Right, 0.9f);
+      ui::draw_card(*painter_, {288, 4, 108, 26}, false, ui::theme().panel, 0.85f);
+      painter_->text_ds(388, 10, line, kScale, ui::theme().strong, ui::theme().shadow, ui::Align::Right, 0.9f);
     } else {
       C2D_DrawRectSolid(288, 4, 0.85f, 108, 26, kBoxBg);
       draw_line(line, static_cast<int>(std::strlen(line)), 296, 8, text_color('0'));
@@ -250,7 +259,7 @@ void MessageBox::draw(const world::World& w) {
   const bool last_page = page_ + kLinesPerPage >= line_count_;
   const bool blink = page_done && (!last_page || m.choice_count == 0) && (w.frame() / 20) % 2 == 0;
   if (blink && px)
-    painter_->text_ds(kPxX + kPxW - 16, kPxY + kPxH - 18, "\xE2\x96\xBC", kScale, 0xE04848FFu, 0xD0D0C8FFu,
+    painter_->text_ds(kPxX + kPxW - 16, kPxY + kPxH - 18, "\xE2\x96\xBC", kScale, 0xE04848FFu, ink_.shadow,
                       ui::Align::Left, 0.9f);
   else if (blink)
     C2D_DrawRectSolid(kBoxX + kBoxW - 16, kBoxY + kBoxH - 12, 0.9f, 8, 6, kCursor);
