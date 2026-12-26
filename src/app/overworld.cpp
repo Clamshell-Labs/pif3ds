@@ -445,7 +445,7 @@ void Overworld::after_screens() {
       return;
     }
     if (launch_.choice() == C::Continue) {
-          char path[96];
+      char path[96];
       int which = 0;
       const bool ok = world::save_slot_path(kSaveDir, slot_, path, sizeof path) &&
                       world::load_save_file(path, g_save_buf, sizeof g_save_buf, &state_, &loaded_spot_, &which) ==
@@ -499,6 +499,7 @@ void Overworld::after_screens() {
     }
     state_.new_game_plus = won;
     state_.mon_rng.state = static_cast<uint32_t>(svcGetSystemTick()) | 1u;
+    state_.trainer_id = state_.mon_rng.next();
     state_.modes.reseed(state_.mon_rng.next());
     state_.set_switch(world::kSwNewGamePlus, saves);
     character_.open(&state_, saves, won);
