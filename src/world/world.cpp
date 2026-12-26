@@ -383,6 +383,19 @@ bool World::player_can_pass(int x, int y, int d) const {
   return !event_blocks_player(cur, nx, ny);
 }
 
+namespace {
+// Packs of converter version 36 and older also mark the "OutdoorLight" of a
+// lamp post as a door. Those run in parallel or have one empty page.
+bool lamp_post(const EventTable& events, int e) {
+  const EventInfo info = events.event(e);
+  for (int i = 0; i < info.page_count; ++i)
+    if (events.page(info.first_page + i).trigger == kParallel) return true;
+  if (info.page_count != 1) return false;
+  const EventPage p = events.page(info.first_page);
+  return p.trigger == kActionButton && p.tile == 0xFFFF && !(p.flags & kPageNamedGraphic);
+}
+}  // namespace
+
 bool World::door_clip_y(int* out_px) const {
   // On a door event's tile (D-059) the door frame would hide the player
   // above the doorway, so the app clips the sprite at the tile's top edge.
@@ -406,7 +419,7 @@ bool World::door_clip_y(int* out_px) const {
     const MapSlot& s = slots_[si];
     for (int e = 0; e < s.events.count(); ++e) {
       const EventState& ev = s.ev[e];
-      if (ev.page < 0 || ev.erased || ev.x != lx || ev.y != ly || !(ev.flags & kPageDoor)) continue;
+      if (ev.page < 0 || ev.erased || ev.x != lx || ev.y != ly || !(ev.flags & kPageDoor) || lamp_post(s.events, e)) continue;
       *out_px = tiles[i][1] * kTilePx;
       return true;
     }

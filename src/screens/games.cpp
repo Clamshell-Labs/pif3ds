@@ -251,7 +251,7 @@ ui::Result VoltorbFlipScreen::update(ui::Ui& ui) {
   p.rect(0, 0, 320, 240, 0x28A068FF, 0.1f);  // the board's own green around it
   draw_board(p);
   if (msg_.active()) {
-    if (msg_.update(ui)) {
+    if (msg_.update(ui, true)) {
       if (then_[0]) {
         if (next_level_ < board_.level()) ui::play_named_sound("Voltorb Flip Level Dropped");
         msg_.show(then_);

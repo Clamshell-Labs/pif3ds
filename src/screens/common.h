@@ -12,6 +12,7 @@
 #include "ui/pixel.h"
 #include "ui/theme.h"
 #include "ui/ui.h"
+#include "ui/wrap.h"
 
 // Small pieces the M7 menus share: rects, HP colours, a Pokémon card and a
 // modal message ("Potion restored 20 HP", "Saved."). Header-only.
@@ -111,56 +112,58 @@ inline void draw_mon_card(ui::Painter& p, const mon::MonData& d, const mon::Poke
   }
 }
 
-// A message over the bottom screen; any tap, A or B closes it.
+// A message on the bottom screen, on a card with an OK button in the footer;
+// any tap, A or B closes it.
 class MessageOverlay {
  public:
-  void show(const char* text) { std::snprintf(text_, sizeof text_, "%s", text ? text : ""); }
+  static constexpr int kLines = 5, kLineChars = 96;
+
+  void show(const char* text) {
+    std::snprintf(text_, sizeof text_, "%s", text ? text : "");
+    line_n_ = 0;
+  }
   bool active() const { return text_[0] != 0; }
   const char* text() const { return text_; }
   void clear() { text_[0] = 0; }
-  // Draws it and eats input; returns true on the frame it closes.
-  bool update(ui::Ui& ui) {
+  static ui::Rect ok_rect() { return rect_of(216, 208, 96, 28); }
+
+  // Draws it and eats input; returns true on the frame it closes. `dim` is for
+  // a screen that leaves its own picture under the message.
+  bool update(ui::Ui& ui, bool dim = false) {
     if (!active()) return false;
     ui::Painter& p = ui.painter();
     const ui::Theme& th = ui::theme();
-    p.rect(0, 0, 320, 240, 0x000000A0, 0.85f);
-    p.rect(8, 64, 304, 112, th.panel_hi, 0.86f);
-    p.outline(8, 64, 304, 112, 2, th.accent, 0.87f);
-    // Two lines at most: split at the last space that fits.
-    const char* s = text_;
-    char line[96];
-    float y = 82;
-    for (int n = 0; *s && n < 3; ++n) {
-      int cut = 0, last_space = -1;
-      while (s[cut] && cut < 95) {
-        line[cut] = s[cut];
-        line[cut + 1] = 0;
-        if (s[cut] == ' ') last_space = cut;
-        if (p.text_width(line, 0.5f) > 288 && last_space > 0) {
-          cut = last_space;
-          break;
-        }
-        ++cut;
-      }
-      line[cut] = 0;
-      p.text(160, y, line, 0.5f, th.text, ui::Align::Center, 0.88f);
-      s += cut;
-      while (*s == ' ') ++s;
-      y += 22;
-    }
-    p.rect(110, 142, 100, 24, th.primary, 0.88f);
-    p.text(160, 146, "OK", 0.5f, th.text, ui::Align::Center, 0.89f);
+    if (dim) p.rect(0, 0, 320, 240, 0x000000A0, 0.85f);
+    const ui::Rect card = rect_of(8, 40, 304, 124), ok = ok_rect();
+    ui::draw_card(p, card, false, 0xF8F8F8FFu, 0.86f);
+    if (!line_n_) line_n_ = ui::wrap_text(p, text_, 0.5f, 288, lines_[0], kLineChars, kLines);
+    float y = card.y + (card.h - 22 * line_n_) / 2 + 3;
+    for (int i = 0; i < line_n_; ++i, y += 22) p.text(160, y, lines_[i], 0.5f, th.text, ui::Align::Center, 0.88f);
+    ui::draw_footer(p, {0, 204, 320, 36}, 0.86f);
+    ui::Style s;
+    s.primary = true;
+    const uint32_t green = th.pixel ? ui::button_colour(s) : th.primary;
+    ui::draw_capsule(p, ok, green, true, false, 0.88f);
+    const float ty = ok.y + (ok.h - 3) / 2 - 6;
+    p.text(ok.x + 8, ty + 1, "A", 0.4f, th.pixel ? 0xFFFFFFC0u : th.dim, ui::Align::Left, 0.89f);
+    if (th.pixel) p.text_ds(ok.x + ok.w / 2 + 4, ty, "OK", 0.5f, 0xFFFFFFFFu, ui::px::shade(green, .4), ui::Align::Center, 0.89f);
+    else p.text(ok.x + ok.w / 2 + 4, ty, "OK", 0.5f, th.text, ui::Align::Center, 0.89f);
     // Screens call this first and draw nothing else while it is up, so the
     // tap cannot reach a widget underneath.
     const ui::InputFrame& in = ui.input();
     const bool close = (in.touch.released && in.touch.tap) || in.act == ui::Act::Confirm || in.act == ui::Act::Cancel;
     ui.consume();
-    if (close) clear();
+    if (close) {
+      clear();
+      ui::play_ui_sound(ui::UiSound::Decision);
+    }
     return close;
   }
 
  private:
   char text_[160] = {};
+  char lines_[kLines][kLineChars] = {};
+  int line_n_ = 0;  // 0: not wrapped yet
 };
 
 // Fusion Lab list row (mocks a7/a10): rows sit on one card drawn by the

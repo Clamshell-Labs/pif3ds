@@ -115,7 +115,7 @@ module PIF
     private
 
     def door?(ev)
-      return true if RMXP.iv(ev, :name).to_s =~ /door/i
+      return true if RMXP.iv(ev, :name).to_s =~ /(?<!out)door/i # not "OutdoorLight"
       (RMXP.iv(ev, :pages) || []).any? { |pg| RMXP.iv(RMXP.iv(pg, :graphic), :character_name).to_s =~ /\Adoors?/i }
     end
 

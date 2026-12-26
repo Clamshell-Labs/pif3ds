@@ -51,6 +51,13 @@ std::string lower(std::string s) {
   return s;
 }
 
+// "Home door", but not "OutdoorLight".
+bool names_door(const std::string& name) {
+  for (size_t at = name.find("door"); at != std::string::npos; at = name.find("door", at + 1))
+    if (at < 3 || name.compare(at - 3, 3, "out") != 0) return true;
+  return false;
+}
+
 // RMXP tile ids to 16 px frames (TileSource).
 class TileSource {
  public:
@@ -380,7 +387,7 @@ bool MapExport::build(std::vector<Record>* out) {
     const std::string ev_name = to_s(*mm, mm->ivar(ev, "name"));
     evs.u16(to_i(mm->ivar(ev, "id"))).u16(to_i(mm->ivar(ev, "x"))).u16(to_i(mm->ivar(ev, "y")));
     evs.u16(page_count).u16(static_cast<int64_t>(pgs.items.size())).u16(sight(ev_name));
-    bool door = lower(ev_name).find("door") != std::string::npos;
+    bool door = names_door(lower(ev_name));
     for (int pi : pgs.items) {
       const std::string cn = lower(to_s(*mm, mm->ivar(mm->ivar(mm->at(pi), "graphic"), "character_name")));
       if (cn.rfind("door", 0) == 0) door = true;
