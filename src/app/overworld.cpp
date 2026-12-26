@@ -230,6 +230,7 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   links.bag = &pc_bag_scr_;
   links.items = &scripts_;
   pc_scr_.connect(links);
+  pc_menu_scr_.connect(&pc_scr_, &pc_bag_scr_, &party_scr_);
   bag_scr_.set_pc(&pc_scr_);
   bag_scr_.set_quest_log(&quest_scr_);
   hat_scr_.connect(&state_, &scripts_.wear());
@@ -1167,11 +1168,11 @@ void Overworld::update(uint32_t down, uint32_t held) {
     return;
   }
   if (world_.take_pc_request()) {
-    pc_scr_.open(&state_, &mons_, &battlers_);
+    pc_menu_scr_.open(&state_, &scripts_, &mons_, &battlers_, world_.own_pc());
     pc_for_world_ = true;
     swallow_input_ = true;
     painter_.clear_text();
-    stack_.push(&pc_scr_, ui_);
+    stack_.push(&pc_menu_scr_, ui_);
     return;
   }
   world::WildEncounter wild;

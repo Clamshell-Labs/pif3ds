@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/symbol.h"
 #include "core/crc32.h"
 #include "core/serial.h"
 #include "test.h"
@@ -34,6 +35,9 @@ void fill(GameState& gs) {
   ally.level = 33;
   gs.partner.party.add(ally);
   gs.set_registered(0xABCD, true);
+  gs.store_item(0x77, 12);
+  gs.box_papers[3] = 84;
+  gs.win_wallpaper(83);
   gs.follower_count = 1;
   gs.followers[0] = {431, 38, 0x77, 3, 0x1234, 16, 24, 8, 446, -1, 12};
   gs.add_item(0xABCD, 5);
@@ -190,6 +194,8 @@ PIF_TEST(save_round_trip_keeps_state) {
     g_b.each_place([&](int, const pif::mon::Pokemon& p) { hats += p.hat.id != 0; });
     PIF_EXPECT_EQ(hats, 1);
   }
+  PIF_EXPECT_EQ(g_b.stored_count == 2 && g_b.stored_quantity(0x77) == 12 && g_b.stored_quantity(pif::symbol_hash("POTION")) == 1, true);
+  PIF_EXPECT_EQ(g_b.wallpaper(3) == 83 && g_b.wallpaper(17) == 1 && g_b.has_wallpaper(83) && !g_b.has_wallpaper(82), true);
   PIF_EXPECT_EQ(g_b.is_registered(0xABCD) && g_b.registered_count == 1, true);
   PIF_EXPECT_EQ(g_b.follower_count == 1 && g_b.followers[0].map == 431 && g_b.followers[0].event == 38 && g_b.followers[0].x == -1 &&
                     g_b.followers[0].y == 12 && g_b.followers[0].dir == 8 && g_b.followers[0].picture == 0x1234,

@@ -13,6 +13,12 @@ class ListPanel {
 
   void reset() { cursor_ = scroll_ = 0; }
   int cursor() const { return cursor_; }
+  // Starts on row c of n, with it in the middle.
+  void set(int c, int n) {
+    cursor_ = c;
+    scroll_ = c > kRows / 2 ? c - kRows / 2 : 0;
+    clamp(n);
+  }
   // Keeps the cursor on a row after the list has changed.
   void clamp(int n) {
     if (cursor_ >= n) cursor_ = n > 0 ? n - 1 : 0;

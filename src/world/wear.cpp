@@ -168,6 +168,12 @@ const Picture* LookPainter::hat(uint32_t id) {
   return layer(symbol_hash(name), 0);
 }
 
+bool LookPainter::wallpaper(int n, Picture* out) {
+  char name[24];
+  std::snprintf(name, sizeof name, "wallpaper_%d", n);
+  return ok() && read(symbol_hash(name), 0, out);
+}
+
 bool LookPainter::compose(const Look& look, Action a, uint8_t* out) {
   static const char* const kNames[] = {"walk", "run", "bike", "surf", "dive", "trainer"};
   if (!ok()) return false;

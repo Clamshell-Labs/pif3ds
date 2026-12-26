@@ -4,6 +4,7 @@
 #include "mon/mon_data.h"
 #include "screens/choice.h"
 #include "screens/common.h"
+#include "screens/list_panel.h"
 #include "ui/screen.h"
 #include "world/game_state.h"
 #include "world/script.h"
@@ -28,7 +29,7 @@ class SummaryScreen;
 class StorageScreen : public ui::Screen {
  public:
   static constexpr int kCols = 6, kRows = 5, kCells = kCols * kRows, kPartyCells = 6;
-  enum : ui::Id { kPrevId = 1, kNextId, kBackId, kTitleId, kModeId, kCell0 = 20, kParty0 = 60, kBox0 = 100 };
+  enum : ui::Id { kPrevId = 1, kNextId, kBackId, kTitleId, kModeId, kCell0 = 20, kParty0 = 60, kBox0 = 100, kPickId = 150, kPaper0 };
   enum class Mode : uint8_t { Menu, Quick, Select };
 
   // The screens the PC opens. One that is missing takes its command away.
@@ -64,7 +65,7 @@ class StorageScreen : public ui::Screen {
   enum class Do : uint8_t {
     Nothing, Move, Summary, Fuse, Unfuse, Reverse, ReverseYes, Nickname, Store, Withdraw, Item, TakeItem, Release,
     ReleaseYes, GroupMove, GroupSort, GroupRelease, GroupReleaseSure, GroupReleaseYes, SortBy, SortUp, SortDown, Jump,
-    SelectAll, NameBox, Splicers, FuseNow, FuseSwap, FuseStop
+    SelectAll, NameBox, Wallpaper, Splicers, FuseNow, FuseSwap, FuseStop
   };
   enum class Boxes : uint8_t { No, Jump, Deposit };
   enum class Back : uint8_t { No, Summary, Nickname, BoxName, Fusion, Item };  // what next_ was opened for
@@ -86,6 +87,8 @@ class StorageScreen : public ui::Screen {
   bool push(ui::Screen* s, Back back);
   void returned();
   void update_boxes(ui::Ui& ui);
+  void open_papers(ui::Ui& ui);
+  void update_papers(ui::Ui& ui);
   void move_cursor(int dx, int dy);
   void draw_top_pixel(ui::Painter& p, const mon::Pokemon* m);
 
@@ -102,6 +105,11 @@ class StorageScreen : public ui::Screen {
   world::BoxLoc at_;        // the Pokémon the menu is about
   Boxes boxes_ = Boxes::No;
   int focused_box_ = -1;
+  bool papering_ = false;   // choosing the box's wallpaper
+  bool opening_papers_ = false;
+  ListPanel papers_;
+  uint8_t paper_[world::GameState::kWallpapers] = {};  // the ones to choose from
+  int paper_n_ = 0;
   uint32_t fuse_item_ = 0;  // the held Pokémon waits for its partner
   world::SortBy sort_ = world::SortBy::Number;
   // The question on screen and its answers.

@@ -544,12 +544,13 @@ class World : public ScriptHost, public SwitchSource {
   }
   void accept_game() { game_accepted_ = true; }  // a card was sold, something was dyed; before finish_game
   void finish_game();
-  // Bill's PC (pbPokeCenterPC): handed out once its "booted up" message closes.
+  // A PC (pbPokeCenterPC, or with own_pc() pbTrainerPC): handed out once its "booted up" message closes.
   bool take_pc_request() {
     if (!pc_pending_ || pc_taken_ || msg_.active) return false;
     pc_taken_ = true;
     return true;
   }
+  bool own_pc() const { return pc_own_; }
   void finish_pc();
   // PokemonSelection.choose(min, max, canCancel): the party picker, handed
   // out once the event asks for it. finish_selection gets the chosen party
@@ -834,6 +835,7 @@ class World : public ScriptHost, public SwitchSource {
   Quiz quiz_;
   SpriteFacts* sprite_facts_ = nullptr;
   int ch_var_ = -1;  // \\ch[variable, ...]: gets the choice
+  bool pc_own_ = false;
   bool pc_pending_ = false, pc_taken_ = false;
   Interpreter* pc_owner_ = nullptr;
   bool sel_pending_ = false, sel_taken_ = false;

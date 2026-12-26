@@ -51,7 +51,8 @@ module PIF
                   heal_me item_me title_bgm credits_bgm surf_bgm bicycle_bgm].freeze
 
     # Sounds the runtime plays by name (pbItemBall's and pbAddPokemon's MEs).
-    EXTRA = [[:me, "Item get"], [:me, "Key item get"], [:me, "Voltorb Flip Win"], [:me, "match_call"], [:me, "Pkmn get"],
+    EXTRA = [[:se, "PC open"], [:se, "PC access"], [:se, "PC close"], [:se, "BW_exp"], [:se, "Paralyze3"],
+             [:se, "GUI storage pick up"], [:me, "Item get"], [:me, "Key item get"], [:me, "Voltorb Flip Win"], [:me, "match_call"], [:me, "Pkmn get"],
              [:me, "rocketQuest"], [:me, "Register phone"], [:me, "Voltorb Flip Game Over"], [:me, "SlotsWin"],
              [:me, "SlotsBigWin"], [:se, "SlotsCoin"], [:se, "SlotsStop"], [:se, "Voltorb Flip Explosion"],
              [:se, "Voltorb Flip Level Dropped"], [:se, "Voltorb Flip Mark"], [:se, "Voltorb Flip Point"],

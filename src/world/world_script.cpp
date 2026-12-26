@@ -2199,12 +2199,13 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       }
       return true;
     }
-    case Native::PbPokeCenterPC: {
-      // "\PN booted up the PC.", then the storage screen (D-054: straight to
-      // Bill's PC; the "Which PC should be accessed?" list has nothing else
-      // this build offers). The script waits for finish_pc.
+    case Native::PbPokeCenterPC:
+    case Native::PbTrainerPC: {  // the one in the player's room
+      // "\PN booted up the PC.", then the PC's own screen (screens/pc.h). The
+      // script waits for finish_pc.
       if (pc_pending_) return true;
-      show_message("\\PN booted up the PC.", false);
+      show_message("\\se[PC open]\\PN booted up the PC.", false);
+      pc_own_ = id == Native::PbTrainerPC;
       msg_owner_ = nullptr;  // closing it opens the PC; finish_pc resumes the script
       pc_pending_ = true;
       pc_taken_ = false;
@@ -2273,9 +2274,6 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       game_owner_ = &in;
       in.await_message(Interpreter::Await::Fixed, 0);
       return false;
-    case Native::PbTrainerPC:
-      set_status("%s is not in this build yet", native_name(id));
-      return true;
     case Native::PbSetPokemonCenter:
       gs.center_map = current_map();
       gs.center_x = player_.x;

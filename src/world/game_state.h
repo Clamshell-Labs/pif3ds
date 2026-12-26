@@ -334,6 +334,34 @@ class GameState {
     return true;
   }
 
+  // $PokemonGlobal.pcItemStorage: the items kept in the player's own PC. It
+  // starts with a Potion.
+  struct StoredItem {
+    uint32_t item = 0;
+    uint16_t quantity = 0;
+  };
+  static constexpr int kStoredItems = 256;
+  StoredItem stored[kStoredItems] = {{symbol_hash("POTION"), 1}};
+  int stored_count = 1;
+  int stored_quantity(uint32_t item) const {
+    for (int i = 0; i < stored_count; ++i)
+      if (stored[i].item == item) return stored[i].quantity;
+    return 0;
+  }
+  // Adds or (n < 0) takes items there; false if that can't be.
+  bool store_item(uint32_t item, int n) {
+    int i = 0;
+    while (i < stored_count && stored[i].item != item) ++i;
+    const int q = (i < stored_count ? stored[i].quantity : 0) + n;
+    if (q < 0 || q > 999 || i >= kStoredItems) return false;
+    if (i == stored_count && q > 0) stored[stored_count++].item = item;
+    if (i < stored_count) stored[i].quantity = static_cast<uint16_t>(q);
+    if (q == 0 && i < stored_count) {
+      for (--stored_count; i < stored_count; ++i) stored[i] = stored[i + 1];
+    }
+    return true;
+  }
+
   // $PokemonBag.registeredItems: what the ready menu (SELECT) offers. The two
   // states of the Exp. All count as one.
   static constexpr int kRegistered = 32;
@@ -482,6 +510,21 @@ class GameState {
   static constexpr int kBoxSize = 30, kBoxes = 40;
   static constexpr int kBoxNameBytes = 24, kMaxBoxName = 20;
   mon::Pokemon pc[kBoxSize * kBoxes];
+  // Each box's wallpaper + 1 (0: as in a new game, one of the first sixteen in
+  // turn), and the special ones won in the Wallpaper Lottery, a bit each.
+  static constexpr int kWallpapers = 84, kBasicWallpapers = 16;
+  uint8_t box_papers[kBoxes] = {};
+  uint8_t papers_won[(kWallpapers + 7) / 8] = {};
+  int wallpaper(int box) const { return box_papers[box] ? box_papers[box] - 1 : box % kBasicWallpapers; }
+  bool has_wallpaper(int n) const { return n < kBasicWallpapers || papers_won[n / 8] >> (n % 8) & 1; }
+  void win_wallpaper(int n) { papers_won[n / 8] = static_cast<uint8_t>(papers_won[n / 8] | 1u << (n % 8)); }
+  // $Trainer.quest_points: one for every quest done (variable 98), and the
+  // lottery, which costs one each time, is all there is to spend them on.
+  int quest_points() const {
+    int n = variable(98);
+    for (int i = kBasicWallpapers; i < kWallpapers; ++i) n -= has_wallpaper(i);
+    return n > 0 ? n : 0;
+  }
   char box_names[kBoxes][kBoxNameBytes] = {};  // empty = "Box 1"...
   uint8_t current_box = 0;
   int pc_count() const {

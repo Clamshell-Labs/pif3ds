@@ -56,7 +56,7 @@ void BagScreen::open(world::GameState* gs, const world::ScriptData* items, const
   party_ = party;
   sprites_ = sprites;
   using_ = 0;
-  choosing_ = tossing_ = false;
+  choosing_ = depositing_ = tossing_ = false;
   quick_ = Quick::No;
   chosen_ = 0;
   msg_.clear();
@@ -164,7 +164,7 @@ BagScreen::Go BagScreen::use_selected() {
   next_ = nullptr;
   giving_ = false;
   if (choosing_) {
-    if (!can_give(item)) {
+    if (!depositing_ && !can_give(item)) {
       const char* name = items_ ? items_->item_name(item) : nullptr;
       char text[96];
       std::snprintf(text, sizeof text, "The %s can't be held.", name ? name : "item");
@@ -454,20 +454,7 @@ void BagScreen::update_quantity(ui::Ui& ui) {
   const int max = gs_->item_quantity(asked_item_);
   if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, 0xF8F8F8FFu, 0.2f);
   p.text(160, 54, "Toss out how many?", 0.5f, th.text, Align::Center, 0.5f);
-  const int d = ui.act(Act::Up) ? 1 : ui.act(Act::Down) ? -1 : ui.act(Act::Right) ? 10 : ui.act(Act::Left) ? -10 : 0;
-  if (d) {
-    ui.consume();
-    const int q = toss_n_ + d;
-    if (d == 1 || d == -1) toss_n_ = q > max ? 1 : q < 1 ? max : q;
-    else toss_n_ = q > max ? max : q < 1 ? 1 : q;
-  }
-  ui::Style step;
-  if (th.pixel) step.colour = 0x687880FFu;
-  if (ui.button(kMinusId, rect_of(40, 90, 56, 40), "-", step)) toss_n_ = toss_n_ > 1 ? toss_n_ - 1 : max;
-  if (ui.button(kPlusId, rect_of(224, 90, 56, 40), "+", step)) toss_n_ = toss_n_ < max ? toss_n_ + 1 : 1;
-  char q[16];
-  std::snprintf(q, sizeof q, "x%d", toss_n_);
-  p.text(160, 100, q, 0.8f, th.text, Align::Center, 0.5f);
+  choose_quantity(ui, kMinusId, kPlusId, max, &toss_n_);
   ui::draw_footer(p, {0, 204, 320, 36});
   ui::Style cancel, ok;
   cancel.glyph = "B";
@@ -838,7 +825,7 @@ ui::Result BagScreen::update(ui::Ui& ui) {
   ui::Style use;
   use.primary = true;
   use.disabled = n_ == 0;
-  if (ui.button(kUseId, choosing_ ? rect_of(216, 208, 96, 28) : at(six ? 5 : 4), choosing_ ? "Give" : "Use", use) && (go = use_selected()) != Go::Stay)
+  if (ui.button(kUseId, choosing_ ? rect_of(216, 208, 96, 28) : at(six ? 5 : 4), depositing_ ? "Deposit" : choosing_ ? "Give" : "Use", use) && (go = use_selected()) != Go::Stay)
       return go == Go::Push ? ui::Result::Push : ui::Result::Pop;
   return ui::Result::Stay;
 }

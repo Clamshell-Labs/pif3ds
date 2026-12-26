@@ -22,6 +22,8 @@ class LookLayer {
   // The trainer from the front, at a whole-number scale.
   bool portrait(const world::Look& look, float x, float y, int scale, float depth);
 
+  // See ui::Painter::wallpaper.
+  bool wallpaper(int n, bool whole, float x, float y, float depth);
   // See LookPainter::hat.
   const Picture* hat(uint32_t id) { return ready_ ? painter_.hat(id) : nullptr; }
 
@@ -34,6 +36,14 @@ class LookLayer {
     bool used = false, drawable = false;
     uint32_t last = 0;
   };
+  struct Wall {
+    C3D_Tex tex{};
+    int n = -1, w = 0, h = 0;
+    bool whole = false;
+    uint32_t last = 0;
+  };
+  Wall walls_[2];  // made when a PC is first opened
+
   const Slot* find(const world::Look& look, world::LookPainter::Action a) const;
   const Slot* get(const world::Look& look, world::LookPainter::Action a);
 

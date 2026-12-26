@@ -426,6 +426,21 @@ struct SaveCodec {
         }
     }
     {
+      Section s(w, "WALL");
+      w.u8(GameState::kBoxes);
+      for (uint8_t b : gs.box_papers) w.u8(b);
+      w.u8(static_cast<uint32_t>(sizeof gs.papers_won));
+      for (uint8_t b : gs.papers_won) w.u8(b);
+    }
+    {
+      Section s(w, "PCIT");
+      w.u16(static_cast<uint32_t>(gs.stored_count));
+      for (int i = 0; i < gs.stored_count; ++i) {
+        w.u32(gs.stored[i].item);
+        w.u16(gs.stored[i].quantity);
+      }
+    }
+    {
       // What the records above have no room for: how each Pokémon came to the
       // player, and its hat. After every section that holds one.
       Section s(w, "MEMO");
@@ -762,6 +777,21 @@ struct SaveCodec {
           char name[GameState::kBoxNameBytes] = {};
           r.str(name, sizeof name);
           if (box < GameState::kBoxes) std::memcpy(gs.box_names[box], name, sizeof name);
+        }
+      } else if (tag == fourcc("WALL")) {
+        for (int i = 0, n = static_cast<int>(r.u8()); i < n; ++i) {
+          const uint32_t paper = r.u8();
+          if (i < GameState::kBoxes && paper <= GameState::kWallpapers) gs.box_papers[i] = static_cast<uint8_t>(paper);
+        }
+        for (int i = 0, n = static_cast<int>(r.u8()); i < n; ++i) {
+          const uint32_t bits = r.u8();
+          if (i < static_cast<int>(sizeof gs.papers_won)) gs.papers_won[i] = static_cast<uint8_t>(bits);
+        }
+      } else if (tag == fourcc("PCIT")) {
+        gs.stored_count = 0;
+        for (int n = static_cast<int>(r.u16()); n > 0 && r.ok(); --n) {
+          const uint32_t item = r.u32();
+          gs.store_item(item, static_cast<int>(r.u16()));
         }
       } else if (tag == fourcc("MEMO")) {
         for (int n = static_cast<int>(r.u16()); n > 0 && r.ok(); --n) {

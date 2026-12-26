@@ -39,6 +39,8 @@ class BagScreen : public ui::Screen {
   void set_pc(StorageScreen* pc) { pc_ = pc; }
   // After open(): only picks an item for a Pokémon to hold (from the PC).
   void choose_to_give();
+  // After open(): only picks an item to put in the player's PC.
+  void choose_to_deposit() { choosing_ = depositing_ = true; }
   uint32_t chosen_item() const { return chosen_; }  // 0 = none
 
   // After open(): only uses the item, as the ready menu does. The screen
@@ -102,7 +104,8 @@ class BagScreen : public ui::Screen {
   FusionScreen* fusion_ = nullptr;
   StorageScreen* pc_ = nullptr;
   QuestLogScreen* quests_ = nullptr;
-  bool choosing_ = false;    // choose_to_give()
+  bool choosing_ = false;    // choose_to_give(), choose_to_deposit()
+  bool depositing_ = false;  // the latter
   enum class Quick : uint8_t { No, Start, Running };
   Quick quick_ = Quick::No;  // use_item()
   uint32_t chosen_ = 0;

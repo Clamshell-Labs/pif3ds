@@ -15,7 +15,7 @@ struct BoxLoc {
 
 // "Sort selected Pokémon how?" (sortable_criteria). The port keeps no catch
 // date, so upstream's "By date caught" is missing.
-enum class SortBy : uint8_t { Number, Head, Body, Species, Name, BaseStats, Level, Type, Reverse, Shuffle, kCount };
+enum class SortBy : uint8_t { Number, Head, Body, Species, Name, BaseStats, Level, Type, Date, Reverse, Shuffle, kCount };
 
 class PokemonStorage {
  public:

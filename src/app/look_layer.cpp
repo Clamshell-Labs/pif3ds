@@ -5,6 +5,7 @@
 
 #include "core/swizzle.h"
 #include "gfx/sprites.h"
+#include "ui/painter.h"
 
 namespace pif::app {
 
@@ -13,6 +14,8 @@ using Action = world::LookPainter::Action;
 
 LookLayer::~LookLayer() {
   if (ready_) C3D_TexDelete(&tex_);
+  for (Wall& w : walls_)
+    if (w.tex.data) C3D_TexDelete(&w.tex);
 }
 
 bool LookLayer::init(const char* path, const world::WearData* wear, Arena& arena) {
@@ -77,6 +80,54 @@ bool LookLayer::draw(const Look& look, Action a, int pattern, int dir, float foo
   const world::SheetInfo sheet = {static_cast<uint16_t>(i % kAcross * kCell), static_cast<uint16_t>(i / kAcross * kCell),
                                   world::LookPainter::kFrame, world::LookPainter::kFrame};
   gfx::draw_frame(&tex_, sheet, pattern, dir, foot_x, foot_y, bush_px, opacity, clip_top_px, depth);
+  return true;
+}
+
+// The boxes here are larger than the game's, and pictures keep their size, so
+// the wallpaper goes on past its frame as in a mirror.
+bool LookLayer::wallpaper(int n, bool whole, float x, float y, float depth) {
+  constexpr int kSize = 256, kLeft = 6, kTop = 32, kRight = 6, kBottom = 6;  // the frame around the picture
+  if (!ready_) return false;
+  Wall* w = nullptr;
+  for (Wall& o : walls_)
+    if (o.n == n && o.whole == whole) w = &o;
+  if (!w) {
+    w = walls_[0].last <= walls_[1].last ? &walls_[0] : &walls_[1];
+    if (w->last + 2 > clock_) return false;  // the GPU may still draw it
+    if (!w->tex.data) {
+      if (!C3D_TexInit(&w->tex, kSize, kSize, GPU_RGBA8)) return false;
+      C3D_TexSetFilter(&w->tex, GPU_NEAREST, GPU_NEAREST);
+    }
+    w->n = n;
+    w->whole = whole;
+    w->w = w->h = 0;
+    Picture pic;
+    if (painter_.wallpaper(n, &pic) && pic.w <= kSize && pic.h <= kSize && pic.w > kLeft + kRight && pic.h > kTop + kBottom) {
+      w->w = whole ? pic.w : ui::Painter::kWallW;
+      w->h = whole ? pic.h : ui::Painter::kWallH;
+      const int iw = pic.w - kLeft - kRight, ih = pic.h - kTop - kBottom;
+      const auto mirrored = [](int at, int size) {
+        at = ((at % (2 * size)) + 2 * size) % (2 * size);
+        return at < size ? at : 2 * size - 1 - at;
+      };
+      auto* out = static_cast<uint32_t*>(w->tex.data);
+      for (int py = 0; py < w->h; ++py)
+        for (int px = 0; px < w->w; ++px) {
+          const int sx = whole ? px : kLeft + mirrored(px - (w->w - iw) / 2, iw);
+          const int sy = whole ? py : kTop + mirrored(py - (w->h - ih) / 2, ih);
+          const uint8_t* c = pic.rgba.get() + (sy * pic.w + sx) * 4;
+          out[morton_offset(static_cast<uint32_t>(px), static_cast<uint32_t>(py), kSize)] =
+              static_cast<uint32_t>(c[0]) << 24 | c[1] << 16 | c[2] << 8 | c[3];
+        }
+      C3D_TexFlush(&w->tex);
+    }
+  }
+  w->last = clock_;
+  if (!w->w) return false;
+  constexpr float kT = kSize;
+  const Tex3DS_SubTexture sub = {static_cast<u16>(w->w), static_cast<u16>(w->h), 0.0f, 1.0f, static_cast<float>(w->w) / kT,
+                                 1.0f - static_cast<float>(w->h) / kT};
+  C2D_DrawImageAt(C2D_Image{&w->tex, &sub}, std::floor(x), std::floor(y), depth, nullptr, 1.0f, 1.0f);
   return true;
 }
 

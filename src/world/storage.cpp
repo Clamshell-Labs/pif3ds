@@ -248,6 +248,7 @@ void PokemonStorage::sort(const mon::MonData& data, int box, uint32_t cells, Sor
         for (uint8_t b : sp.base) k.number += b;
         break;
       case SortBy::Level: k.number = p->level; break;
+      case SortBy::Date: k.number = p->memo.received; break;
       case SortBy::Type:
         std::snprintf(k.text, sizeof k.text, "%s %s", data.type_name(sp.type1), data.type_name(sp.type2));
         break;
