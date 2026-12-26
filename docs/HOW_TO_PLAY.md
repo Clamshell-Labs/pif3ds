@@ -9,7 +9,7 @@ Options and Credits. There are three save slots for separate playthroughs (`game
 Save slots lists them, continues or starts any of them, and deletes one after asking. Credits
 rolls the game's own credits (from your game files) and then this port's. New Game opens the
 character screen (name and gender, D-073); names are typed on the on-screen keyboard (tap keys, or
-D-pad + A; B deletes, START is OK). After Confirm comes the difficulty (Easy, Normal or Hard, D-121), and the player wakes up in the bedroom in pajamas, as the game's intro leaves you (D-051). Controls
+D-pad + A; B deletes, START is OK). After Confirm comes the game mode (Classic, Remix, Expert or Randomized with its settings; Legendary once you have won the League in a save; D-124), the starters' region if you have another save, and the difficulty (Easy, Normal or Hard, D-121), and the player wakes up in the bedroom in pajamas, as the game's intro leaves you (D-051). Controls
 while walking: D-pad walks (tap to turn), hold B to run, A talks to the event you face and
 advances messages (B also advances; D-pad and A pick choices), and START opens the menu. Events run their real command
 lists: Mom's intro and the wardrobe, the rival's nickname prompt (keyboard), Oak's walk to the

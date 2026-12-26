@@ -860,3 +860,31 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **Autosave** happens after healing at a Pokémon Center, after trainer battles or every x steps, and is off by default. It waits until the player could have opened the menu, so never inside an event; steps count from the last save.
 - **Not here:** the "Battle type" option (all battles 2v2 or 3v3), and Remix, Expert, Randomized, Legendary and New Game+.
 - **Packs:** nothing new; `kConverterVersion` stays 36.
+
+## D-122 Remix and Expert Mode
+- **What the game does (6.9.5):** Remix Mode (switch 974) reads `trainers_remix.dat` and `encounters_remix.dat`, Expert Mode (772) `trainers_expert.dat`. Nothing else changes. A map without Remix encounters keeps its usual ones.
+- **Packs:** the records `TRNM`, `TRNX` and `ENCM` beside `TRNR` and `ENCT`, about 250 KB. The mode's Pokémon may name an ability, IVs, EVs and happiness, so they take 40 bytes instead of 20. Packs from before play as Classic. `kConverterVersion` is 37.
+- **Trainers that a mode's table lacks** keep their Classic team. The PC game asks for a new trainer there.
+- **Checked** against the game's own Ruby: every party of both tables and the walks of `make encounter-golden` with Remix on.
+- **Gym types:** Remix leaders have other types than Classic ones (Brock is Steel). The game has a list for them, `GYM_TYPES_MODERN`, but picks it before the switch is on; here Remix Mode uses it, so signs and dialogue name the right type.
+- **League rematch ranks** exist in Classic only, as in the game: also in Randomized Mode as long as trainers and gym types aren't randomized.
+
+## D-123 The randomizer keeps seeds, not results
+- **What the game does:** it shuffles the Pokédex, 4,000 trainer Pokémon, items and TMs once, which takes minutes on a PC, and keeps the results in the save.
+- **Decision:** the save keeps five seeds (section `MODE`: wild, trainers, gym types, items, TMs). `world::Randomizer` works out what something turns into when it is asked, always the same for the same seed. "Reshuffle" is a new seed, so it takes no time.
+- **The rules are the game's:** `getNewSpecies` (a stat total within the range, which widens when nothing fits), fuse everything, custom sprites only, legendaries only into legendaries unless allowed, egg groups for trainers, single-type gyms, the Champion's fully evolved team, items and TMs shuffled one to one, no key items, no free or Rare Candy shop stock. The dice differ, so a seed means nothing on the PC.
+- **The settings are the game's own switches and variables**, so its events (the Help Man's reshuffle menus, gym signs) work on them. Because nothing is stored, a changed setting counts at once instead of after the next reshuffle.
+- **Left out:** the References filter (needs a file list the packs don't have), "Single species" and the custom starter picker. Trainers always keep to their egg group, as `pbShuffleTrainers` does whatever the menu says.
+- **"Custom sprites only"** looks fusions up in `mons.pak`: a few reads for each Pokémon, only while a team is made.
+
+## D-124 Choosing the mode in New Game
+- After "Is this information correct?" New Game asks for the mode, with the game's own descriptions on the top screen: Classic, Remix, Expert, Randomized, and Legendary once a save has won the League. Expert Mode sits in "Experimental options" on the PC; the game's mode menu already has its text.
+- Randomized Mode opens its settings (`screens/randomizer`, also the Help Man's "Randomizer settings"): four pages of rows like Options.
+- With another save there is a question about the starters' region, as in the intro. Not with random or legendary starters.
+- The mode can't be changed later. The slot card and the Hall of Fame name it.
+
+## D-125 Legendary Mode and New Game+
+- **Legendary Mode:** every trainer Pokémon has a legendary half (in gyms the half with the gym's type stays), the starters are fused with legendaries, and the PC holds an egg of each of the 37 legendaries, which hatch in half the steps.
+- **New Game+** appears on the launch screen once a save won the League or beat Mt. Silver. As in the game, the new save gets that save's Pokémon (party and PC, at level 5 and the first stage of their line, with new moves) in the PC, and its clothes and hats. The Bag doesn't come along; the old save stays as it is, because New Game+ needs a free slot.
+- Pokémon in the Day Care and with Cerulean's officer come along too; the PC game leaves them behind.
+- Every new game now gets its own Trainer ID and dice. Before, all had the same ID, and the first Pokémon the same IVs.
