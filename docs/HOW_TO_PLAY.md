@@ -30,6 +30,12 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
 - **More items:** the **Poké Radar** (charged by walking) shakes patches of grass where rarer
   Pokémon wait. **DNA Reversers** swap a fusion's head and body. **Ability Capsules** change the
   ability, **Incubators** make an egg ready to hatch, **Sacred Ash** revives the whole party (D-103).
+- **SELECT:** items that do something on the map have **Register** in the Bag. SELECT then opens a list of them, with the
+  party's field moves such as Fly (D-128).
+- **Company:** some characters walk behind you for a while. Press A at them to talk. With them you can't cycle, fly or
+  dig (D-127).
+- **Pokémon hats:** once you have unlocked them, **Hat** in the party and on the summary puts one of your own hats on a
+  Pokémon. Move it with the D-pad or the pen, L mirrors it, R turns it over (D-129).
 - **Fusion sprites:** **Choose its sprite**, under "Fuse them?", picks one of the fusion's drawings (D-101).
 - **Fly, Teleport, Dig and Flash:** tap a Pokémon that knows one and its button appears. Fly and Teleport
   need a badge and open sky. They open the town map with the towns you have been to: the D-pad goes from one to the
@@ -44,12 +50,13 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
 - **Surf:** face the water and press A. **Strength:** press A at a boulder, then push it with A.
   **Fishing:** use a rod facing the water and press A at "Oh! A bite!".
 - **Save:** the save card and Save; the file is written atomically with a backup (D-047).
-- **Poké Mart:** Buy / Sell tabs, tap an item for the quantity panel (D-053). **PC:** stand on
-  the Pokémon Center PC and press A, or use the **Box Link** from the Bag. There are 40 boxes;
+- **Poké Mart:** Buy / Sell tabs, tap an item for the quantity panel (D-053). **PC:** face
+  the Pokémon Center PC and press A for the boxes, your own item storage and the Wallpaper Lottery (with the Quest
+  Journal), or use the **Box Link** from the Bag for the boxes (D-131). There are 40 boxes;
   L/R, the arrows or a swipe change box. Tap a Pokémon for its menu: move, summary, fuse or unfuse,
   nickname, store or withdraw, item, release. **Y** changes what a tap does: open the menu, pick up
   at once, or mark two corners of a group to move or release together. Tap the box's name (or **X**)
-  to jump to a box, sort, select everything or rename the box (D-103). **Gym battles:** tap the Pokémon to use, then Confirm (D-056).
+  to jump to a box, sort, select everything, rename the box or change its wallpaper (D-103). **Gym battles:** tap the Pokémon to use, then Confirm (D-056).
 - **START menu (M9):** Pokédex, Pokémon, Bag, Map, Save, Options, Quit game and Close (Pokédex and Map once you have them); the top screen shows a
   trainer card with play time and how long ago you last saved. **Quit game** asks "Save before
   quitting?" (Save and quit / Quit without saving / Back) and shows the last save time (D-057).
@@ -61,7 +68,7 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
   bottom screen, applied live), Text speed (Normal / Fast / Instant), Music volume and Sound
   volume (0-100%, applied live), Default movement (B runs, or
   Running: B walks), Battle effects (off skips what moves look like, for faster battles) and Debug tools. Saved to `sdmc:/3ds/pif3ds/options.dat`, separate from the save.
-  Debug tools turns on the header bar, fps line, L/R map jump, SELECT blocked-tile tint,
+  Debug tools turns on the header bar, fps line, L/R map jump, SELECT+B blocked-tile tint,
   SELECT+Y random Pokémon and SELECT+X boy/girl sprite.
 - **Options while playing** has two more pages (tabs, or L/R), saved with your game (D-121). **Challenge:** Difficulty,
   Level caps (no EXP at the cap), Battle style (Switch asks "Will you switch your Pokémon?" before a trainer's next one; Set
@@ -69,7 +76,7 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
   Center, after trainer battles, or every 100 to 2,000 steps.
 - **Easy** gives the whole party EXP, and poison doesn't hurt while walking. **Hard** raises trainers' levels by a tenth and
   makes them play their best.
-- **Summary:** Info / Stats / Moves / Fusion tabs; L/R, the arrows or a vertical swipe change
+- **Summary:** Info / Memo / Stats / Moves / Fusion tabs; L/R, the arrows or a vertical swipe change
   Pokémon; B closes. The battler is shown at 2x on the top screen. **Sprite** appears when artists
   drew the Pokémon more than once: it shows every version, six to a page (L/R turns), with the
   artist's name on the top screen. Tap one to use it for this Pokémon from then on (D-101).

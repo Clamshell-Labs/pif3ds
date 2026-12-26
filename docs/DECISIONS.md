@@ -860,3 +860,39 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **Autosave** happens after healing at a Pokémon Center, after trainer battles or every x steps, and is off by default. It waits until the player could have opened the menu, so never inside an event; steps count from the last save.
 - **Not here:** the "Battle type" option (all battles 2v2 or 3v3), and Remix, Expert, Randomized, Legendary and New Game+.
 - **Packs:** nothing new; `kConverterVersion` stays 36.
+
+## D-127 People and Pokémon who walk with the player
+- **Who:** the companions of the story, as in the game: Erika, Blue, the Rocket grunts, Eevee, Elekid and the others that `pbAddDependency2` names. Pokémon of the party don't follow; the game has no such thing.
+- **How they walk** (`world/world_followers.cpp`): one step behind the player, jumping ledges after them. After a door they stand on the player's tile and step out of it, as in the game. A on one runs their common event.
+- **What isn't possible with company,** with the game's own message: the bike, the Escape Rope, Dig, Fly and Teleport. There is no Surf prompt.
+- **Saved** in the section `FOLW`. **Packs:** the record `FLWR` and the companions' sheets in `PICT`.
+
+## D-128 Registered items and the ready menu
+- **Registering:** items that do something on the map get a sixth button in the Bag, Register or Deselect. A small "SEL" marks them in the list.
+- **SELECT** opens the ready menu, as the game's own key does: the party's field moves, then the registered items that are in the Bag, both by name. It opens with one entry too, as in the game. With nothing to show, a message says how to register.
+- **Using one** goes through the party screen or the Bag, so every rule and message is the same as there, and the screen closes afterwards.
+- With Debug tools on, SELECT counts when it is let go without another button, and the blocked-tile tint moved to SELECT+B.
+- **Saved** in the section `REGI`.
+
+## D-129 Pokémon hats
+- **When:** once the event on map 357 has turned on switch 770, for every Pokémon but eggs and triple fusions. Hat is a button in the party and on the summary.
+- **The screen** (`screens/hat`): choose one of the player's own hats, then move it. L mirrors it, R turns it over (which moves it, as in the game), X puts it back. Besides the D-pad, the pen can drag it. The hat's picture is 80 pixels and the sprite 96, so both stay at 1x and a step is 2 pixels: exactly half of the game's.
+- **Where it shows:** wherever the whole picture is shown, battles included. Small icons go without, as in the game.
+- **Different on purpose:** leaving the screen keeps the hat as it was; the game takes it off and still says that one was put on.
+- **Cost:** no new textures. The battler cache draws the hat into the Pokémon's own.
+
+## D-130 The Trainer Memo
+- **Summary tab "Memo":** nature, the day and place the player got it, how (met, egg, traded, a fateful encounter), when and where it hatched, and its characteristic. In the party, an egg tells where it came from.
+- **The date** is the console's clock without the hours added by sleeping, as `Time.now` is.
+- Pokémon from older saves have no date, and those caught in the wild say "Faraway place", because the app didn't keep either. Everything caught from now on has both. Keeping the place also gives the small friendship bonus for levelling up where a Pokémon was caught.
+- **The PC's group sort** has "Date caught" now that there is one.
+- **Saved** with the hats in one section, `MEMO`, by the Pokémon's place, so the Pokémon records didn't change.
+
+## D-131 The PC: item storage and wallpapers
+- **A Pokémon Center's PC** asks "Which PC should be accessed?": Pokémon Storage, the player's PC, the Wallpaper Lottery (with a quest journal) and Log Off. The PC in the player's room is only their own. The Box Link still opens the boxes at once.
+- **The player's PC:** withdraw, deposit and toss items. It starts with one Potion. The mailbox is always empty: no item in the Kanto game is mail.
+- **Wallpapers:** the box's menu has "Wallpaper": sixteen from the start, 68 from the lottery, one Quest Point each. Points are the quests done less the wallpapers won, so nothing extra is saved.
+- **How they fit:** the game's box is 162 x 148 at 1x, ours is larger, and pictures are never stretched. So the picture sits in the middle at 1x and goes on past its edges as in a mirror. The list shows the whole picture with its header.
+- **The Porygon** that gets into the PC now and then is there: one time in 200, instead of on every 200th step.
+- **Packs:** the wallpapers are in `wear.pak` as `wallpaper_<n>`. **Saved** in `PCIT` and `WALL`. **Memory:** two 256 x 256 textures (512 KB), made when a box is first opened.
+- `kConverterVersion` is 37.

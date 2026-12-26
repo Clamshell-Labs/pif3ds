@@ -1474,7 +1474,7 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
         const int row = w.dir / 2 - 1;  // down, left, right, up
         pictures_.draw_part(f.picture, static_cast<float>(w.px() - cam_x + T / 2 - f.frame_w / 2),
                             static_cast<float>(w.py() - cam_y + T + w.jump_offset_px() - f.frame_h), w.pattern * f.frame_w,
-                            row * f.frame_h, f.frame_w, f.frame_h, 0);
+                            row * f.frame_h, f.frame_w, f.frame_h, 0.5f);
         break;
       }
       default: {
