@@ -353,6 +353,8 @@ void PcScreen::update_quantity(ui::Ui& ui) {
 }
 
 void PcScreen::draw_top(ui::Painter& p) {
+  // The menus leave the player at the PC in view, as in the game.
+  if (!item_ && (step_ == Step::Pcs || step_ == Step::Own || step_ == Step::Items || step_ == Step::Over)) return;
   const ui::Theme& th = ui::theme();
   ui::draw_top_sheet(p, 0x101420E0);
   char title[64];
