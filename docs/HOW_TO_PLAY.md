@@ -64,8 +64,8 @@ X to give the dock the D-pad (A opens, B returns to walking). Y opens the party 
   by name or number. A (or a second tap) opens the page with the entry and its author: L/R, Up/Down or a
   sideways swipe goes to the next one, **Sprites** (X) shows its other drawings, each with its own entries,
   and Y shows the next entry when there are more. A species' first catch opens its page too (D-104).
-- **Options:** UI style (Infinite Fusion, Kanto, Johto, Hoenn, Sinnoh colour schemes for the
-  bottom screen, applied live), Text speed (Normal / Fast / Instant), Music volume and Sound
+- **Options:** UI style (Fusion Lab, Johto Touch, Kanto Classic or Unova Sleek: the look of every menu
+  and battle, applied live), Text speed (Normal / Fast / Instant), Music volume and Sound
   volume (0-100%, applied live), Default movement (B runs, or
   Running: B walks), Battle effects (off skips what moves look like, for faster battles) and Debug tools. Saved to `sdmc:/3ds/pif3ds/options.dat`, separate from the save.
   Debug tools turns on the header bar, fps line, L/R map jump, SELECT+B blocked-tile tint,

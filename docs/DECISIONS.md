@@ -925,3 +925,12 @@ Routes 24 and 25 to Bill: 69 maps, 193 species.
 - **The Porygon** that gets into the PC now and then is there: one time in 200, instead of on every 200th step.
 - **Packs:** the wallpapers are in `wear.pak` as `wallpaper_<n>`. **Saved** in `PCIT` and `WALL`. **Memory:** two 256 x 256 textures (512 KB), made when a box is first opened.
 - `kConverterVersion` is 37.
+
+## D-132 Johto Touch, Kanto Classic and Unova Sleek
+- **UI style** in Options now holds all four approved designs. Fusion Lab stays the default. The choice is in `options.dat` (style 0 to 3, still version 5), so it applies to the title screen and every save, and older files read the same.
+- **How they are drawn:** like Fusion Lab (D-062): `ui::px` makes each piece on the console at 1x from the design kit's rules (`src/ui/pixel_styles.cpp`), and `tests/test_pixel.cpp` compares the pieces with the kit's own output by checksum. No new packs, so no new conversion: `kConverterVersion` stays 37.
+- **What a style changes:** colours and pieces everywhere, and the layout where the design has its own. Johto Touch: round Start menu buttons and a large FIGHT button. Kanto Classic: a list Start menu with a help window, four plain battle commands, and the party with its first member large on the left. Unova Sleek: a dark 3 x 3 Start menu, the oval FIGHT button, and move details under the moves.
+- **What stays the same:** every button does the same with the same keys, and no screen has more or fewer choices than in Fusion Lab.
+- **Memory:** pieces share the 48-slot cache. Changing the style drops the old style's pieces, so two styles are never in memory together.
+- **Tests:** every menu and a battle run in all four styles; the layout check fails on a button outside the screen, overlapping another or out of the D-pad's reach.
+- Messages in battle now have the small "Tap to continue" hint of the other screens, not one button as large as the screen. A long ability description on the summary starts further left, to stay inside its frame.

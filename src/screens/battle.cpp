@@ -290,7 +290,7 @@ ui::Result BattleScreen::answer(ui::Ui& ui) {
     case Req::Message: {
       // Tap anywhere (or A / B) continues; the message closes by itself after
       // a moment like upstream's battle messages.
-      const bool tap = ui.button(kContinueId, R(0, 0, kW, kH), "\xE2\x96\xBC  Tap to continue");
+      const bool tap = tap_to_continue(ui, kContinueId, kW, kH);
       if (tap || ui.act(Act::Cancel) || frame_ >= kMessageFrames) {
         ui.consume();
         s_->reply(0);

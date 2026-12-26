@@ -2,6 +2,7 @@
 #include "screens/common.h"
 #include "screens/memo.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -149,7 +150,10 @@ void SummaryScreen::draw_info(ui::Ui& ui) {
   y += 20;
   label_value(p, y, "Ability", data_->ability_name(m.ability));
   y += 18;
-  p.text(110, y, data_->ability_description(m.ability), 0.38f, ui::theme().dim);
+  // A long description starts further left, so that it stays inside the frame.
+  const char* about = data_->ability_description(m.ability);
+  const float width = p.text_width(about, 0.38f);
+  p.text(std::max(12.0f, std::min(110.0f, 306.0f - width)), y, about, 0.38f, ui::theme().dim);
   y += 22;
   // EXP to the next level and the bar.
   const uint32_t lo = data_->min_exp(species_.growth, m.level);
