@@ -258,6 +258,11 @@ struct SaveCodec {
       w.u8(static_cast<uint32_t>(gs.partner.party.count));
       for (int i = 0; i < gs.partner.party.count; ++i) write_pokemon(w, gs.partner.party.mons[i]);
     }
+    if (gs.registered_count > 0) {
+      Section s(w, "REGI");
+      w.u8(static_cast<uint32_t>(gs.registered_count));
+      for (int i = 0; i < gs.registered_count; ++i) w.u32(gs.registered[i]);
+    }
     if (gs.follower_count > 0) {
       Section s(w, "FOLW");
       w.u8(static_cast<uint32_t>(gs.follower_count));
@@ -559,6 +564,9 @@ struct SaveCodec {
           read_pokemon(r, &p);
           gs.partner.party.add(p);
         }
+      } else if (tag == fourcc("REGI")) {
+        for (int n = static_cast<int>(r.u8()); n > 0 && r.ok(); --n)
+          if (const uint32_t item = r.u32(); r.ok()) gs.set_registered(item, true);
       } else if (tag == fourcc("FOLW")) {
         for (int n = static_cast<int>(r.u8()); n > 0 && r.ok() && gs.follower_count < GameState::kFollowers; --n) {
           GameState::Follower f;

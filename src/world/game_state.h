@@ -334,6 +334,28 @@ class GameState {
     return true;
   }
 
+  // $PokemonBag.registeredItems: what the ready menu (SELECT) offers. The two
+  // states of the Exp. All count as one.
+  static constexpr int kRegistered = 32;
+  uint32_t registered[kRegistered] = {};
+  int registered_count = 0;
+  static uint32_t registered_as(uint32_t item) { return item == symbol_hash("EXPALLOFF") ? symbol_hash("EXPALL") : item; }
+  bool is_registered(uint32_t item) const {
+    for (int i = 0; i < registered_count; ++i)
+      if (registered[i] == registered_as(item)) return true;
+    return false;
+  }
+  void set_registered(uint32_t item, bool on) {
+    if (is_registered(item) == on || (on && registered_count >= kRegistered)) return;
+    item = registered_as(item);
+    if (on) registered[registered_count++] = item;
+    int n = 0;
+    for (int i = 0; i < registered_count; ++i)
+      if (on || registered[i] != item) registered[n++] = registered[i];
+    registered_count = n;
+    ++revision_;
+  }
+
   // pbChangeItem: every `from` becomes a `to`, in the same place.
   void change_item(uint32_t from, uint32_t to) {
     for (int i = 0; i < bag_n_; ++i)

@@ -33,6 +33,19 @@ class PartyScreen : public ui::Screen {
   // Choose mode for a machine: cards that can't learn the move are marked.
   void set_teaching(uint16_t move) { teaching_ = move; }
 
+  // After open() and set_state(): only uses the field move of Pokémon i, as the
+  // ready menu does. The screen closes when that is over.
+  void use_field_move(int i, uint32_t move) {
+    cursor_ = i;
+    quick_ = move;
+    quick_on_ = true;
+  }
+  // The moves of Pokémon i that work on the map, in its own order (kMaxMoves at most).
+  int field_moves_of(int i, uint32_t* out) {
+    cursor_ = i;
+    return field_moves(out);
+  }
+
   void enter(ui::Ui& ui) override;
   ui::Result update(ui::Ui& ui) override;
   void draw_top(ui::Painter& p) override;
@@ -78,6 +91,8 @@ class PartyScreen : public ui::Screen {
   int field_moves(uint32_t* out) const;
   ui::Result use_move(uint32_t move);
   TownMapScreen* town_map_ = nullptr;
+  uint32_t quick_ = 0;  // use_field_move(): the move still to use
+  bool quick_on_ = false;
   uint32_t flying_ = 0;  // FLY or TELEPORT while the town map is open
   world::GameState* gs_ = nullptr;
   uint16_t teaching_ = mon::kNone16;

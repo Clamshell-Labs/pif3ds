@@ -26,7 +26,7 @@ class StorageScreen;
 class BagScreen : public ui::Screen {
  public:
   static constexpr int kPockets = 8, kRows = 5, kMaxShown = 256;
-  enum : ui::Id { kTabsId = 1, kBackId, kUseId, kUpId, kDownId, kGiveId, kSortId, kTossId, kMinusId, kPlusId, kOkId, kRow0 = 20 };
+  enum : ui::Id { kTabsId = 1, kBackId, kUseId, kUpId, kDownId, kGiveId, kSortId, kTossId, kMinusId, kPlusId, kOkId, kRegisterId, kRow0 = 20 };
 
   void open(world::GameState* gs, const world::ScriptData* items, const mon::MonData* data, PartyScreen* party,
             ui::SpriteSource* sprites, FusionScreen* fusion = nullptr, EvolutionScreen* evo = nullptr, DexSink* dex = nullptr);
@@ -41,6 +41,12 @@ class BagScreen : public ui::Screen {
   void choose_to_give();
   uint32_t chosen_item() const { return chosen_; }  // 0 = none
 
+  // After open(): only uses the item, as the ready menu does. The screen
+  // closes when that is over.
+  void use_item(uint32_t item);
+  // pbCanRegisterItem?: it does something on the map without a Pokémon picked first.
+  static bool can_register(uint32_t item);
+
   void enter(ui::Ui& ui) override;
   ui::Result update(ui::Ui& ui) override;
   void draw_top(ui::Painter& p) override;
@@ -51,6 +57,11 @@ class BagScreen : public ui::Screen {
   uint32_t selected_item() const { return cursor_ < n_ ? gs_->bag_item(index_[cursor_]) : 0; }
   const MessageOverlay& message() const { return msg_; }
   static ui::Rect button_rect(int i) { return rect_of(6 + 62 * i, 208, 60, 28); }  // Back, Sort, Give, Toss, Use
+  // The same with Register between Toss and Use, for items that can be registered.
+  static ui::Rect button_rect_of_six(int i) {
+    constexpr int kX[] = {6, 60, 106, 152, 198, 264}, kW[] = {50, 42, 42, 42, 62, 50};
+    return rect_of(kX[i], 208, kW[i], 28);
+  }
   static ui::Rect row_rect(int k) { return rect_of(8, 36 + k * 33, 284, 31); }
 
  private:
@@ -92,6 +103,8 @@ class BagScreen : public ui::Screen {
   StorageScreen* pc_ = nullptr;
   QuestLogScreen* quests_ = nullptr;
   bool choosing_ = false;    // choose_to_give()
+  enum class Quick : uint8_t { No, Start, Running };
+  Quick quick_ = Quick::No;  // use_item()
   uint32_t chosen_ = 0;
   TownMapScreen* town_map_ = nullptr;
   bool teleporting_ = false;  // the town map is open for the Teleporter

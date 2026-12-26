@@ -19,7 +19,8 @@ void PartyScreen::open(const mon::MonData* data, mon::Party* party, ui::SpriteSo
   chosen_ = -1;
   moving_ = -1;
   naming_ = -1;
-  flying_ = 0;
+  flying_ = quick_ = 0;
+  quick_on_ = false;
   relearning_ = false;
   sheet_ = false;
   teaching_ = mon::kNone16;
@@ -102,10 +103,16 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
     ui.focus(static_cast<ui::Id>(kCard0 + cursor_));
   }
   ui::draw_ground(p, {0, 0, 320, 240});
+  if (quick_) {
+    const uint32_t move = quick_;
+    quick_ = 0;
+    if (const ui::Result r = use_move(move); r != ui::Result::Stay) return r;
+  }
   if (msg_.active()) {
     msg_.update(ui);
     return ui::Result::Stay;
   }
+  if (quick_on_) return ui::Result::Pop;
   const char* header = mode_ == Mode::Choose ? prompt_ : (moving_ >= 0 ? "Move to where?" : "Pok\xC3\xA9mon");
   ui::ground_text(p, 8, 5, header, 0.5f, th.accent);
 

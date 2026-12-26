@@ -20,6 +20,7 @@
 #include "world/options.h"
 #include "world/mart.h"
 #include "screens/party.h"
+#include "screens/ready_menu.h"
 #include "screens/pokedex.h"
 #include "screens/hall_of_fame.h"
 #include "screens/launch.h"
@@ -199,6 +200,55 @@ PIF_TEST(party_changes_to_forgotten_moves) {
   PIF_EXPECT_EQ(knows, true);
   dr.step(Act::Confirm);
   PIF_EXPECT_EQ(dr.stack.size(), 1);
+}
+
+PIF_TEST(registered_items_and_moves_in_the_ready_menu) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  PIF_EXPECT_EQ(d.load(pack), true);
+  static world::ScriptData sd;
+  PIF_EXPECT_EQ(sd.load(pack), true);
+  static world::GameState gs;
+  mon::Rng rng;
+  mon::Pokemon a;
+  mon::create_pokemon(d, 2, 9, 1, rng, &a);
+  gs.party.add(a);
+  static screens::PartyScreen party;
+  static screens::ReadyMenuScreen ready;
+  party.set_state(&gs);
+  party.open(&d, &gs.party, nullptr, nullptr, "", 0);
+  PIF_EXPECT_EQ(ready.open(&gs, &sd, &d, &party), false);  // nothing yet
+  gs.add_item(symbol_hash("REPEL"), 2);
+  static screens::BagScreen bag;
+  bag.open(&gs, &sd, &d, &party, nullptr);
+  Driver dr;
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Register"), true);
+  dr.tap(screens::BagScreen::button_rect_of_six(4));
+  PIF_EXPECT_EQ(gs.is_registered(symbol_hash("REPEL")), true);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Deselect"), true);
+  dr.step(Act::Cancel);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  PIF_EXPECT_EQ(ready.open(&gs, &sd, &d, &party), true);
+  dr.stack.push(&ready, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("x2"), true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  PIF_EXPECT_EQ(ready.picked() == symbol_hash("REPEL") && ready.slot() == -1, true);
+  bag.open(&gs, &sd, &d, &party, nullptr);
+  bag.use_item(ready.picked());
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(gs.repel, 100);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.empty(), true);  // back on the map, not in the Bag
 }
 
 PIF_TEST(bag_uses_a_potion_on_the_chosen_pokemon) {

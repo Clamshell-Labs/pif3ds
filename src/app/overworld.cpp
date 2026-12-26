@@ -423,6 +423,10 @@ void Overworld::after_screens() {
     after_start_menu();
     return;
   }
+  if (ready_open_) {
+    after_ready_menu();
+    return;
+  }
   if (phase_ == Phase::Title) {
     using C = screens::LaunchScreen::Choice;
     slot_ = launch_.slot();
@@ -537,6 +541,36 @@ void Overworld::open_party() {
   painter_.clear_text();
   stack_.push(&party_scr_, ui_);
   dock_focus_ = false;
+}
+
+// pbUseKeyItem.
+void Overworld::open_ready_menu() {
+  party_scr_.set_state(&state_, &town_map_);
+  party_scr_.open(&mons_, &state_.party, &battlers_, &summary_, state_.player_name, state_.trainer_id);
+  if (!ready_scr_.open(&state_, &scripts_, &mons_, &party_scr_)) {
+    world_.notice("An item in the Bag can be registered to SELECT for instant use.");
+    return;
+  }
+  ready_open_ = true;
+  dock_focus_ = false;
+  painter_.clear_text();
+  stack_.push(&ready_scr_, ui_);
+}
+
+void Overworld::after_ready_menu() {
+  ready_open_ = false;
+  const uint32_t what = ready_scr_.picked();
+  painter_.clear_text();
+  if (!what) {
+    refresh_text();
+  } else if (ready_scr_.slot() >= 0) {
+    party_scr_.use_field_move(ready_scr_.slot(), what);
+    stack_.push(&party_scr_, ui_);
+  } else {
+    bag_scr_.open(&state_, &scripts_, &mons_, &party_scr_, &battlers_, &fusion_scr_, &evo_screen_, &peer_);
+    bag_scr_.use_item(what);
+    stack_.push(&bag_scr_, ui_);
+  }
 }
 
 void Overworld::shutdown() {
@@ -952,6 +986,17 @@ void Overworld::update(uint32_t down, uint32_t held) {
     open_start_menu();
     return;
   }
+  // SELECT: the ready menu. With the debug tools on it is also held for their
+  // shortcuts, so it counts when it is let go without another button.
+  if (down & KEY_SELECT) select_alone_ = true;
+  if ((held & KEY_SELECT) && ((down | held) & ~static_cast<uint32_t>(KEY_SELECT))) select_alone_ = false;
+  if (select_alone_ && (options_.show_perf ? !(held & KEY_SELECT) : (down & KEY_SELECT) != 0)) {
+    select_alone_ = false;
+    if (dock_enabled()) {
+      open_ready_menu();
+      return;
+    }
+  }
   // X: the dock takes the D-pad (the menu button of the DS-era games).
   if ((down & KEY_X) && !(held & KEY_SELECT) && dock_enabled()) {
     dock_focus_ = !dock_focus_;
@@ -979,7 +1024,7 @@ void Overworld::update(uint32_t down, uint32_t held) {
     }
     if ((down & KEY_R) && !(held & KEY_SELECT)) start_on(map_index_ + 1);
     if ((down & KEY_L) && !(held & KEY_SELECT)) start_on(map_index_ - 1);
-    if ((down & KEY_SELECT) && !(held & KEY_Y)) overlay_ = !overlay_;
+    if ((down & KEY_B) && (held & KEY_SELECT)) overlay_ = !overlay_;
     if ((down & KEY_X) && (held & KEY_SELECT) && !world_.event_running()) state_.player_character ^= 1;
   }
   update_clock();

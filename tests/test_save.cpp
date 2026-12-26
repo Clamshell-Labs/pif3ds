@@ -33,6 +33,7 @@ void fill(GameState& gs) {
   ally.body = 45;
   ally.level = 33;
   gs.partner.party.add(ally);
+  gs.set_registered(0xABCD, true);
   gs.follower_count = 1;
   gs.followers[0] = {431, 38, 0x77, 3, 0x1234, 16, 24, 8, 446, -1, 12};
   gs.add_item(0xABCD, 5);
@@ -175,6 +176,7 @@ PIF_TEST(save_round_trip_keeps_state) {
   PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), 0);
   PIF_EXPECT_EQ(g_b.partner.type == 0x1234567 && g_b.partner.version == 1 && !std::strcmp(g_b.partner.name, "Erika"), true);
   PIF_EXPECT_EQ(g_b.partner.party.count == 1 && g_b.partner.party.mons[0].body == 45 && g_b.partner.party.mons[0].level == 33, true);
+  PIF_EXPECT_EQ(g_b.is_registered(0xABCD) && g_b.registered_count == 1, true);
   PIF_EXPECT_EQ(g_b.follower_count == 1 && g_b.followers[0].map == 431 && g_b.followers[0].event == 38 && g_b.followers[0].x == -1 &&
                     g_b.followers[0].y == 12 && g_b.followers[0].dir == 8 && g_b.followers[0].picture == 0x1234,
                 true);
