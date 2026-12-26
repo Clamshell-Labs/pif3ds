@@ -6,6 +6,7 @@
 #include "battle/battle_items.h"
 #include "core/symbol.h"
 #include "mon/fusion.h"
+#include "screens/common.h"
 #include "screens/shiny_star.h"
 #include "ui/pixel.h"
 #include "ui/theme.h"
@@ -75,20 +76,16 @@ int anim_frames(const BattleSession::Request& r, int total_hp) {
   }
   return 1;
 }
-
-const char* status_tag(mon::Status s) {
-  switch (s) {
-    case mon::Status::Sleep: return "SLP";
-    case mon::Status::Poison: return "PSN";
-    case mon::Status::Burn: return "BRN";
-    case mon::Status::Paralysis: return "PAR";
-    case mon::Status::Frozen: return "FRZ";
-    default: return nullptr;
-  }
-}
 }  // namespace
 
-Rect BattleScreen::move_rect(int slot) { return R(8 + (slot & 1) * 156, 8 + (slot >> 1) * 84, 148, 78); }
+Rect BattleScreen::move_rect(int slot) {
+  switch (ui::theme().look) {
+    case ui::Look::JohtoTouch: return R(8 + (slot & 1) * 154, 12 + (slot >> 1) * 80, 151, 73);
+    case ui::Look::KantoClassic: return R(8 + (slot & 1) * 154, 28 + (slot >> 1) * 68, 151, 65);
+    case ui::Look::UnovaSleek: return R(8 + (slot & 1) * 154, 28 + (slot >> 1) * 70, 151, 63);
+    default: return R(8 + (slot & 1) * 156, 8 + (slot >> 1) * 84, 148, 78);
+  }
+}
 Rect BattleScreen::member_rect(int i) { return R(8 + (i & 1) * 156, 8 + (i >> 1) * 62, 148, 56); }
 
 Rect BattleScreen::target_rect(int battler, int side_size) {
@@ -331,10 +328,148 @@ ui::Result BattleScreen::answer(ui::Ui& ui) {
   return ui::Result::Stay;
 }
 
+// Quick throw (Y): the last ball thrown, or the first ball in the Bag.
+uint32_t BattleScreen::quick_ball(const BattleSession::Request& r) const {
+  const battle::Battle& b = s_->battle();
+  if (!b.wild || !r.first || !peer_ || b.no_balls) return 0;
+  if (last_ball_ && peer_->has_item(last_ball_)) return last_ball_;
+  for (int i = 0; i < battle::ball_count(); ++i)
+    if (peer_->has_item(battle::ball_at(i))) return battle::ball_at(i);
+  return 0;
+}
+
+// Who can still fight, a ball each.
+void BattleScreen::draw_balls(ui::Painter& p, int side, int x, int y) const {
+  const battle::Battle& b = s_->battle();
+  const int n = b.party_size(side);
+  for (int i = 0; i < 6; ++i) ui::draw_party_ball(p, x + i * 13, y, i >= n || !b.party_of(side)[i].exists() ? 2 : b.party_of(side)[i].able() ? 0 : 1);
+}
+
+int BattleScreen::command_buttons(ui::Ui& ui, const Command (&commands)[4]) {
+  // Fight, Bag, Pokémon, Run.
+  static constexpr Rect kJohto[4] = {{20, 30, 281, 105}, {8, 150, 111, 73}, {202, 150, 111, 73}, {124, 172, 73, 51}};
+  static constexpr Rect kKanto[4] = {{8, 28, 151, 81}, {162, 28, 151, 81}, {8, 112, 151, 81}, {162, 112, 151, 81}};
+  static constexpr Rect kUnova[4] = {{70, 30, 181, 111}, {8, 152, 101, 45}, {212, 152, 101, 45}, {116, 166, 89, 41}};
+  ui::Painter& p = ui.painter();
+  const ui::Look look = ui::theme().look;
+  const Rect* rects = look == ui::Look::JohtoTouch ? kJohto : look == ui::Look::KantoClassic ? kKanto : kUnova;
+  int picked = -1;
+  for (int i = 0; i < 4; ++i) {
+    const Command& c = commands[i];
+    const Rect r = rects[i];
+    ui::Style st;
+    st.ghost = true;
+    st.disabled = c.disabled;
+    if (ui.button(c.id, r, "", st)) picked = i;
+    const bool sel = ui.focused() == c.id;
+    const uint32_t base = c.disabled ? ui::kDisabled : c.colour;
+    float cy = r.y + (r.h - 3) / 2.0f;
+    if (look == ui::Look::KantoClassic) cy = r.y + (r.h - 6) / 2.0f;
+    if (look == ui::Look::UnovaSleek && i == 0) {
+      ui::draw_fight_oval(p, r, sel);
+    } else {
+      ui::draw_capsule(p, r, base, sel);
+    }
+    ui::draw_label(p, r.x + r.w / 2 + (look == ui::Look::KantoClassic ? 6 : 0), cy, c.label, base, i == 0 && look != ui::Look::KantoClassic);
+  }
+  return picked;
+}
+
+bool BattleScreen::quick_button(ui::Ui& ui, uint32_t ball) {
+  ui::Painter& p = ui.painter();
+  const ui::Theme& th = ui::theme();
+  ui::Style st;
+  st.ghost = true;
+  char count[16], label[48];
+  std::snprintf(count, sizeof count, "%d", peer_->quantity(ball));
+  std::snprintf(label, sizeof label, "%s x%s", peer_->item_name(ball), count);
+  Rect r;
+  if (th.look == ui::Look::JohtoTouch) {
+    r = R(122, 137, 77, 32);
+    const bool sel = ui.focused() == kQuickId;
+    ui::draw_slot(p, R(138, 137, 45, 32), 15, sel ? 0xF8E8A0FFu : 0xF8F8F8FFu, sel ? 0xF8D030FFu : 0x101820FFu, 0.4f);
+    draw_poke_ball(p, ball, 153, 153, 0, false, 0.42f);
+    p.text(178, 153, count, 0.4f, 0x404040FFu, Align::Right, 0.42f);
+    p.text(164, 141, "Y", 0.4f, 0x8090A0FFu, Align::Left, 0.42f);
+  } else if (th.look == ui::Look::KantoClassic) {
+    r = R(8, 198, 305, 37);
+    const bool sel = ui.focused() == kQuickId;
+    ui::draw_card(p, r, sel);
+    draw_poke_ball(p, ball, 30, 216, 0, false, 0.42f);
+    p.text_ds(46, 209, label, 0.5f, th.text, th.shadow, Align::Left, 0.42f);
+    p.text(304, 210, "Y: throw", 0.4f, 0x7088A0FFu, Align::Right, 0.42f);
+  } else {
+    r = R(8, 204, 101, 29);
+    ui::draw_capsule(p, r, 0x40444EFFu, ui.focused() == kQuickId);
+    draw_poke_ball(p, ball, 24, 218, 0, false, 0.42f);
+    std::snprintf(label, sizeof label, "Ball x%s", count);
+    p.text(38, 212, label, 0.4f, th.text, Align::Left, 0.42f);
+    p.text(102, 212, "Y", 0.4f, th.dim, Align::Right, 0.42f);
+  }
+  return ui.button(kQuickId, r, "", st) || ui.act(Act::Aux);
+}
+
+bool BattleScreen::styled_commands(ui::Ui& ui, const BattleSession::Request& r, uint32_t quick) {
+  ui::Painter& p = ui.painter();
+  const ui::Theme& th = ui::theme();
+  battle::Battle& b = s_->battle();
+  switch (th.look) {
+    case ui::Look::JohtoTouch:
+      draw_balls(p, 0, 10, 12);
+      draw_balls(p, 1, 232, 12);
+      break;
+    case ui::Look::KantoClassic: {
+      char title[64];
+      std::snprintf(title, sizeof title, "What will %s do?", b.battlers[r.idx].name);
+      ui::draw_bar_title(p, title);
+      break;
+    }
+    default:
+      ui::draw_footer(p, {0, 0, kW, 21});
+      p.rect(0, 20, kW, 1, 0xF8F8F8FFu, 0.31f);
+      draw_balls(p, 0, 8, 5);
+      if (b.wild) p.text(312, 4, "WILD", 0.4f, th.dim, Align::Right);
+      else draw_balls(p, 1, 235, 5);
+      break;
+  }
+  // Not the first to be given an order: back to the one before. Run shows in
+  // trainer battles too; the engine answers "No! There's no running...".
+  const Command commands[4] = {{kFightId, "FIGHT", 0xE83838FFu, false},
+                               {kBagId, "BAG", 0xE8B018FFu, false},
+                               {kPartyId, "POK\xC3\xA9MON", 0x38B048FFu, false},
+                               {r.first ? kRunId : kBackId, r.first ? "RUN" : "BACK", 0x3878E0FFu, false}};
+  const int hit = command_buttons(ui, commands);
+  if (hit >= 0) {
+    s_->reply(hit < 3 || r.first ? hit : -1);
+    return true;
+  }
+  if (quick && quick_button(ui, quick)) {
+    ui.consume();
+    last_ball_ = quick;
+    pending_quick_ = quick;
+    s_->reply(1);
+    return true;
+  }
+  if (!ui.act(Act::Cancel)) return false;
+  ui.consume();
+  // B moves the cursor to Run first, then picks it (upstream's command menu).
+  if (r.first && ui.focused() != kRunId) {
+    ui.focus(kRunId);
+    return false;
+  }
+  s_->reply(r.first ? 3 : -1);
+  return true;
+}
+
 void BattleScreen::command_panel(ui::Ui& ui, const BattleSession::Request& r) {
   battle::Battle& b = s_->battle();
   const bool px = ui::theme().pixel;
   if (b.safari) return safari_panel(ui);
+  const uint32_t quick = quick_ball(r);
+  if (ui::theme().look != ui::Look::FusionLab) {
+    styled_commands(ui, r, quick);
+    return;
+  }
   ui::Style fight, bag, party;
   fight.primary = true;
   if (px) {  // mock a1 colours
@@ -345,13 +480,6 @@ void BattleScreen::command_panel(ui::Ui& ui, const BattleSession::Request& r) {
   if (ui.button(kFightId, R(8, 8, 304, 112), "FIGHT", fight)) return s_->reply(0);
   if (ui.button(kBagId, R(8, 128, 148, 60), "Bag", bag)) return s_->reply(1);
   if (ui.button(kPartyId, R(164, 128, 148, 60), "Pok\xC3\xA9mon", party)) return s_->reply(2);
-  // Quick throw (Y): the last ball thrown, or the first ball in the Bag.
-  uint32_t quick = 0;
-  if (b.wild && r.first && peer_ && !s_->battle().no_balls) {
-    if (last_ball_ && peer_->has_item(last_ball_)) quick = last_ball_;
-    for (int i = 0; !quick && i < battle::ball_count(); ++i)
-      if (peer_->has_item(battle::ball_at(i))) quick = battle::ball_at(i);
-  }
   if (quick) {
     char label[48];
     std::snprintf(label, sizeof label, "%s x%d", peer_->item_name(quick), peer_->quantity(quick));
@@ -390,6 +518,24 @@ void BattleScreen::command_panel(ui::Ui& ui, const BattleSession::Request& r) {
 
 // pbSafariCommandMenu: Ball, Bait, Rock, Run.
 void BattleScreen::safari_panel(ui::Ui& ui) {
+  if (ui::theme().look != ui::Look::FusionLab) {
+    char title[32];
+    std::snprintf(title, sizeof title, "Safari Balls: %d", s_->battle().safari_balls);
+    if (ui::theme().look == ui::Look::KantoClassic) ui::draw_bar_title(ui.painter(), title);
+    else ui::ground_text(ui.painter(), 10, 8, title, 0.45f, 0);
+    static constexpr Command kCommands[4] = {{kFightId, "BALL", 0x58A848FFu, false},
+                                             {kBagId, "BAIT", 0xE8B018FFu, false},
+                                             {kPartyId, "ROCK", 0xA88860FFu, false},
+                                             {kRunId, "RUN", 0x3878E0FFu, false}};
+    const int hit = command_buttons(ui, kCommands);
+    if (hit >= 0) return s_->reply(hit);
+    if (ui.act(Act::Cancel)) {
+      ui.consume();
+      if (ui.focused() == kRunId) return s_->reply(3);
+      ui.focus(kRunId);
+    }
+    return;
+  }
   ui::Style ball, bait, rock, run;
   ball.primary = true;
   run.glyph = "B";
@@ -412,15 +558,90 @@ void BattleScreen::safari_panel(ui::Ui& ui) {
   }
 }
 
+// A move's button in the other styles, over a hit area.
+void BattleScreen::draw_move(ui::Painter& p, const battle::Move& m, Rect r, bool usable, bool selected) const {
+  const ui::Theme& th = ui::theme();
+  const uint32_t type = m.type() >= 0 ? ui::type_colour(data_->type_hash(static_cast<uint8_t>(m.type()))) : th.edge;
+  const uint32_t base = usable ? type : ui::kDisabled;
+  const char* type_name = m.type() >= 0 ? data_->type_name(static_cast<uint8_t>(m.type())) : nullptr;
+  char pp[24];
+  std::snprintf(pp, sizeof pp, "%d/%d", m.pp, m.total_pp);
+  const bool low = m.total_pp > 0 && m.pp * 4 <= m.total_pp;
+  switch (th.look) {
+    case ui::Look::JohtoTouch:
+      ui::draw_capsule(p, r, base, selected);
+      p.text_ds(r.cx(), r.y + 14, m.info.name, 0.5f, 0xFFFFFFFFu, ui::px::shade(base, .4), Align::Center, 0.55f);
+      ui::draw_slot(p, R(r.x + 8, r.y + 38, 135, 23), 6, 0xF8F8F0FFu, ui::px::shade(base, .55), 0.5f);
+      if (type_name) ui::draw_type_tag(p, r.x + 13, r.y + 43, 50, type_name, type, 0.55f);
+      p.text(r.x + 84, r.y + 44, "PP", 0.4f, 0x808080FFu, Align::Left, 0.55f);
+      p.text(r.x + 137, r.y + 43, pp, 0.5f, low ? th.danger : 0x404040FFu, Align::Right, 0.55f);
+      return;
+    case ui::Look::KantoClassic: {
+      ui::draw_card(p, r, selected);
+      if (selected) ui::draw_cursor(p, r.x + 9, r.y + 12, 0.55f);
+      const uint32_t ink = usable ? th.text : 0xA0A8B0FFu;
+      p.text_ds(r.x + 20, r.y + 10, m.info.name, 0.5f, ink, th.shadow, Align::Left, 0.55f);
+      if (type_name) ui::draw_type_tag(p, r.x + 12, r.y + 38, 50, type_name, base, 0.55f);
+      char line[32];
+      std::snprintf(line, sizeof line, "PP %s", pp);
+      p.text_ds(r.x + r.w - 12, r.y + 38, line, 0.5f, low ? 0xE08020FFu : ink, th.shadow, Align::Right, 0.55f);
+      return;
+    }
+    default:
+      ui::draw_card(p, r, selected);
+      p.rect(r.x + 2, r.y + 12, 5, r.h - 15, base, 0.55f);
+      p.text(r.x + 16, r.y + 10, m.info.name, 0.5f, usable ? th.text : 0x787C88FFu, Align::Left, 0.55f);
+      if (type_name) ui::draw_type_tag(p, r.x + 16, r.y + 37, 50, type_name, base, 0.55f);
+      p.text(r.x + 90, r.y + 39, "PP", 0.4f, 0x8088A0FFu, Align::Left, 0.55f);
+      p.text(r.x + r.w - 10, r.y + 38, pp, 0.5f, low ? 0xF8E038FFu : th.text, Align::Right, 0.55f);
+      return;
+  }
+}
+
+// What the move under the cursor does: Kanto Classic and Unova Sleek always tell.
+void BattleScreen::draw_move_info(ui::Painter& p, const battle::Move& m) const {
+  const ui::Theme& th = ui::theme();
+  char line[96], pw[8] = "-", ac[8] = "-";
+  if (m.info.power > 1) std::snprintf(pw, sizeof pw, "%u", m.info.power);
+  if (m.info.accuracy) std::snprintf(ac, sizeof ac, "%u", m.info.accuracy);
+  const char* kind = kCategory[m.info.category < 3 ? m.info.category : 2];
+  switch (th.look) {
+    case ui::Look::JohtoTouch:
+      std::snprintf(line, sizeof line, "%s   Power %s   Accuracy %s", kind, pw, ac);
+      ui::draw_slot(p, R(8, 168, 305, 18), 6, 0x101828FFu, 0x5870A0FFu, 0.5f);
+      p.text(kW / 2, 171, line, 0.4f, 0xF8F8F8FFu, Align::Center, 0.55f);
+      return;
+    case ui::Look::KantoClassic: {
+      std::snprintf(line, sizeof line, "%s  Power %s  Acc. %s", kind, pw, ac);
+      p.text_ds(18, 175, line, 0.5f, 0xF8F8F8FFu, 0x102838FFu, Align::Left, 0.55f);
+      static constexpr int kWide = 40;
+      char text[3][kWide];
+      const int n = ui::wrap_text(p, m.info.description, 0.4f, 206, &text[0][0], kWide, 3);
+      for (int i = 0; i < n; ++i) p.text(18, 191 + 12.0f * i, text[i], 0.4f, 0xC8E0F0FFu, Align::Left, 0.55f);
+      return;
+    }
+    default:
+      p.text(20, 182, m.info.name, 0.5f, th.accent, Align::Left, 0.55f);
+      std::snprintf(line, sizeof line, "POW %s  ACC %s", pw, ac);
+      p.text(20, 200, line, 0.4f, 0xC8CCD8FFu, Align::Left, 0.55f);
+      p.text(20, 213, kind, 0.4f, 0xC8CCD8FFu, Align::Left, 0.55f);
+      return;
+  }
+}
+
 void BattleScreen::fight_panel(ui::Ui& ui, const BattleSession::Request& r) {
   ui::Painter& p = ui.painter();
   const ui::Theme& th = ui::theme();
   battle::Battle& b = s_->battle();
   battle::Battler& me = b.battlers[r.idx];
+  const bool plain = th.look == ui::Look::FusionLab;
+  if (th.look == ui::Look::KantoClassic) ui::draw_bar_title(p, "Choose a move");
+  if (th.look == ui::Look::UnovaSleek) ui::draw_corner_title(p, "Moves", 150);
   for (int i = 0; i < 4; ++i) {
     const Rect rr = move_rect(i);
     if (i >= me.move_count || !me.moves[i].exists()) {
-      ui::draw_panel(p, rr, false, 0.5f);
+      if (th.look == ui::Look::JohtoTouch) ui::draw_slot(p, rr, 12, 0, 0x5870A0FFu, 0.5f);
+      else ui::draw_panel(p, rr, false, 0.5f);
       p.text(rr.cx(), rr.cy() - 7, "-", 0.5f, th.dim, Align::Center);
       continue;
     }
@@ -429,6 +650,15 @@ void BattleScreen::fight_panel(ui::Ui& ui, const BattleSession::Request& r) {
     // A move that can't be chosen still takes a tap: the engine then shows
     // upstream's reason ("There's no PP left for this move!").
     const uint32_t tc = m.type() >= 0 ? ui::type_colour(data_->type_hash(static_cast<uint8_t>(m.type()))) : th.edge;
+    if (!plain) {
+      ui::Style g;
+      g.ghost = true;
+      const ui::Id id = static_cast<ui::Id>(kMove0 + i);
+      const bool hit = ui.button(id, rr, "", g);
+      draw_move(p, m, rr, usable, ui.focused() == id);
+      if (hit) return s_->reply(i);
+      continue;
+    }
     if (th.pixel) {
       // Mock a2: the tile is a capsule in the move's type colour.
       ui::Style g;
@@ -466,24 +696,49 @@ void BattleScreen::fight_panel(ui::Ui& ui, const BattleSession::Request& r) {
     p.text(rr.x + rr.w - 8, rr.y + 56, pp, 0.45f, low ? th.danger : th.dim, Align::Right, 0.55f);
     if (hit) return s_->reply(i);
   }
+  // Back, Shift and Info, which only two of the styles need.
+  Rect back_at = R(8, 200, 100, 34), shift_at = R(114, 200, 92, 34), info_at = R(212, 200, 100, 34);
+  bool always = false;  // the panel under the moves tells about the one under the cursor
+  switch (th.look) {
+    case ui::Look::JohtoTouch: back_at = R(8, 191, 97, 41), shift_at = R(112, 191, 97, 41), info_at = R(216, 191, 97, 41); break;
+    case ui::Look::KantoClassic:
+      ui::draw_card(p, {8, 168, 225, 67}, false, 0x285068FFu);
+      back_at = R(236, r.can_shift ? 203 : 184, 77, 32), shift_at = R(236, 168, 77, 32), always = true;
+      break;
+    case ui::Look::UnovaSleek:
+      ui::draw_card(p, {8, 172, 305, 59}, false);
+      back_at = R(232, 184, 71, 35), shift_at = R(154, 184, 71, 35), always = true;
+      break;
+    default: break;
+  }
+  if (always) {
+    int slot = ui.focused() - kMove0;
+    if (slot < 0 || slot >= me.move_count) slot = info_slot_ < me.move_count ? info_slot_ : 0;
+    info_slot_ = slot;
+    if (slot < me.move_count) draw_move_info(p, me.moves[slot]);
+  }
   ui::Style back;
   back.glyph = "B";
-  if (ui.button(kBackId, R(8, 200, 100, 34), "Back", back) || ui.act(Act::Cancel)) {
+  if (th.look == ui::Look::UnovaSleek) back.colour = 0x606470FFu;
+  if (ui.button(kBackId, back_at, "Back", back) || ui.act(Act::Cancel)) {
     ui.consume();
     return s_->reply(-1);
   }
   // Triple battles: change places with the one in the middle.
-  if (r.can_shift && ui.button(kShiftId, R(114, 200, 92, 34), "Shift")) return s_->reply(-3);
+  if (r.can_shift && ui.button(kShiftId, shift_at, "Shift")) return s_->reply(-3);
+  if (always) return;
   ui::Style info;
   info.glyph = "Y";
-  if (ui.button(kInfoId, R(212, 200, 100, 34), info_ ? "Hide info" : "Info", info) || ui.act(Act::Aux)) {
+  if (ui.button(kInfoId, info_at, info_ ? "Hide info" : "Info", info) || ui.act(Act::Aux)) {
     ui.consume();
     info_ = !info_;
   }
   if (info_) {
     int slot = ui.focused() - kMove0;
     if (slot < 0 || slot >= me.move_count) slot = 0;
-    if (slot < me.move_count) {
+    if (slot < me.move_count && !plain) {
+      draw_move_info(p, me.moves[slot]);
+    } else if (slot < me.move_count) {
       const battle::Move& m = me.moves[slot];
       char line[96], pw[8] = "-", ac[8] = "-";
       if (m.info.power > 1) std::snprintf(pw, sizeof pw, "%u", m.info.power);
@@ -535,7 +790,13 @@ void BattleScreen::party_panel(ui::Ui& ui, const BattleSession::Request& r) {
     if (!pk.exists()) continue;
     const Rect rr = member_rect(i);
     const bool active = b.find_battler(i, r.idx) != nullptr;
-    const bool hit = ui.button(static_cast<ui::Id>(kMember0 + i), rr, "");
+    const bool hit = ui.button(static_cast<ui::Id>(kMember0 + i), rr, "", mon_card_style());
+    if (th.look != ui::Look::FusionLab) {
+      draw_mon_card(p, *data_, pk, rr, sprites_, !pk.able());
+      if (active) p.text(rr.x + rr.w - 9, rr.y + 6, "in battle", 0.4f, th.plate_dim, Align::Right, 0.56f);
+      if (hit) return s_->reply(i);
+      continue;
+    }
     mon::Species sp;
     mon::compose(*data_, pk.body, pk.head, &sp);
     char line[48];
@@ -673,6 +934,7 @@ void BattleScreen::hp_box(ui::Painter& p, int idx) const {
   const battle::Battler& b = s_->battle().battlers[idx];
   const int size = s_->battle().side_size[idx & 1];
   const Rect r = hp_rect(idx, size);
+  if (ui::theme().look != ui::Look::FusionLab) return hp_box_styled(p, idx, r);
   if (ui::theme().pixel) return hp_box_pixel(p, idx, r);
   const bool player = is_mine(idx), big = size <= 1, low = size == 3;
   const int gender = b.pokemon ? b.display_pokemon()->gender : 2;
@@ -705,6 +967,37 @@ void BattleScreen::hp_box(ui::Painter& p, int idx) const {
     if (big) p.text(x + 32 + bw, y + 34, hpt, 0.45f, 0x303030FF, Align::Right, 0.62f);
     else p.text(x + w - 8, y + bar - 4, hpt, 0.42f, 0x303030FF, Align::Right, 0.62f);
   }
+}
+
+// The other styles' plates, with the same text at the same places (D-132).
+void BattleScreen::hp_box_styled(ui::Painter& p, int idx, Rect r) const {
+  const battle::Battler& b = s_->battle().battlers[idx];
+  const int size = s_->battle().side_size[idx & 1];
+  const bool player = is_mine(idx), big = size <= 1, low = size == 3;
+  const bool sleek = ui::theme().look == ui::Look::UnovaSleek;
+  const int gender = b.pokemon ? b.display_pokemon()->gender : 2;
+  const uint32_t ink = sleek ? 0xF8F8F8FFu : 0x404040FFu, shadow = sleek ? 0 : 0xD8D8C0FFu;
+  ui::draw_hp_plate(p, r, player, big, pointed_ == idx, 0.61f);
+  const float small = 0.4f;
+  const int x = r.x, y = r.y, w = r.w, top = low ? 1 : 3;
+  p.text_ds(x + 8, y + top, b.name, low ? 0.42f : 0.5f, ink, shadow, Align::Left, 0.62f);
+  char line[24];
+  std::snprintf(line, sizeof line, "Lv%d", b.level);
+  p.text(x + w - 8, y + top + 1, line, small, sleek ? 0xC8CCD8FFu : ink, Align::Right, 0.62f);
+  if (gender == 0 || gender == 1)
+    p.text(x + w - 42, y + top, gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", 0.45f,
+           gender == 0 ? (sleek ? 0x78A8F8FFu : 0x4888F8FFu) : sleek ? 0xF87878FFu : 0xF85848FFu, Align::Right, 0.62f);
+  const int hp = shown_hp(idx);
+  const bool beside = player && !big;  // next to others the player's HP is told beside a shorter bar
+  const char* tag = status_tag(b.status);
+  const int bx = x + (sleek && !tag ? 8 : 52), by = y + (low ? 17 : 20);
+  const int bw = beside ? (x + w - 58) - bx : (x + w - 10) - bx;
+  ui::draw_hp_bar(p, bx, by, bw, hp, b.totalhp, 0.62f);
+  if (tag) ui::draw_type_tag(p, x + 6, low ? by - 4 : by - 3, 28, tag, 0xA05AB0FFu, 0.625f);
+  if (!player) return;
+  std::snprintf(line, sizeof line, "%d/%d", hp, b.totalhp);
+  if (big) p.text_ds(x + w - 10, by + 8, line, 0.5f, ink, shadow, Align::Right, 0.62f);
+  else p.text(x + w - 8, by - 4, line, small, ink, Align::Right, 0.62f);
 }
 
 // Fusion Lab databox (mock a1): a dark glossy plate, white text with shadow.
@@ -912,10 +1205,10 @@ void BattleScreen::draw_top(ui::Painter& p) {
   if (text && *text && r.kind != Req::Done) {
     wrap_message(p, text);
     if (ui::theme().pixel) {
-      // The same card as the overworld message box.
-      ui::draw_card(p, {4, 186, 392, 52}, false, ui::theme().panel, 0.7f);
+      // The same box as the overworld's, or the style's own for battles.
+      const ui::Ink ink = ui::draw_message(p, {4, 186, 392, 52}, true, 0.7f);
       for (int i = 0; i < line_n_; ++i)
-        p.text_ds(14, 195 + 16.0f * i, lines_[i], 0.55f, 0x404048FFu, ui::theme().shadow, Align::Left, 0.72f);
+        p.text_ds(14, 195 + 16.0f * i, lines_[i], 0.55f, ink.text, ink.shadow, Align::Left, 0.72f);
     } else {
       p.rect(0, 186, kTopW, 54, 0x202838F0, 0.7f);
       p.outline(2, 188, kTopW - 4, 50, 2, 0xE0E0E0FF, 0.71f);

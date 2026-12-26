@@ -345,6 +345,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   mon::TrainerData trainers_, remix_trainers_, expert_trainers_;
   GamePeer peer_;
   world::BattleRequest battle_req_;
+  int drawn_style_ = 0;      // the UI style of the last frame
   bool in_battle_ = false;   // a battle (or its evolutions) is under way
   int evo_next_ = 0;         // next party slot to check for evolution
   world::TerrainTable terrain_;

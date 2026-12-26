@@ -42,6 +42,12 @@ void draw_panel(Painter& p, Rect r, bool hi = false, float depth = 0.3f);
 void draw_footer(Painter& p, Rect r, float depth = 0.2f);
 // Under a Pokémon in a list; its text is in Theme::plate_ink.
 void draw_plate(Painter& p, Rect r, bool selected, float depth = 0.3f);
+// The ground of the party's screens (Kanto Classic's is dark there), a line of
+// text on it, and a place without a Pokémon.
+void draw_party_ground(Painter& p);
+void party_ground_text(Painter& p, float x, float y, const char* s, float scale, uint32_t classic, Align a = Align::Left);
+void draw_empty_plate(Painter& p, Rect r);
+float info_text_x();  // where the text beside a large picture starts
 // Behind a Pokémon's large picture, and behind the text beside it (only where a style has that).
 void draw_picture_frame(Painter& p, Rect r, float depth = 0.72f);
 void draw_info_frame(Painter& p, Rect r, float depth = 0.72f);
@@ -61,6 +67,11 @@ void draw_top_sheet(Painter& p, uint32_t classic_shade, float depth = 0.7f);
 void draw_top_plain(Painter& p, float depth);  // without a pattern in Fusion Lab
 void draw_top_title(Painter& p, const char* title);
 
+// Along the top of the bottom screen: Kanto Classic's blue bar (21 px high), and
+// Unova Sleek's white corner, w wide.
+void draw_bar_title(Painter& p, const char* title);
+void draw_corner_title(Painter& p, const char* title, int w);
+
 // Battles. The HP box's plate; `alone` on its side it may have a pointer.
 void draw_hp_plate(Painter& p, Rect r, bool mine, bool alone, bool pointed, float depth);
 // The message box along the bottom of the top screen, and the ink for its text.
@@ -79,6 +90,8 @@ void draw_cursor(Painter& p, int x, int y, float depth);  // Kanto Classic's, 6 
 void draw_icon(Painter& p, px::Icon i, int x, int y, float depth = 0.45f);
 void draw_orb(Painter& p, int cx, int cy, uint32_t base, bool selected, float depth = 0.3f);
 void draw_slot(Painter& p, Rect r, int radius, uint32_t fill, uint32_t edge, float depth);
+// The player's card in the Start menu: white, with a red end 63 px wide.
+void draw_red_end_card(Painter& p, Rect r, bool selected, float depth = 0.3f);
 void draw_party_ball(Painter& p, int x, int y, int state);  // px::party_ball
 void draw_fight_oval(Painter& p, Rect r, bool selected, float depth = 0.3f);
 // The hand-made capitals on a button of colour `base`, centred.

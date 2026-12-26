@@ -56,6 +56,8 @@ struct CardStyle {
   uint32_t fill = 0xF8F8F8FF, outline = 0x0E5A60FF, inner = 0xFFFFFFFF, lip = 0xC8DCDCFF;
   int r = 8;
   uint32_t ring = 0xF8F8F8FF, ring_edge = 0xF82020FF;  // of card_selected()
+  int left = 0;  // a block of another colour, this wide, at the left end
+  uint32_t left_fill = 0, left_lip = 0;
 };
 // White rounded info panel: one outline, a 1px top bevel and a 2px bottom lip.
 Image card(int w, int h, const CardStyle& s);
@@ -106,6 +108,7 @@ Image callout(int w, int h, bool foe, bool tail, uint32_t fill);
 // Unova Sleek: a button or card with two cut corners, kRingPad of room around it.
 Image chamfer(int w, int h, uint32_t base, int cut, bool selected);
 Image pinstripes(int w, int h, int ox = 0, int oy = 0);
+Image slants(int w, int h, int period, uint32_t ground, uint32_t line, int ox = 0, int oy = 0);  // the same in any colours
 Image fight_oval(int w, int h, bool selected);
 Image disc(int w, int h);  // behind a Pokémon's picture
 

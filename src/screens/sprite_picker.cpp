@@ -86,7 +86,7 @@ void SpritePicker::draw_top(ui::Painter& p) {
   const int h = sprites_ ? sprites_->battler(body_, head_, picks_[shown_], shiny_) : -1;
   if (h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);
   char text[48];
-  constexpr float kX = 212;
+  const float kX = ui::info_text_x();
   p.text(kX, 24, name_, 0.7f, th.text, Align::Left, 0.8f);
   std::snprintf(text, sizeof text, "Sprite %d of %d", shown_ + 1, n_);
   p.text(kX, 56, text, 0.5f, th.text, Align::Left, 0.8f);

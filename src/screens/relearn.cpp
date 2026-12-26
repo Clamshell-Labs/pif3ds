@@ -152,7 +152,7 @@ void RelearnScreen::draw_top(ui::Painter& p) {
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(*mon_), mon::art_head(*mon_), mon::art_pick(*mon_), 104, th.pixel ? 218 : 212,
                      Align::Center, 0.8f);
-  constexpr float x = 212;
+  const float x = ui::info_text_x();
   char buf[96];
   if (asking_) {
     const bool full = mon::move_count(*mon_) == mon::kMaxMoves;

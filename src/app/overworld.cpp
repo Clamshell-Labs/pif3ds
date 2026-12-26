@@ -1394,6 +1394,8 @@ bool Overworld::anim_place(const world::MapAnim& a, const world::MapAnimInfo& in
 void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
   pictures_.next_frame();
   looks_.next_frame();
+  if (drawn_style_ != ui::theme_style()) painter_.drop_pixmaps();  // the last style's pieces: up to 4 MB
+  drawn_style_ = ui::theme_style();
   sync_slots();
   C2D_TargetClear(target, C2D_Color32(0, 0, 0, 0xFF));
   C2D_SceneBegin(target);

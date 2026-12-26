@@ -50,6 +50,7 @@ class C2dPainter : public ui::Painter {
   }
   bool has_pixmap(uint64_t key) override;
   void put_pixmap(uint64_t key, const ui::px::Image& img) override;
+  void drop_pixmaps() override;
   void pixmap(uint64_t key, float x, float y, float depth) override;
   // ui.pak (D-062): the Power Green pixel fonts, used while the UI style asks for them.
   bool load_ui_pack(const uint8_t* data, size_t size);

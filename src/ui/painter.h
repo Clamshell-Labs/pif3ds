@@ -97,6 +97,7 @@ class Painter {
     return true;
   }
   virtual void put_pixmap(uint64_t key, const px::Image& img) { (void)key, (void)img; }
+  virtual void drop_pixmaps() {}  // forgets them all
   virtual void pixmap(uint64_t key, float x, float y, float depth = 0.5f) { (void)key, (void)x, (void)y, (void)depth; }
 
   // Text with the DS drop shadow: the shadow colour right, below and diagonally.

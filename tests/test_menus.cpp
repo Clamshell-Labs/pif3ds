@@ -32,6 +32,7 @@
 #include "mon/item_effects.h"
 #include "screens/summary.h"
 #include "screens/trade.h"
+#include "layout_check.h"
 #include "test.h"
 #include "ui/touch.h"
 
@@ -1415,6 +1416,55 @@ PIF_TEST(bag_uses_party_wide_items_and_the_box_link) {
   PIF_EXPECT_EQ(dr.stack.top() == &bag, true);
 }
 
+// The Start menu and the party are laid out differently in each style (D-132).
+PIF_TEST(menus_work_in_every_style) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  static mon::MonData data;
+  const bool mons = load(bytes, pack) && data.load(pack);
+  for (int style = 0; style < ui::kThemeStyles; ++style) {
+    ui::set_theme_style(style);
+    {
+      using screens::StartMenuScreen;
+      static StartMenuScreen menu;
+      screens::StartMenuInfo info;
+      info.player_name = "Red";
+      info.party = 1;
+      info.town_map = info.quests = info.pokedex = true;
+      menu.open(info);
+      Driver d;
+      d.stack.push(&menu, d.ui);
+      d.step();
+      test::expect_good_layout(d.ui, "Start menu");
+      PIF_EXPECT_EQ(d.ui.widget_count(), StartMenuScreen::kTiles + 1);
+      d.tap(StartMenuScreen::card_rect());
+      PIF_EXPECT_EQ(menu.action() == StartMenuScreen::Action::Card, true);
+    }
+    if (!mons) continue;
+    mon::Rng rng;
+    mon::Party party;
+    for (int i = 0; i < mon::kPartySize; ++i) {
+      mon::Pokemon m;
+      mon::create_pokemon(data, 1 + (i & 1), 5 + i, 1, rng, &m);
+      party.add(m);
+    }
+    static screens::PartyScreen scr;
+    static screens::SummaryScreen summary;
+    for (int i = 0; i < mon::kPartySize; ++i) {
+      scr.open(&data, &party, nullptr, &summary, "Red", 1);
+      Driver d;
+      d.stack.push(&scr, d.ui);
+      d.step();
+      test::expect_good_layout(d.ui, "party");
+      d.tap(screens::PartyScreen::card_rect(i));
+      PIF_EXPECT_EQ(scr.sheet_open(), true);
+      d.step();
+      test::expect_good_layout(d.ui, "party, one picked");
+    }
+  }
+  ui::set_theme_style(0);
+}
+
 PIF_TEST(start_menu_quit_asks_to_save_first) {
   using screens::StartMenuScreen;
   char t[48];
@@ -1692,8 +1742,13 @@ PIF_TEST(options_change_style_and_round_trip) {
   d.stack.push(&scr, d.ui);
   d.step();
   PIF_EXPECT_EQ(ui::theme().pixel, 1);  // Fusion Lab is the default (D-062)
-  d.step(Act::Right);  // UI style: only Fusion Lab for now (D-071), so it stays
-  PIF_EXPECT_EQ(o.ui_style, 0);
+  for (int style = 1; style <= ui::kThemeStyles; ++style) {  // through the others and back (D-132)
+    d.step(Act::Right);
+    PIF_EXPECT_EQ(int(o.ui_style), style % ui::kThemeStyles);
+    PIF_EXPECT_EQ(ui::theme_style(), int(o.ui_style));
+  }
+  d.step(Act::Left);
+  PIF_EXPECT_EQ(int(o.ui_style), 3);
   PIF_EXPECT_EQ(ui::theme().pixel, 1);
   d.tap(screens::OptionsScreen::row_rect(1));  // Text speed: Fast -> Instant
   PIF_EXPECT_EQ(o.text_speed, world::Options::kTextInstant);
@@ -1710,7 +1765,7 @@ PIF_TEST(options_change_style_and_round_trip) {
   PIF_EXPECT_EQ(o.encode(buf, sizeof buf), world::Options::kBytes);
   world::Options back;
   PIF_EXPECT_EQ(back.decode(buf, sizeof buf), true);
-  PIF_EXPECT_EQ(back.ui_style, 0);
+  PIF_EXPECT_EQ(back.ui_style, 3);
   PIF_EXPECT_EQ(back.text_speed, world::Options::kTextInstant);
   PIF_EXPECT_EQ(back.run_style, 1);
   PIF_EXPECT_EQ(back.music_volume, 9);

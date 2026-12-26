@@ -103,7 +103,7 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
     naming_ = -1;
     ui.focus(static_cast<ui::Id>(kCard0 + cursor_));
   }
-  ui::draw_ground(p, {0, 0, 320, 240});
+  ui::draw_party_ground(p);
   if (quick_) {
     const uint32_t move = quick_;
     quick_ = 0;
@@ -115,7 +115,7 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
   }
   if (quick_on_) return ui::Result::Pop;
   const char* header = mode_ == Mode::Choose ? prompt_ : (moving_ >= 0 ? "Move to where?" : "Pok\xC3\xA9mon");
-  ui::ground_text(p, 8, 5, header, 0.5f, th.accent);
+  ui::party_ground_text(p, 8, 5, header, 0.5f, th.accent);
 
   // Cards. While the action sheet is up only it takes input.
   // Its row of field moves takes the third row's place, so the cards move up
@@ -161,6 +161,8 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
     ui.focus(kSummaryId);
     return ui::Result::Stay;
   }
+
+  for (int i = party_->count; i < mon::kPartySize && n_extra == 0; ++i) ui::draw_empty_plate(p, card_rect(i));
 
   if (columns && n_extra == 0) {
     const char* what = moving_ >= 0 ? "Move it to where?" : sheet_ ? "Do what with this" : mode_ == Mode::Choose ? "Choose one." : "Choose a";
@@ -275,7 +277,7 @@ void PartyScreen::draw_top(ui::Painter& p) {
   const int handle = mon_picture(sprites_, m);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);
-  const float x = 212;
+  const float x = ui::info_text_x();
   char buf[64];
   p.text(x, 24, mon::display_name(m, sp), 0.75f, th.text, Align::Left, 0.8f);
   if (m.egg()) {

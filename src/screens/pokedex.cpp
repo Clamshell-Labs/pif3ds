@@ -296,7 +296,7 @@ void PokedexScreen::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
   ui::draw_top_sheet(p, 0x101420E0);
   char line[96];
-  constexpr float kX = 212;
+  const float kX = ui::info_text_x();
   std::snprintf(line, sizeof line, "Seen %d   Owned %d", seen_, gs_ ? gs_->dex_owned_count() : 0);
   if (!only_) p.text(kX, 220, line, 0.45f, th.dim, Align::Left, 0.8f);
   if (th.pixel) ui::draw_picture_frame(p, {4, 12, 200, 200});

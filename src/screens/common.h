@@ -121,7 +121,7 @@ inline void draw_mon_card(ui::Painter& p, const mon::MonData& d, const mon::Poke
   mon::compose(d, m.body, m.head, &sp);
   const bool plain = th.look == ui::Look::FusionLab;
   if (!plain && sprites && th.look != ui::Look::UnovaSleek) {  // a disc behind the picture
-    const int d = r.h > 70 ? 45 : r.h < 40 ? 29 : 37;
+    const int d = r.h > 70 ? 45 : r.h < 40 ? 29 : 33;
     const uint32_t c = th.look == ui::Look::JohtoTouch ? 0x00000028u : 0x00000030u;
     ui::draw_slot(p, r.h > 70 ? rect_of(r.x + 8, r.y + 10, d, d) : rect_of(r.x + 4, r.y + (r.h - d) / 2, d, d), d / 2, c, c, 0.54f);
   }
@@ -226,8 +226,8 @@ inline bool pixel_list_row(ui::Ui& ui, ui::Id id, ui::Rect r, bool selected, con
   g.ghost = true;
   const bool hit = ui.button(id, r, "", g);
   if (selected && th.look == ui::Look::KantoClassic) {  // a tinted row with the cursor
-    p.rect(r.x - 1, r.y, r.w + 2, r.h, 0xF8E8D8FFu, 0.5f);
-    ui::draw_cursor(p, r.x + 2, r.y + r.h / 2 - 5, 0.55f);
+    p.rect(r.x + 1, r.y, r.w - 1, r.h, 0xF8E8D8FFu, 0.5f);  // inside the window's frame
+    ui::draw_cursor(p, r.x + 3, r.y + r.h / 2 - 5, 0.55f);
     p.text_ds(r.x + 12, r.y + 7, left, 0.5f, th.text, th.shadow, ui::Align::Left, 0.55f);
     if (right) p.text_ds(r.x + r.w - 12, r.y + 7, right, 0.5f, th.text, th.shadow, ui::Align::Right, 0.55f);
   } else if (selected) {

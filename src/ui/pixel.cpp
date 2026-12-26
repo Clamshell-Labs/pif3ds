@@ -315,8 +315,8 @@ Image card(int w, int h, const CardStyle& s) {
   Mask bev = edge4(inside);
   for (int y = 0; y < h; ++y)
     for (int x = 0; x < w; ++x) {
-      if (m.get(x, y)) a.at(x, y) = s.fill;
-      if (lip.get(x, y)) a.at(x, y) = s.lip;
+      if (m.get(x, y)) a.at(x, y) = x < s.left ? s.left_fill : s.fill;
+      if (lip.get(x, y)) a.at(x, y) = x < s.left ? s.left_lip : s.lip;
       if (bev.get(x, y) && !lip.get(x, y) && y < h / 2) a.at(x, y) = s.inner;
       if (em.get(x, y)) a.at(x, y) = s.outline;
     }

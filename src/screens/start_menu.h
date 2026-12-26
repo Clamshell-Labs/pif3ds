@@ -41,13 +41,42 @@ class StartMenuScreen : public ui::Screen {
   static ui::Rect tile_rect(int i) {
     // Fusion Lab puts the trainer card above the tiles (mock a3).
     const bool pixel = ui::theme().pixel;
+    switch (ui::theme().look) {
+      case ui::Look::JohtoTouch:  // round buttons, their names below: five and four
+        return i < 5 ? rect_of(1 + i * 64, 61, 62, 75) : rect_of(33 + (i - 5) * 64, 141, 62, 75);
+      case ui::Look::KantoClassic:  // a window with two columns; the player's name is on top of the second
+        return i < 5 ? rect_of(13, 12 + i * 33, 146, 32) : rect_of(161, 45 + (i - 5) * 33, 146, 32);
+      case ui::Look::UnovaSleek: return rect_of(8 + (i % kAcross) * 103, 54 + (i / kAcross) * 60, 98, 52);
+      default: break;
+    }
     const int x = 8 + (i % kAcross) * 103, y = (pixel ? 76 : 30) + (i / kAcross) * (pixel ? 54 : 58);
     return rect_of(x, y, 98, pixel ? 46 : 52);
   }
   // "3 min 12 s ago", "45 s ago" or "Not saved yet".
   static void since_text(int32_t seconds, char* out, int cap);
 
+  static ui::Rect card_rect() {
+    switch (ui::theme().look) {
+      case ui::Look::JohtoTouch: return rect_of(8, 10, 305, 45);
+      case ui::Look::KantoClassic: return rect_of(161, 12, 146, 32);
+      case ui::Look::UnovaSleek: return rect_of(0, 0, 320, 45);
+      default: return rect_of(8, 8, 304, 56);
+    }
+  }
+
  private:
+  struct Tile {
+    ui::Id id;
+    const char* label;
+    Action act;
+    bool disabled;
+    uint32_t colour;
+    ui::px::Icon icon;
+    const char* help[2];  // Kanto Classic's help window
+  };
+  void draw_card(ui::Painter& p, bool selected) const;
+  void draw_tile(ui::Painter& p, const Tile& t, ui::Rect r, bool selected) const;
+  static void draw_help(ui::Painter& p, const char* const (&help)[2]);
   StartMenuInfo info_;
   Action action_ = Action::None;
   bool confirm_ = false;

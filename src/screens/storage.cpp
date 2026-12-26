@@ -583,7 +583,7 @@ ui::Result StorageScreen::update(ui::Ui& ui) {
         if (h >= 0) draw_battler_icon(p, sprites_, h, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 0.55f);
         char lv[8];
         std::snprintf(lv, sizeof lv, m->egg() ? "Egg" : "Lv%u", m->level);
-        p.text_ds(r.x + r.w - 3, r.y + r.h - 12, lv, 0.3f, m->hp > 0 ? th.text : th.danger, 0xFFFFFFFFu, Align::Right,
+        p.text_ds(r.x + r.w - 3, r.y + r.h - 12, lv, 0.3f, m->hp > 0 ? th.text : th.danger, th.shadow ? 0xFFFFFFFFu : 0, Align::Right,
                   0.57f);
       }
       if (c == cur_ && holding()) p.outline(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 1, th.primary, 0.58f);
@@ -655,7 +655,8 @@ void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   ui::draw_picture_frame(p, {4, 26, 200, 200}, 0.72f);
   ui::draw_card(p, {212, 26, 184, 132}, false, ui::theme().panel, 0.72f);
   if (!m || !data_) {
-    p.text_ds(104, 120, "Empty", 0.55f, th.dim, kSh, Align::Center, 0.8f);
+    if (th.look == ui::Look::JohtoTouch) p.text_ds(104, 120, "Empty", 0.55f, 0xFFFFFFFFu, 0x28405CFFu, Align::Center, 0.8f);
+    else p.text_ds(104, 120, "Empty", 0.55f, th.dim, kSh, Align::Center, 0.8f);
     return;
   }
   mon::Species sp;

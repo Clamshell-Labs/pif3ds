@@ -226,11 +226,11 @@ void HatScreen::draw_top(ui::Painter& p) {
   shown.hat = hat_;
   if (const int h = mon_picture(sprites_, shown); h >= 0) p.battler(h, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, shown.body, shown.head, shown.sprite, 104, th.pixel ? 218 : 212);
-  p.text(212, 20, mon::display_name(shown, species_), 0.75f, th.text, Align::Left, 0.8f);
+  p.text(ui::info_text_x(), 20, mon::display_name(shown, species_), 0.75f, th.text, Align::Left, 0.8f);
   world::WearData::Item it;
   if (hat_.id && wear_->find(world::WearKind::Hat, hat_.id, &it)) {
-    p.text(212, 56, "Hat", 0.42f, th.dim, Align::Left, 0.8f);
-    p.text(212, 72, it.name, 0.5f, th.text, Align::Left, 0.8f);
+    p.text(ui::info_text_x(), 56, "Hat", 0.42f, th.dim, Align::Left, 0.8f);
+    p.text(ui::info_text_x(), 72, it.name, 0.5f, th.text, Align::Left, 0.8f);
   }
 }
 

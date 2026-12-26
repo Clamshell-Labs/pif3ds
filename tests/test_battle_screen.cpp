@@ -15,6 +15,7 @@
 #include "screens/fusion.h"
 #include "core/symbol.h"
 #include "world/game_state.h"
+#include "layout_check.h"
 #include "test.h"
 #include "ui/screen.h"
 #include "ui/touch.h"
@@ -114,6 +115,69 @@ bool load_fixture(std::vector<uint8_t>& bytes, PackView& pack) {
   return fixture::read_all(path, bytes) && pack.open(bytes.data(), bytes.size(), PackKind::Data) == PackError::None;
 }
 }  // namespace
+
+// Each style lays out the commands and the moves in its own way (D-132).
+PIF_TEST(battle_screen_works_in_every_style) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load_fixture(bytes, pack)) return;
+  static mon::MonData d;
+  PIF_EXPECT_EQ(d.load(pack), true);
+  mon::Rng rng;
+  mon::Party party;
+  mon::Pokemon me, wild;
+  mon::create_pokemon(d, 2, 5, 1, rng, &me);
+  mon::create_pokemon(d, 1, 3, 0, rng, &wild);
+  party.add(me);
+  party.add(me);
+  Bag bag;
+  bag.party = &party;
+  bag.balls = 5;
+  int32_t money = 0;
+  static battle::BattleSession s;
+  battle::BattleSetup setup;
+  setup.data = &d;
+  setup.peer = &bag;
+  setup.party = party.mons;
+  setup.party_count = party.count;
+  setup.player_name = "Red";
+  setup.money = &money;
+  setup.foe = &wild;
+  setup.foe_count = 1;
+  setup.seed = 11;
+  PIF_EXPECT_EQ(s.begin(setup), true);
+  Sprites sprites;
+  static BattleScreen scr;
+  scr.open(&s, &d, &sprites, &bag);
+  Driver dr;
+  dr.stack.push(&scr, dr.ui);
+  const auto at = [&](BattleScreen::Panel p, const char* what, int buttons) {
+    for (int i = 0; i < 2000 && scr.panel() != p; ++i) dr.step();
+    dr.step();
+    PIF_EXPECT_EQ(scr.panel() == p, true);
+    PIF_EXPECT_EQ(dr.ui.widget_count(), buttons);
+    test::expect_good_layout(dr.ui, what);
+  };
+  for (int style = 0; style < kThemeStyles; ++style) {
+    set_theme_style(style);
+    const bool tells = style >= 2;  // about the move under the cursor, without a button for it
+    at(BattleScreen::Panel::Command, "commands", 5);
+    dr.step(Act::Confirm);  // Fight
+    at(BattleScreen::Panel::Fight, "moves", tells ? 3 : 4);
+    if (tells) PIF_EXPECT_EQ(dr.p.has("Physical"), true);
+    dr.step(Act::Cancel);
+    at(BattleScreen::Panel::Command, "commands", 5);
+    dr.ui.focus(BattleScreen::kPartyId);
+    dr.step(Act::Confirm);
+    at(BattleScreen::Panel::Party, "party", 3);
+    dr.step(Act::Cancel);
+    at(BattleScreen::Panel::Command, "commands", 5);
+    dr.step(Act::Cancel);  // B goes to Run first
+    PIF_EXPECT_EQ(dr.ui.focused(), BattleScreen::kRunId);
+    dr.ui.focus(BattleScreen::kFightId);
+  }
+  set_theme_style(0);
+}
 
 PIF_TEST(battle_screen_plays_a_wild_battle_by_touch) {
   static std::vector<uint8_t> bytes;

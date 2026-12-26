@@ -32,9 +32,9 @@ ui::Result StartMenuScreen::update(ui::Ui& ui) {
   if (confirm_) {
     char since[48], line[80];
     since_text(info_.since_save, since, sizeof since);
-    p.text(160, 24, "Save before quitting?", 0.6f, th.text, Align::Center);
+    ui::plain_ground_text(p, 160, 24, "Save before quitting?", 0.6f, th.text, Align::Center);
     std::snprintf(line, sizeof line, "Last saved: %s", since);
-    p.text(160, 50, line, 0.45f, info_.since_save < 0 || info_.since_save >= 60 ? th.accent : th.dim, Align::Center);
+    ui::plain_ground_text(p, 160, 50, line, 0.45f, info_.since_save < 0 || info_.since_save >= 60 ? th.accent : th.dim, Align::Center);
     ui::Style save;
     save.primary = true;
     if (ui.button(kSaveQuitId, rect_of(8, 80, 304, 44), "Save and quit", save)) {
@@ -54,51 +54,44 @@ ui::Result StartMenuScreen::update(ui::Ui& ui) {
     }
     return ui::Result::Stay;
   }
-  if (th.pixel) {
-    // Trainer card (money and play time on the name row).
-    ui::Style ghost;
-    ghost.ghost = true;
-    if (ui.button(kCardId, {8, 8, 304, 56}, "", ghost)) {
-      action_ = Action::Card;
-      return ui::Result::Pop;
-    }
-    ui::draw_card(p, {8, 8, 304, 56}, ui.focused() == kCardId);
-    p.text_ds(302, 31, "Card background", 0.45f, th.accent, ui::theme().shadow, Align::Right);
-    p.text_ds(18, 16, info_.player_name, 0.6f, th.text, ui::theme().shadow);
-    char line[48];
-    std::snprintf(line, sizeof line, "$%d", info_.money);
-    p.text_ds(18, 32, line, 0.45f, th.dim, ui::theme().shadow);
-    std::snprintf(line, sizeof line, "Badges %d", info_.badges);
-    p.text_ds(18, 46, line, 0.45f, th.dim, ui::theme().shadow);
-    std::snprintf(line, sizeof line, "%u:%02u", static_cast<unsigned>(info_.play_seconds / 3600),
-                  static_cast<unsigned>(info_.play_seconds / 60 % 60));
-    p.text_ds(302, 16, line, 0.45f, th.text, ui::theme().shadow, Align::Right);
-    p.text_ds(302, 46, info_.map_name, 0.45f, th.dim, ui::theme().shadow, Align::Right);
-  } else {
-    p.text(160, 6, "Menu", 0.55f, th.accent, Align::Center);
+  const bool plain = th.look == ui::Look::FusionLab;
+  ui::Style ghost;
+  ghost.ghost = true;
+  if (th.look == ui::Look::KantoClassic) ui::draw_card(p, {8, 8, 305, 173}, false, 0, 0.2f);
+  // The player: money, badges and play time; opens the card's background.
+  if (ui.button(kCardId, card_rect(), "", ghost)) {
+    action_ = Action::Card;
+    return ui::Result::Pop;
   }
-  struct Tile {
-    ui::Id id;
-    const char* label;
-    Action act;
-    bool disabled;
-    uint32_t colour;
-  };
-  const Tile tiles[kTiles] = {{kDexId, "Pok\xC3\xA9""dex", Action::Dex, !info_.pokedex, 0xE87830FFu},
-                               {kPartyId, "Pok\xC3\xA9mon", Action::Party, info_.party == 0, 0x38B858FFu},
-                               {kBagId, "Bag", Action::Bag, false, 0xF0B030FFu},
-                               {kMapId, "Map", Action::Map, !info_.town_map, 0x30A0A8FFu},
-                               {kQuestsId, "Quests", Action::Quests, !info_.quests, 0xD06890FFu},
-                               {kSaveId, "Save", Action::Save, false, 0x4888D8FFu},
-                               {kOptionsId, "Options", Action::Options, false, 0x687880FFu},
-                               {kQuitId, "Quit game", Action::None, false, 0xE04848FFu},
-                               {kCloseId, "Close", Action::None, false, 0x9060C0FFu}};
+  draw_card(p, ui.focused() == kCardId);
+  using ui::px::Icon;
+  const Tile tiles[kTiles] = {
+      {kDexId, "Pok\xC3\xA9""dex", Action::Dex, !info_.pokedex, 0xE87830FFu, Icon::Dex, {"Look up the Pok\xC3\xA9mon", "you have seen and caught."}},
+      {kPartyId, "Pok\xC3\xA9mon", Action::Party, info_.party == 0, 0x38B858FFu, Icon::Ball,
+       {"Check and organize Pok\xC3\xA9mon", "that are traveling with you."}},
+      {kBagId, "Bag", Action::Bag, false, 0xF0B030FFu, Icon::Bag, {"Use, sort or toss", "the items you carry."}},
+      {kMapId, "Map", Action::Map, !info_.town_map, 0x30A0A8FFu, Icon::Map, {"See where you are", "in the region."}},
+      {kQuestsId, "Quests", Action::Quests, !info_.quests, 0xD06890FFu, Icon::Quests, {"Read what people have", "asked you to do."}},
+      {kSaveId, "Save", Action::Save, false, 0x4888D8FFu, Icon::Save, {"Save your progress", "so you can go on later."}},
+      {kOptionsId, "Options", Action::Options, false, 0x687880FFu, Icon::Gear, {"Change how the game", "looks, sounds and plays."}},
+      {kQuitId, "Quit game", Action::None, false, 0xE04848FFu, Icon::Quit, {"Go back to the", "title screen."}},
+      {kCloseId, "Close", Action::None, false, 0x9060C0FFu, Icon::Close, {"Close this menu", "and go on playing."}}};
+  static constexpr const char* kCardHelp[2] = {"Choose the background", "of your Trainer Card."};
+  if (th.look == ui::Look::KantoClassic) {
+    const Tile* at = nullptr;
+    for (const Tile& t : tiles)
+      if (ui.focused() == t.id) at = &t;
+    draw_help(p, at ? at->help : kCardHelp);
+  }
   for (int i = 0; i < kTiles; ++i) {
     ui::Style st;
     st.disabled = tiles[i].disabled;
     st.colour = tiles[i].colour;
+    st.ghost = !plain;
     if (tiles[i].id == kCloseId) st.glyph = "B";
-    if (!ui.button(tiles[i].id, tile_rect(i), tiles[i].label, st)) continue;
+    const bool hit = ui.button(tiles[i].id, tile_rect(i), tiles[i].label, st);
+    if (!plain) draw_tile(p, tiles[i], tile_rect(i), ui.focused() == tiles[i].id);
+    if (!hit) continue;
     if (tiles[i].id == kQuitId) {
       confirm_ = true;
       ui.focus(kSaveQuitId);
@@ -113,6 +106,91 @@ ui::Result StartMenuScreen::update(ui::Ui& ui) {
     return ui::Result::Pop;
   }
   return ui::Result::Stay;
+}
+
+void StartMenuScreen::draw_card(ui::Painter& p, bool selected) const {
+  const ui::Theme& th = ui::theme();
+  const ui::Rect r = card_rect();
+  char money[24], badges[24], played[16];
+  std::snprintf(money, sizeof money, "$%d", info_.money);
+  std::snprintf(badges, sizeof badges, "Badges %d", info_.badges);
+  std::snprintf(played, sizeof played, "%u:%02u", static_cast<unsigned>(info_.play_seconds / 3600),
+                static_cast<unsigned>(info_.play_seconds / 60 % 60));
+  switch (th.look) {
+    case ui::Look::JohtoTouch:
+      ui::draw_red_end_card(p, r, selected);
+      p.text_ds(40, 27, played, 0.5f, 0xFFFFFFFFu, 0x801818FFu, Align::Center);
+      p.text_ds(80, 15, info_.player_name, 0.5f, th.text, 0xC8C8C0FFu);
+      p.text(80, 34, money, 0.4f, th.dim);
+      p.text(150, 34, badges, 0.4f, th.dim);
+      p.text(276, 17, info_.map_name, 0.4f, th.dim, Align::Right);
+      ui::draw_icon(p, ui::px::Icon::Card, 286, 25);
+      return;
+    case ui::Look::KantoClassic:
+      if (selected) {
+        p.rect(r.x, r.y, r.w, r.h, 0xF8E8D8FFu, 0.35f);
+        ui::draw_cursor(p, r.x + 5, r.y + 11, 0.45f);
+      }
+      ui::draw_icon(p, ui::px::Icon::Card, r.x + 15, r.y + 8);
+      p.text_ds(r.x + 38, r.y + 3, info_.player_name, 0.5f, th.text, th.shadow);
+      p.text(r.x + 38, r.y + 18, money, 0.4f, th.text);
+      p.text(r.x + r.w - 5, r.y + 18, played, 0.4f, 0x7088A0FFu, Align::Right);
+      return;
+    case ui::Look::UnovaSleek:
+      ui::draw_footer(p, {0, 0, 320, 45});
+      p.rect(0, 44, 320, selected ? 2 : 1, 0xF8F8F8FFu, 0.31f);
+      if (selected) p.outline(2, 2, 316, 40, 2, 0xF8F8F8FFu, 0.31f);
+      ui::draw_icon(p, ui::px::Icon::Card, 14, 14);
+      p.text(44, 7, info_.player_name, 0.5f, th.text);
+      p.text(44, 25, money, 0.4f, th.dim);
+      p.text(114, 25, badges, 0.4f, th.dim);
+      p.text(308, 7, played, 0.5f, th.text, Align::Right);
+      p.text(308, 25, info_.map_name, 0.4f, th.dim, Align::Right);
+      return;
+    default: break;
+  }
+  if (!th.pixel) return p.text(160, 6, "Menu", 0.55f, th.accent, Align::Center);
+  ui::draw_card(p, r, selected);
+  p.text_ds(302, 31, "Card background", 0.45f, th.accent, th.shadow, Align::Right);
+  p.text_ds(18, 16, info_.player_name, 0.6f, th.text, th.shadow);
+  p.text_ds(18, 32, money, 0.45f, th.dim, th.shadow);
+  p.text_ds(18, 46, badges, 0.45f, th.dim, th.shadow);
+  p.text_ds(302, 16, played, 0.45f, th.text, th.shadow, Align::Right);
+  p.text_ds(302, 46, info_.map_name, 0.45f, th.dim, th.shadow, Align::Right);
+}
+
+void StartMenuScreen::draw_tile(ui::Painter& p, const Tile& t, ui::Rect r, bool selected) const {
+  const ui::Theme& th = ui::theme();
+  const uint32_t colour = t.disabled ? ui::kDisabled : t.colour;
+  switch (th.look) {
+    case ui::Look::JohtoTouch: {
+      const int cx = r.x + 31, cy = r.y + 28;
+      ui::draw_orb(p, cx, cy, colour, selected);
+      ui::draw_icon(p, t.icon, cx - 8, cy - 9);
+      ui::draw_slot(p, rect_of(cx - 30, cy + 31, 61, 15), 6, 0x101828FFu, 0x101828FFu, 0.3f);
+      p.text(cx + 0.5f, cy + 32, t.label, 0.4f, t.disabled ? 0x788898FFu : 0xF8F8F8FFu, Align::Center, 0.4f);
+      return;
+    }
+    case ui::Look::KantoClassic:
+      if (selected) {
+        p.rect(r.x, r.y, r.w, r.h, 0xF8E8D8FFu, 0.35f);
+        ui::draw_cursor(p, r.x + 5, r.y + 11, 0.45f);
+      }
+      ui::draw_icon(p, t.icon, r.x + 15, r.y + 8);
+      p.text_ds(r.x + 38, r.y + 10, t.label, 0.5f, t.disabled ? 0xA0A8B0FFu : th.text, th.shadow);
+      return;
+    default:
+      ui::draw_card(p, r, selected);
+      p.rect(r.x + 2, r.y + 12, 4, r.h - 15, colour, 0.31f);
+      ui::draw_icon(p, t.icon, r.x + 12, r.y + 18);
+      p.text(r.x + 35, r.y + 20, t.label, 0.5f, t.disabled ? 0x686C78FFu : th.text);
+      return;
+  }
+}
+
+void StartMenuScreen::draw_help(ui::Painter& p, const char* const (&help)[2]) {
+  ui::draw_card(p, {8, 184, 305, 51}, false, 0x285068FFu);
+  for (int i = 0; i < 2; ++i) p.text_ds(18, 192 + 16.0f * i, help[i], 0.5f, 0xF8F8F8FFu, 0x102838FFu);
 }
 
 void StartMenuScreen::draw_top(ui::Painter& p) {

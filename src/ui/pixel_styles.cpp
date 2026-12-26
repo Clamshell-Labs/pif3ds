@@ -305,15 +305,17 @@ Image chamfer(int w, int h, uint32_t base, int cut, bool selected) {
   return a;
 }
 
-Image pinstripes(int w, int h, int ox, int oy) {
+Image slants(int w, int h, int period, uint32_t ground, uint32_t line, int ox, int oy) {
   Image a(w, h);
   for (int y = 0; y < h; ++y)
     for (int x = 0; x < w; ++x) {
-      const int d = ((x + ox) % 6 - (y + oy) % 6 + 6) % 6;
-      a.at(x, y) = d < 2 ? 0x22252DFFu : 0x1A1C22FFu;
+      const int d = ((x + ox) % period - (y + oy) % period + period) % period;
+      a.at(x, y) = d < 2 ? line : ground;
     }
   return a;
 }
+
+Image pinstripes(int w, int h, int ox, int oy) { return slants(w, h, 6, 0x1A1C22FFu, 0x22252DFFu, ox, oy); }
 
 Image fight_oval(int w, int h, bool selected) {
   Image a(w, h);

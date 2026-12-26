@@ -25,7 +25,7 @@ const char* const kLabels[kSettings] = {
     "Autosave", "When healing", "After trainer battles", "Every x steps"};
 // Descriptions as IF words them where it has the option.
 const char* const kHelp[kSettings] = {
-    "The look of the menus. More styles are coming.",
+    "The look of the menus. Left and Right show the others.",
     "Sets the speed at which the text is displayed.",
     "Volume of the background music and jingles.",
     "Volume of sound effects and Pok\xC3\xA9mon cries.",

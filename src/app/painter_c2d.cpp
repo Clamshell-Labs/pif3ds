@@ -293,6 +293,13 @@ void C2dPainter::put_pixmap(uint64_t key, const ui::px::Image& img) {
   best->used = ++use_clock_;
 }
 
+void C2dPainter::drop_pixmaps() {
+  for (Slot& sl : slots_) {
+    if (sl.live) C3D_TexDelete(&sl.tex);
+    sl.live = false;
+  }
+}
+
 void C2dPainter::pixmap(uint64_t key, float x, float y, float depth) {
   for (Slot& sl : slots_)
     if (sl.live && sl.key == key) {

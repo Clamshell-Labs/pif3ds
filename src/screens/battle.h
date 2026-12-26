@@ -71,6 +71,21 @@ class BattleScreen : public ui::Screen {
   void on_new_request(ui::Ui& ui, const battle::BattleSession::Request& r);
   void safari_panel(ui::Ui& ui);
   void command_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
+  uint32_t quick_ball(const battle::BattleSession::Request& r) const;  // 0: none
+  void draw_balls(ui::Painter& p, int side, int x, int y) const;
+  // The four big commands of the other styles (D-132): the text on each, its colour and its button.
+  struct Command {
+    ui::Id id;
+    const char* label;
+    uint32_t colour;
+    bool disabled;
+  };
+  // The one picked, or -1.
+  int command_buttons(ui::Ui& ui, const Command (&commands)[4]);
+  bool quick_button(ui::Ui& ui, uint32_t ball);
+  bool styled_commands(ui::Ui& ui, const battle::BattleSession::Request& r, uint32_t quick);  // true: answered
+  void draw_move(ui::Painter& p, const battle::Move& m, ui::Rect r, bool usable, bool selected) const;
+  void draw_move_info(ui::Painter& p, const battle::Move& m) const;
   void fight_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
   void target_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
   void party_panel(ui::Ui& ui, const battle::BattleSession::Request& r);
@@ -82,6 +97,7 @@ class BattleScreen : public ui::Screen {
   bool anim_done(const battle::BattleSession::Request& r) const;
   int shown_hp(int idx) const;
   void hp_box(ui::Painter& p, int idx) const;
+  void hp_box_styled(ui::Painter& p, int idx, ui::Rect r) const;
   void hp_box_pixel(ui::Painter& p, int idx, ui::Rect r) const;
   void backdrop_pixel(ui::Painter& p) const;
   battle::FxPoint stands_at(int idx) const;
@@ -111,6 +127,7 @@ class BattleScreen : public ui::Screen {
   void* dex_user_ = nullptr;
   bool reading_ = false;  // that page is up for Req::DexEntry
   bool naming_ = false;  // the keyboard is up for Req::Name
+  int info_slot_ = 0;   // the move told about while the cursor is elsewhere
   bool info_ = false;   // move details strip (Y)
   uint32_t last_ball_ = 0;  // quick throw (Y): the last ball thrown
   uint32_t pending_quick_ = 0;  // a quick throw waiting for the engine's Bag request

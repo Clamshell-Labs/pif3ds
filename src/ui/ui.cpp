@@ -284,6 +284,25 @@ void draw_plate(Painter& p, Rect r, bool selected, float depth) {
   piece(p, key_of(6, r.w, r.h, 0, 0, base, 0), r.x, r.y, depth, [&] { return px::kanto_plate(r.w, r.h, base); });
 }
 
+void draw_party_ground(Painter& p) {
+  if (!is(Look::KantoClassic)) return draw_ground(p, {0, 0, 320, 240});
+  piece(p, key_of(19, 320, 240, 0, 0, 0, 0), 0, 0, 0.1f, [&] { return px::slants(320, 240, 8, 0x304860FFu, 0x2A4058FFu); });
+}
+
+void party_ground_text(Painter& p, float x, float y, const char* s, float scale, uint32_t classic, Align a) {
+  if (is(Look::KantoClassic)) return p.text_ds(x, y, s, scale, 0xF8F8F8FFu, 0x182838FFu, a);
+  ground_text(p, x, y, s, scale, classic, a);
+}
+
+void draw_empty_plate(Painter& p, Rect r) {
+  if (fusion()) return;
+  if (is(Look::UnovaSleek)) return draw_card(p, r, false, 0x202229FFu);
+  const bool johto = is(Look::JohtoTouch);
+  draw_slot(p, r, johto ? 12 : 6, 0, johto ? 0x5870A0FFu : 0x5878A0FFu, 0.3f);
+}
+
+float info_text_x() { return fusion() ? 212 : 215; }
+
 void draw_picture_frame(Painter& p, Rect r, float depth) {
   const Theme& th = theme();
   if (!th.pixel) return;
@@ -382,6 +401,17 @@ void draw_slot(Painter& p, Rect r, int radius, uint32_t fill, uint32_t edge, flo
   piece(p, key_of(17, r.w, r.h, radius, 0, fill, edge), r.x, r.y, depth, [&] { return px::slot(r.w, r.h, radius, fill, edge); });
 }
 
+void draw_red_end_card(Painter& p, Rect r, bool selected, float depth) {
+  const int o = selected ? px::kRingPad : 0;
+  piece(p, key_of(18, r.w, r.h, selected, 0, 0, 0), r.x - o, r.y - o, depth, [&] {
+    px::CardStyle cs;
+    cs.outline = 0x101828FFu, cs.lip = 0xD0D4DCFFu, cs.r = 10;
+    cs.left = 63, cs.left_fill = 0xE83838FFu, cs.left_lip = 0xA82838FFu;
+    cs.ring = 0xF8D030FFu, cs.ring_edge = 0x101820FFu;
+    return selected ? px::card_selected(r.w, r.h, cs) : px::card(r.w, r.h, cs);
+  });
+}
+
 void draw_party_ball(Painter& p, int x, int y, int state) {
   const bool johto = is(Look::JohtoTouch);
   const uint32_t edge = johto ? 0x101820FFu : 0x000000FFu, empty = johto ? 0x3A4660FFu : 0x2C3038FFu;
@@ -475,6 +505,18 @@ void draw_top_title(Painter& p, const char* title) {
   p.text_ds(6, 4, title, 0.5f, th.title_ink, th.title_shadow, Align::Left, 0.8f);
 }
 
+void draw_bar_title(Painter& p, const char* title) {
+  p.rect(0, 0, 320, 20, 0x385878FFu, 0.2f);
+  p.rect(0, 0, 320, 1, 0x5880A8FFu, 0.21f);
+  p.rect(0, 20, 320, 1, 0x203850FFu, 0.2f);
+  p.text_ds(8, 4, title, 0.5f, 0xF8F8F8FFu, 0x203850FFu);
+}
+
+void draw_corner_title(Painter& p, const char* title, int w) {
+  piece(p, key_of(15, w, 19, 0, 0, 0, 0), 0, 0, 0.2f, [&] { return px::slant_plate(w, 19, true, 0xF8F8F8FFu, 0); });
+  p.text(8, 3, title, 0.5f, 0x1A1C22FFu);
+}
+
 void draw_footer(Painter& p, Rect r, float depth) {
   const Theme& th = theme();
   if (!th.pixel) return p.rect(r.x, r.y, r.w, r.h, th.panel, depth);
@@ -521,7 +563,7 @@ bool Ui::button(Id id, Rect r, const char* label, const Style& s) {
     const bool sel = focus_ == id;
     if (s.ghost) {
       // nothing drawn: the caller paints the hint
-    } else if (s.plate && !down) {
+    } else if (s.plate && (!down || !fusion())) {
       draw_plate(*p_, r, sel);
     } else if (!label || !*label) {
       draw_card(*p_, r, sel, down ? th.pressed : th.panel);
@@ -587,8 +629,10 @@ int Ui::tabs(Id id, Rect r, const char* const* labels, int n, int current) {
                     static_cast<int16_t>(tr.h - 6)};
       const auto ty = static_cast<float>(button_text_y(cr));
       if (is(Look::KantoClassic)) {
-        draw_card(*p_, cr, sel && focus_ == id, sel ? th.panel : 0xC0D0E0FFu);
-        p_->text(cr.x + cr.w / 2.0f, ty, labels[i], 0.5f, sel ? th.text : th.dim, Align::Center, 0.4f);
+        const bool narrow = cr.w < 40;  // the frame needs the room
+        const Rect wr = narrow ? Rect{static_cast<int16_t>(cr.x - 2), cr.y, static_cast<int16_t>(cr.w + 4), cr.h} : cr;
+        draw_card(*p_, wr, sel && focus_ == id, sel ? th.panel : 0xC0D0E0FFu);
+        p_->text(wr.x + wr.w / 2.0f, narrow ? ty + 1 : ty, labels[i], narrow ? 0.4f : 0.5f, sel ? th.text : th.dim, Align::Center, 0.4f);
         continue;
       }
       const uint32_t base = tab_colour(sel);
