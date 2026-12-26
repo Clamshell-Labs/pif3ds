@@ -35,6 +35,7 @@ void SlotInfo::fill(const world::GameState& gs, const char* where) {
   owned = s.owned;
   party = s.party;
   seconds = s.seconds;
+  difficulty = gs.shown_difficulty();
   problem[0] = 0;
 }
 
@@ -173,6 +174,7 @@ void SlotScreen::draw_card(ui::Painter& p, int i, ui::Rect r) const {
                 static_cast<unsigned>(s.seconds / 60 % 60));
   p.text(v, r.y + 5, line, 0.45f, th.text, Align::Right, 0.56f);
   p.text(x, r.y + 22, s.location, 0.42f, th.accent, Align::Left, 0.56f);
+  p.text(v, r.y + 22, s.difficulty, 0.42f, th.dim, Align::Right, 0.56f);
   std::snprintf(line, sizeof line, "Badges %d   Pok\xC3\xA9" "dex %d   Party %d%s", s.badges, s.owned, s.party,
                 s.from_backup ? "   (backup)" : "");
   p.text(x, r.y + 37, line, 0.38f, th.dim, Align::Left, 0.56f);

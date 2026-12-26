@@ -162,7 +162,10 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   static constexpr const char* kOptionsPath = "sdmc:/3ds/pif3ds/options.dat";
   // SaveSink: the save card's Save button.
   bool save_game() override;
-  bool save_game_at(int map_id, int x, int y, int dir);
+  bool save_game_at(int map_id, int x, int y, int dir, bool quiet = false);
+  void autosave();
+  int autosave_note_ = 0;  // frames left of "Game saved"
+  bool autosaved_ = false;
   // LaunchHost: the launch screen's music, slot deletion and options.
   void launch_music(Music m) override;
   bool delete_slot(int slot) override;

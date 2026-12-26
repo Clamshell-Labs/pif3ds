@@ -205,20 +205,26 @@ bool Battle::can_use_item(uint32_t item, int idx, int party_index, int move, boo
   }
   if (e->sound && b && b->has_active_ability("SOUNDPROOF"_h)) return no();
   const bool ok = able(p);
+  auto no_healing_here = [&] { return no("Your challenge options prevent healing!"); };
   const int total = p.stats[mon::kHp];
   switch (e->kind) {
-    case Kind::Hp: case Kind::HpQuarter: case Kind::HpFull: return ok && p.hp != total ? true : no();
+    case Kind::Hp: case Kind::HpQuarter: case Kind::HpFull:
+      if (!ok || p.hp == total) return no();
+      return no_healing ? no_healing_here() : true;
     case Kind::Cure: return ok && S(p.status) == e->amount ? true : no();
     case Kind::FullHeal: return ok && (p.status != Status::None || (b && b->effects[Confusion])) ? true : no();
     case Kind::FullRestore:
-      return ok && (p.hp != total || p.status != Status::None || (b && b->effects[Confusion])) ? true : no();
-    case Kind::Revive: case Kind::MaxRevive: return ok ? no() : true;
+      if (!ok || (p.hp == total && p.status == Status::None && !(b && b->effects[Confusion]))) return no();
+      return no_healing ? no_healing_here() : true;
+    case Kind::Revive: case Kind::MaxRevive:
+      if (ok) return no();
+      return no_reviving ? no("Your challenge options prevent you from reviving fainted Pokémon!") : true;
     case Kind::Pp: return ok && restore_pp(*data, p, b, move, 0, true) ? true : no();
     case Kind::PpAll:
       for (int i = 0; ok && i < mon::kMaxMoves; ++i)
         if (restore_pp(*data, p, b, i, 0, true)) return true;
       return no();
-    case Kind::Meal: return true;  // the game has no check of its own for these
+    case Kind::Meal: return no_healing ? no_healing_here() : true;  // the game has no other check for these
     case Kind::Flute: return b && b->effects[Attract] >= 0 ? true : no();
     case Kind::Confusion: return b && b->effects[Confusion] ? true : no();
     case Kind::Stat: return b && b->can_raise_stat_stage(static_cast<BStat>(e->amount), b) ? true : no();

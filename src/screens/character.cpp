@@ -4,6 +4,9 @@
 #include <cstring>
 
 #include "core/symbol.h"
+#include "screens/options.h"
+#include "ui/wrap.h"
+#include "world/game_state.h"
 
 namespace pif::screens {
 
@@ -12,7 +15,8 @@ using ui::Align;
 
 void CharacterScreen::open() {
   name_[0] = 0;
-  female_ = asking_ = typing_ = cancelled_ = false;
+  female_ = asking_ = choosing_ = typing_ = cancelled_ = false;
+  difficulty_ = world::GameState::kNormal;
   skin_ = 5;
   hair_ = 3;
 }
@@ -37,11 +41,37 @@ ui::Result CharacterScreen::update(ui::Ui& ui) {
     std::snprintf(name_, sizeof name_, "%s", is_default ? "" : keyboard_.text());
     ui.focus(female_ ? kFemaleId : kMaleId);
   }
+  if (choosing_) {
+    ui::ground_text(p, 160, 12, "Game's difficulty?", 0.55f, th.accent, Align::Center);
+    for (int d = 0; d < 3; ++d) {
+      const ui::Id id = static_cast<ui::Id>(kEasyId + d);
+      if (ui.focused() == id) difficulty_ = d;
+      ui::Style st;
+      st.primary = difficulty_ == d;
+      if (ui.button(id, difficulty_rect(d), world::GameState::difficulty_name(d), st)) {
+        difficulty_ = d;
+        return ui::Result::Pop;
+      }
+    }
+    ui::Style back;
+    back.glyph = "B";
+    if (ui.button(kBackId, rect_of(8, 196, 100, 38), "Back", back) || ui.act(Act::Cancel)) {
+      ui.consume();
+      choosing_ = false;
+      ui.focus(kConfirmId);
+    }
+    return ui::Result::Stay;
+  }
   if (asking_) {
     ui::ground_text(p, 160, 40, "Is this information correct?", 0.5f, th.accent, Align::Center);
     ui::Style yes;
     yes.primary = true;
-    if (ui.button(kYesId, rect_of(8, 72, 148, 96), "Yes", yes)) return ui::Result::Pop;
+    if (ui.button(kYesId, rect_of(8, 72, 148, 96), "Yes", yes)) {
+      asking_ = false;
+      choosing_ = true;
+      ui.focus(static_cast<ui::Id>(kEasyId + difficulty_));
+      return ui::Result::Stay;
+    }
     if (ui.button(kNoId, rect_of(164, 72, 148, 96), "No") || ui.act(Act::Cancel)) {
       ui.consume();
       asking_ = false;
@@ -86,6 +116,16 @@ ui::Result CharacterScreen::update(ui::Ui& ui) {
 
 void CharacterScreen::draw_top(ui::Painter& p) {
   const ui::Theme& th = ui::theme();
+  if (choosing_) {
+    p.rect(0, 0, 400, 240, 0xC8DCE0FFu, 0.1f);
+    ui::draw_top_title(p, world::GameState::difficulty_name(difficulty_));
+    ui::draw_card(p, {40, 64, 320, 104}, false, 0xF8F8F8FFu, 0.2f);
+    char lines[4][80];
+    const int n = ui::wrap_text(p, difficulty_help(difficulty_), 0.5f, 288, &lines[0][0], 80, 4);
+    for (int i = 0; i < n; ++i) p.text(56, 78 + i * 18.0f, lines[i], 0.5f, th.text, Align::Left, 0.4f);
+    p.text(200, 184, "You can change it later in Options, under Challenge.", 0.45f, th.dim, Align::Center, 0.4f);
+    return;
+  }
   // Kept below depth 0.5, where the app draws the sprites.
   p.rect(0, 0, 400, 240, 0xC8DCE0FFu, 0.1f);
   ui::draw_top_title(p, "Your character");

@@ -346,6 +346,17 @@ void World::close_message(int choice) {
   if (!msg_.active) return;
   msg_.active = false;
   msg_.choice_count = 0;
+  if (no_revive_page_ == 1) {
+    no_revive_page_ = 2;
+    show_message("The first Pokémon in your party will be revived at 1 HP.", false);
+    msg_owner_ = nullptr;
+    return;
+  }
+  if (no_revive_page_ == 2) {
+    no_revive_page_ = 0;
+    say_start_over();
+    return;
+  }
   if (start_over_pending_) {
     // pbStartOver: Settings::STARTING_OVER_SWITCH tells the nurse (or Mom)
     // to greet the player; then the transfer.
@@ -655,9 +666,11 @@ void World::report_unsupported(const char* what, int code) {
 // ---------------------------------------------------------------------------
 // Battles
 
-void World::heal(mon::Party* party) const {
+// Pokemon#heal, which leaves fainted ones alone under "No reviving".
+void World::heal(mon::Party* party, bool revive) const {
   for (int i = 0; i < party->count; ++i) {
     mon::Pokemon& p = party->mons[i];
+    if (!revive && p.hp == 0) continue;
     p.hp = p.stats[mon::kHp];
     p.status = mon::Status::None;
     p.status_count = 0;
@@ -670,8 +683,20 @@ void World::heal(mon::Party* party) const {
 }
 
 void World::heal_party() {
-  heal(&gs_->party);
+  heal(&gs_->party, !gs_->challenge.no_reviving);
   gs_->touch();
+}
+
+// A lost battle that goes on (canLose). With "No reviving" the PC game can leave
+// the player without anyone able to fight; as after blacking out, one gets 1 HP.
+void World::heal_after_loss() {
+  heal_party();
+  if (gs_->party.able_count() > 0) return;
+  for (int i = 0; i < gs_->party.count; ++i)
+    if (!gs_->party.mons[i].egg()) {
+      gs_->party.mons[i].hp = 1;
+      break;
+    }
 }
 
 bool BattleRules::set_size(const char* name) {
@@ -828,9 +853,12 @@ void World::finish_battle(const BattleRequest& r, int decision) {
   }
   if (gs_->partner.type && !r.frontier) {  // with a partner, everyone rests after each battle
     heal_party();
-    if (mons_) heal(&gs_->partner.party);
+    if (mons_) heal(&gs_->partner.party, true);
   }
-  if (lost && r.can_lose) heal_party();
+  if (lost && r.can_lose) heal_after_loss();
+  if (decision == 1 && r.kind == BattleRequest::Kind::Trainer && !r.frontier && gs_->autosave_on() &&
+      gs_->switch_on(GameState::kSwitchAutosaveWin))
+    gs_->autosave_due = true;
   if (decision == 1 && r.waited) gs_->set_self_switch(current_map(), r.waited, 0, true);
   Interpreter* owner = r.from_event ? battle_owner_ : nullptr;
   battle_ = BattleRequest{};
@@ -986,9 +1014,22 @@ bool World::restore_selection() {
 }
 
 void World::start_over() {
-  heal_party();
   gs_->set_switch(141, false);  // SWITCH_TEAMED_WITH_ERIKA_SEWERS
   gs_->menu_disabled = false;
+  start_over_pending_ = true;
+  no_revive_page_ = 0;
+  if (gs_->challenge.no_reviving && gs_->party.able_count() == 0) {  // handle_no_reviving_defeat
+    heal_after_loss();
+    no_revive_page_ = 1;
+    show_message("Your challenge options prevent you from reviving Pokémon, but you need to have at least one Pokémon in your party.", false);
+    msg_owner_ = nullptr;
+    return;
+  }
+  heal_party();
+  say_start_over();
+}
+
+void World::say_start_over() {
   if (gs_->on_trip())
     show_message(gs_->switch_on(1100) ? "Hey, are you okay over there? Let me take you back to the dock."
                                       : "Hey, are you okay over there? Let me take you back to the beach.",
@@ -999,7 +1040,6 @@ void World::start_over() {
   else
     show_message("You scurry back home, protecting your exhausted Pokémon from any further harm...", false);
   msg_owner_ = nullptr;
-  start_over_pending_ = true;
 }
 
 const char* World::mon_name(const mon::Pokemon& p) const {
@@ -2236,6 +2276,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       gs.center_x = player_.x;
       gs.center_y = player_.y;
       gs.center_dir = player_.dir;
+      if (gs.autosave_on() && gs.variable(GameState::kVarAutosaveHealing) == 0) gs.autosave_due = true;
       *ret = Value::of_bool(true);
       return true;
     case Native::PbTrainerIntro: case Native::PbTrainerEnd:
@@ -2396,7 +2437,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       slot.mon = gs.party.mons[i];
       slot.start_level = slot.mon.level;
       gs.party.remove(i);
-      slot.mon.hp = slot.mon.stats[mon::kHp];
+      if (slot.mon.hp > 0 || !gs.challenge.no_reviving) slot.mon.hp = slot.mon.stats[mon::kHp];
       slot.mon.status = mon::Status::None;
       slot.mon.status_count = 0;
       for (int m = 0; m < mon::kMaxMoves; ++m) {

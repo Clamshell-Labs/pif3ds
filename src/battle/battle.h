@@ -656,6 +656,11 @@ class Battle {
   bool money_gain = true;        // @moneyGain
   int32_t* money = nullptr;      // the player's money (internal battles)
   int badge_count = 0;           // pbLoseMoney's multiplier
+  // Difficulty and challenge options (D-121).
+  bool easy = false, hard = false;
+  bool switch_style = true;      // @switchStyle: "Will you switch your Pokémon?"
+  bool level_caps = false;       // no EXP at or over the level cap
+  bool no_reviving = false, no_healing = false;  // items from the Bag
   Pokemon caught_mons[kMaxParty];  // @caughtPokemon (caught_count of them)
   Move replaced_moves[kMaxBattlers];  // chosen moves forgotten mid-round (learn_move)
 
@@ -761,6 +766,8 @@ class Battle {
   double modify_catch_rate(uint32_t ball, double rate, Battler& battler, const mon::Species& s);
   void pursuit(int idx_switcher);
   void message_on_recall(Battler& b);
+  bool offer_switch(int foe, int idx_party);
+  const char* replacement_name(int idx, int idx_party);
   void messages_on_replace(int idx, int idx_party);
   int last_in_team(int idx) const;  // pbLastInTeam: whom an Illusion copies
   void set_seen(const Battler& b);  // pbSetSeen

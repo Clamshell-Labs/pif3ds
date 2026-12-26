@@ -486,6 +486,42 @@ void World::step_daycare() {
   }
 }
 
+// Autosave "every x steps". The game counts all steps ever taken; here it is
+// the steps since the last save.
+void World::step_autosave() {
+  GameState& gs = *gs_;
+  ++gs.steps_since_save;
+  const int every = gs.variable(GameState::kVarAutosaveSteps);
+  if (gs.autosave_on() && gs.switch_on(GameState::kSwitchAutosaveSteps) && every > 0 && gs.steps_since_save >= every)
+    gs.autosave_due = true;
+}
+
+// 001_Overworld.rb, "Poison party Pokémon": 1 HP every fourth step, down to
+// the last one, where the poison fades. Not on easy.
+void World::step_poison() {
+  GameState& gs = *gs_;
+  if (!mons_ || gs.difficulty() == GameState::kEasy || msg_.active || main_.running() || transferring()) return;
+  if (++poison_steps_ % 4 != 0) return;
+  bool flashed = false;
+  for (int i = 0; i < gs.party.count; ++i) {
+    mon::Pokemon& p = gs.party.mons[i];
+    if (p.egg() || p.hp == 0 || p.status != mon::Status::Poison ||
+        mons_->ability_hash(p.ability) == symbol_hash("IMMUNITY"))
+      continue;
+    if (!flashed) start_flash(163, 73, 164, 128, 8);
+    flashed = true;
+    if (p.hp > 1) --p.hp;
+    if (p.hp > 1) continue;
+    p.status = mon::Status::None;
+    p.status_count = 0;
+    char text[128];
+    std::snprintf(text, sizeof text, "%s survived the poisoning.\nThe poison faded away!", mon_name(p));
+    say(text);
+    break;  // one at a time; the next one is due with the next message
+  }
+  if (flashed) gs.touch();
+}
+
 constexpr int kVarHiddenMap = 226, kVarEggsHatched = 298;
 
 // 003_UI_EggHatching.rb: each step brings every egg closer to hatching, faster
@@ -799,6 +835,8 @@ void World::update(const PlayerInput& in) {
     if (!p.route.forcing) update_repel();
     if (step_safari()) return;
     step_radar();
+    step_autosave();
+    if (!p.route.forcing) step_poison();
     if (!triggered && !p.route.forcing && !msg_.active) step_encounter();
   }
   if (p.route.forcing) return;

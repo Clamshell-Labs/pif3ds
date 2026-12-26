@@ -1,5 +1,6 @@
 #include "mon/trainers.h"
 
+#include <cmath>
 #include <cstring>
 
 #include "core/bytes.h"
@@ -68,14 +69,19 @@ bool TrainerData::find(uint32_t type_hash, const char* name, int version, Traine
 }
 
 int build_trainer_party(const MonData& data, const TrainerInfo& t, PlaceholderFn placeholder, void* ctx,
-                        uint32_t owner_id, Rng& rng, Pokemon out[kPartySize], int force_level) {
+                        uint32_t owner_id, Rng& rng, Pokemon out[kPartySize], int force_level, bool hard) {
   int n = 0;
   for (int i = 0; i < t.party_count && n < kPartySize; ++i) {
     const uint8_t* e = t.party + kMonSize * i;
     uint32_t species = rd32(e);
     const bool replaced = (species & kPlaceholderFlag) != 0;
     if (replaced) species = placeholder ? placeholder(ctx, static_cast<int>(species & ~kPlaceholderFlag)) : 0;
-    const int level = force_level > 0 ? force_level : e[4];
+    const int listed = force_level > 0 ? force_level : e[4];
+    int level = listed;
+    if (hard && force_level <= 0) {
+      level = static_cast<int>(std::ceil(listed * kHardLevels));
+      if (level > data.max_level()) level = data.max_level();
+    }
     Species s;
     if (!species || !compose_id(data, species, &s)) continue;
     Pokemon p;
@@ -112,8 +118,8 @@ int build_trainer_party(const MonData& data, const TrainerInfo& t, PlaceholderFn
     p.item = data.item_number(rd32(e + 16));
     const int natures = data.nature_total() > 0 ? data.nature_total() : 1;
     p.nature = static_cast<uint8_t>(e[7] != 0xFF ? e[7] : (species + static_cast<uint32_t>(t.type_id)) % natures);
-    const int iv = level / 2 < kIvMax ? level / 2 : kIvMax;
-    const int ev = level * 3 / 2 < 510 / 6 ? level * 3 / 2 : 510 / 6;
+    const int iv = listed / 2 < kIvMax ? listed / 2 : kIvMax;
+    const int ev = listed * 3 / 2 < 510 / 6 ? listed * 3 / 2 : 510 / 6;
     for (int k = 0; k < kStatCount; ++k) {
       p.iv[k] = static_cast<uint8_t>(iv);
       p.ev[k] = static_cast<uint8_t>(ev);

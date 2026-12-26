@@ -38,6 +38,7 @@ struct SlotInfo {
   char location[48] = {};
   int badges = 0, owned = 0, party = 0;
   uint32_t seconds = 0;
+  const char* difficulty = "";
   char problem[64] = {};  // why a damaged slot could not load
 
   void fill(const world::GameState& gs, const char* location);

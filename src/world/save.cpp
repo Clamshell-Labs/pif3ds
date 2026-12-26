@@ -282,6 +282,13 @@ struct SaveCodec {
       Section s(w, "LRND");  // the Pokémon have their learned moves
     }
     {
+      Section s(w, "CHAL");
+      const GameState::Challenge& c = gs.challenge;
+      w.u8(gs.lowest_difficulty);
+      w.u8((c.level_caps ? 1 : 0) | (c.set_style ? 2 : 0) | (c.no_reviving ? 4 : 0) | (c.no_heals_battle ? 8 : 0) |
+           (c.no_heals_field ? 16 : 0));
+    }
+    {
       Section s(w, "COIN");
       w.i32(gs.coins);
     }
@@ -490,6 +497,14 @@ struct SaveCodec {
         }
       } else if (tag == fourcc("LRND")) {
         gs.moves_kept = true;
+      } else if (tag == fourcc("CHAL")) {
+        const uint32_t lowest = r.u8(), f = r.u8();
+        gs.lowest_difficulty = static_cast<uint8_t>(lowest <= 2 ? lowest : 1);
+        gs.challenge.level_caps = f & 1;
+        gs.challenge.set_style = f & 2;
+        gs.challenge.no_reviving = f & 4;
+        gs.challenge.no_heals_battle = f & 8;
+        gs.challenge.no_heals_field = f & 16;
       } else if (tag == fourcc("COIN")) {
         gs.coins = r.i32();
       } else if (tag == fourcc("SAFA")) {

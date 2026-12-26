@@ -318,11 +318,12 @@ int MonData::level_for_exp(uint8_t g, uint32_t exp) const {
   return max_level_;
 }
 
-int MonData::level_cap(int badges) const {
+int MonData::level_cap(int badges, bool hard) const {
   if (!lcap_ || badges < 0) return 0;
   const int nb_badges = lcap_.data[0], count = lcap_.data[1];
   if (badges >= nb_badges || badges >= count) return 0;
-  return lcap_.data[4 + badges];
+  const int cap = lcap_.data[4 + badges];
+  return hard ? static_cast<int>(cap * kHardLevels) : cap;
 }
 
 }  // namespace pif::mon

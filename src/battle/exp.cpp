@@ -34,7 +34,7 @@ void Battle::gain_exp() {
       const int pi = b.participants[k];
       if (pi < mine && able(p1[pi])) ++num_partic;
     }
-    const bool exp_all = peer && peer->has_item("EXPALL"_h);
+    const bool exp_all = easy || (peer && peer->has_item("EXPALL"_h));
     bool share[kMaxSideParty] = {};
     int sharers = 0;
     for (int i = 0; i < mine && !exp_all; ++i) {
@@ -124,10 +124,10 @@ void Battle::gain_exp_one(int idx_party, Battler& defeated, int num_partic, cons
   int boosted = item_exp_gain(data->item_hash(pkmn.item), exp);
   if (boosted < 0) boosted = item_exp_gain(initial_items[0][idx_party], exp);
   if (boosted >= 0) exp = boosted;
-  // IF 6.9: at or over the badge level cap a Pokémon gains 60% (the "level caps"
-  // challenge option, which makes it 0, isn't offered; hard mode's 1.1x cap neither).
-  const int cap = data->level_cap(badge_count);
-  if (cap > 0 && pkmn.level >= cap) exp = static_cast<int>(std::floor(exp * 0.6));
+  // IF 6.9: at or over the badge level cap a Pokémon gains 60%, or nothing
+  // with the "level caps" challenge option.
+  const int cap = data->level_cap(badge_count, hard);
+  if (cap > 0 && pkmn.level >= cap) exp = level_caps ? 0 : static_cast<int>(std::floor(exp * 0.6));
   uint32_t exp_final = pkmn.exp + static_cast<uint32_t>(exp);
   if (exp_final > max_exp) exp_final = max_exp;
   const int gained = static_cast<int>(exp_final - pkmn.exp);

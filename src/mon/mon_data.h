@@ -88,6 +88,9 @@ struct MoveInfo {
   uint32_t flags = 0;  // bit n = flag letter 'a' + n
 };
 
+// Settings::HARD_MODE_LEVEL_MODIFIER: trainers' levels and the level cap in hard mode.
+constexpr double kHardLevels = 1.1;
+
 class MonData {
  public:
   bool load(const PackView& data);
@@ -154,7 +157,8 @@ class MonData {
 
   // IF 6.9 soft level cap (LCAP, Settings::LEVEL_CAPS_KANTO): the cap for this
   // many badges, or 0 when there is none (older packs, or all badges earned).
-  int level_cap(int badges) const;
+  // getCurrentLevelCap: hard mode raises it by 10%.
+  int level_cap(int badges, bool hard = false) const;
 
  private:
   int index_of(uint16_t id) const;

@@ -258,6 +258,10 @@ bool BagScreen::use_at_once(uint32_t item) {
 }
 
 void BagScreen::use_sacred_ash() {
+  if (gs_->challenge.no_reviving) {
+    msg_.show("Your challenge options prevent you from reviving fainted Pok\xC3\xA9mon!");
+    return;
+  }
   char text[96] = "It won't have any effect.";
   int n = 0;
   for (int i = 0; i < gs_->party.count; ++i) {
@@ -466,6 +470,8 @@ void BagScreen::finish_medicine(int move) {
   ctx.data = data_;
   ctx.map_id = gs_->map_id;
   ctx.move = move;
+  ctx.no_healing = gs_->challenge.no_heals_field;
+  ctx.no_reviving = gs_->challenge.no_reviving;
   if (mon::use_medicine(asked_item_, &m, mon::display_name(m, sp), text, sizeof text, ctx) == mon::UseResult::Used)
     gs_->add_item(asked_item_, -1);
   msg_.show(text);
@@ -546,7 +552,12 @@ bool BagScreen::party_picked(int i, ui::Ui&) {
     return false;
   }
   if (item == symbol_hash("RARECANDY")) {
-    if (evo_ && m.level < data_->max_level() && evo_->open_rare_candy(data_, &m, gs_->map_id, gs_->day(), sprites_, dex_)) {
+    if (m.hp == 0 && gs_->challenge.no_reviving) {  // the higher max. HP would bring it back
+      msg_.show("Your challenge options prevent you from reviving fainted Pok\xC3\xA9mon!");
+      return false;
+    }
+    const int cap = gs_->challenge.level_caps ? data_->level_cap(gs_->badge_count(), gs_->difficulty() == world::GameState::kHard) : 0;
+    if (evo_ && (cap == 0 || m.level < cap) && m.level < data_->max_level() && evo_->open_rare_candy(data_, &m, gs_->map_id, gs_->day(), sprites_, dex_)) {
       gs_->set_variable(265, gs_->variable(265) + 1);  // VAR_STAT_RARE_CANDY
       gs_->add_item(item, -1);
       next_ = evo_;

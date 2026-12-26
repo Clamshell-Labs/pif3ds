@@ -21,6 +21,7 @@ struct UseContext {
   const MonData* data = nullptr;
   int map_id = 0;
   int move = -1;
+  bool no_healing = false, no_reviving = false;  // challenge options
 };
 UseResult use_medicine(uint32_t item, Pokemon* p, const char* name, char* msg, size_t cap,
                        const UseContext& ctx = UseContext{});

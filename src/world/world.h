@@ -610,6 +610,8 @@ class World : public ScriptHost, public SwitchSource {
     home_dir_ = dir;
   }
   void start_over();  // pbStartOver
+  // A line to tap away, outside any event. Only while the player is free.
+  void notice(const char* text) { say(text); }
 
   // Things the player does on the map outside of events (world_field.cpp,
   // D-072). use_field_item: an item picked in the Bag that acts here.
@@ -838,6 +840,11 @@ class World : public ScriptHost, public SwitchSource {
   Interpreter* battle_owner_ = nullptr;
   int home_map_ = 0, home_x_ = 0, home_y_ = 0, home_dir_ = 2;
   bool start_over_pending_ = false;  // transfer once the start-over message closes
+  int no_revive_page_ = 0;           // which line of handle_no_reviving_defeat is up, 0 = none
+  void say_start_over();
+  int poison_steps_ = 0;
+  void step_poison();
+  void step_autosave();
   Interpreter* after_start_over_ = nullptr;
   bool after_start_over_result_ = false;
   bool trainer_battle(Interpreter& in, BattleRequest r, Value* ret);
@@ -846,7 +853,8 @@ class World : public ScriptHost, public SwitchSource {
   int other_trainer_watching() const;
   bool request_battle(Interpreter& in, const BattleRequest& r, Value* ret);
   void heal_party();
-  void heal(mon::Party* party) const;
+  void heal(mon::Party* party, bool revive) const;
+  void heal_after_loss();
 
   // The slots' shared memory, and each slot's part of it.
   struct Room {

@@ -297,7 +297,7 @@ bool Overworld::save_game() {
   return save_game_at(world_.current() ? world_.current()->map_id : kStartMap, p.x, p.y, p.dir);
 }
 
-bool Overworld::save_game_at(int map_id, int x, int y, int dir) {
+bool Overworld::save_game_at(int map_id, int x, int y, int dir, bool quiet) {
   world::SaveSpot spot;
   spot.map_id = map_id;
   spot.x = x;
@@ -313,7 +313,8 @@ bool Overworld::save_game_at(int map_id, int x, int y, int dir) {
   if (ok) {
     has_save_ = true;
     last_save_seconds_ = state_.play_seconds;
-    audio_.play_default_se(audio::Default::SaveSe);
+    if (!quiet) audio_.play_default_se(audio::Default::SaveSe);
+    state_.steps_since_save = 0;
     slots_[slot_].fill(state_, map_name_);
     if (options_.last_slot != slot_) {
       options_.last_slot = static_cast<uint8_t>(slot_);
@@ -321,6 +322,18 @@ bool Overworld::save_game_at(int map_id, int x, int y, int dir) {
     }
   }
   return ok;
+}
+
+// Autosave (D-121): what set it off may be an event, a battle or a step; the
+// save waits until the player could have opened the menu to save by hand.
+void Overworld::autosave() {
+  if (!state_.autosave_due || !dock_enabled() || world_.transferring() || world_.battle_pending()) return;
+  const world::Player& p = world_.player();
+  if (p.jumping || p.route.forcing || !world_.current()) return;
+  state_.autosave_due = false;
+  autosaved_ = save_game_at(world_.current()->map_id, p.x, p.y, p.dir, true);
+  if (!autosaved_) state_.steps_since_save = 0;  // not at every step from here on
+  autosave_note_ = 90;
 }
 
 // Reads every slot's save for the cards; leaves state_ reset.
@@ -473,6 +486,8 @@ void Overworld::after_screens() {
     state_.skin = static_cast<uint8_t>(character_.skin());
     state_.hair_version = static_cast<uint8_t>(character_.hair());
     state_.running_shoes = true;
+    state_.set_difficulty(character_.difficulty());
+    state_.lowest_difficulty = static_cast<uint8_t>(character_.difficulty());
     // The intro's last event (map 186) wakes the player in their bedroom,
     // the map common event 101 would pick: 69 for a boy aged 10, 68 for a girl.
     begin_play(state_.player_character == 1 ? 68 : 69, 8, 9, world::kUp);
@@ -667,6 +682,7 @@ void Overworld::name_trainer(battle::Trainer* out, uint32_t type, const char* na
     if (const char* v = state_.variable_str(12)) name = v;
   std::snprintf(out->name, sizeof out->name, "%s", name);
   std::snprintf(out->type_name, sizeof out->type_name, "%s", type_name);
+  if (state_.difficulty() == world::GameState::kHard) out->skill = 100;  // Trainer#skill_level
   std::snprintf(out->full_name, sizeof out->full_name, "%s %s", type_name, name);
 }
 
@@ -674,7 +690,7 @@ void Overworld::equip_trainer(const mon::TrainerInfo& t, const char* end_speech,
   char speech[battle::kMsgBytes];
   world::expand_message(end_speech[0] ? end_speech : t.lose_text, speech, sizeof speech, state_);
   std::snprintf(out->lose_text, sizeof out->lose_text, "%s", speech);
-  out->skill = t.skill;
+  out->skill = std::max(out->skill, t.skill);  // 100 on hard
   out->base_money = t.base_money;
   out->item_count = std::min(t.item_count, battle::kMaxFoeItems);
   for (int i = 0; i < out->item_count; ++i) out->items[i] = t.item(i);
@@ -692,11 +708,11 @@ bool Overworld::ready_partner(battle::Trainer* out) {
   }
   if (p.party.count == 0)
     p.party.count = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng,
-                                             p.party.mons);
+                                             p.party.mons, 0, state_.difficulty() == world::GameState::kHard);
   if (p.party.able_count() == 0) return false;
   *out = battle::Trainer{};
   name_trainer(out, p.type, t.name, t.type_name);
-  out->skill = t.skill;
+  out->skill = std::max(out->skill, t.skill);
   return true;
 }
 
@@ -705,6 +721,7 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
   world::BattleRequest r = request;
   int n = 0, n2 = 0;
   battle::BattleSetup s;
+  const bool hard = state_.difficulty() == world::GameState::kHard;
   if (r.kind == world::BattleRequest::Kind::Wild) {
     if (make_wild(r.species, r.level, &foe[0])) {
       n = 1;
@@ -748,7 +765,7 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
         if (mon::create_pokemon(mons_, r.custom[i], r.force_level, owner, state_.mon_rng, &foe[n])) ++n;
     } else {
       n = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng, foe,
-                                   r.force_level);
+                                   r.force_level, hard);
     }
     foe_trainer_ = battle::Trainer{};
     name_trainer(&foe_trainer_, r.trainer_type, t.name, t.type_name);
@@ -763,7 +780,8 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
         world_.set_status("trainer %s (version %d) is not in data.pak", r.second_name, r.second_version);
         return false;
       }
-      n2 = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng, foe2);
+      n2 = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng, foe2,
+                                    0, hard);
       foe_trainer2_ = battle::Trainer{};
       name_trainer(&foe_trainer2_, r.second_type, t.name, t.type_name);
       equip_trainer(t, r.second_speech, &foe_trainer2_);
@@ -785,9 +803,14 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
   s.player_name = state_.player_name;
   s.player_id = state_.trainer_id;
   s.money = &state_.money;
-  int badges = 0;
-  for (int b = 0; b < 16; ++b) badges += (state_.badges >> b) & 1;
-  s.badge_count = badges;
+  s.badge_count = state_.badge_count();
+  const world::GameState::Challenge& c = state_.challenge;
+  s.easy = state_.difficulty() == world::GameState::kEasy;
+  s.hard = hard;
+  s.switch_style = !c.set_style;
+  s.level_caps = c.level_caps;
+  s.no_reviving = c.no_reviving;
+  s.no_healing = c.no_heals_battle;
   s.map_id = world_.current() ? world_.current()->map_id : 0;
   s.time_of_day = state_.hour >= 20 || state_.hour < 6 ? 2 : (state_.hour >= 17 ? 1 : 0);
   s.seed = state_.mon_rng.next() ^ static_cast<uint32_t>(svcGetSystemTick());
@@ -1109,6 +1132,7 @@ void Overworld::update(uint32_t down, uint32_t held) {
     if (start_battle(req)) return;
     world_.finish_battle(req, 0);
   }
+  autosave();
   const world::Player& p = world_.player();
   const int map_id = world_.current() ? world_.current()->map_id : -1;
   if (p.x != last_x_ || p.y != last_y_ || map_id != last_map_ ||
@@ -1253,7 +1277,7 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
   const bool ending = stack_.top() && (stack_.top() == &credits_scr_ || stack_.top() == &hall_scr_);
   if ((in_battle_ || ending || phase_ != Phase::Playing) && stack_.top()) {
     stack_.top()->draw_top(painter_);  // the battle, title or ending covers the whole top screen
-    if (stack_.top() == &character_) {
+    if (stack_.top() == &character_ && !character_.on_difficulty()) {
       // Both looks at 1x on the screen's two pads; the chosen one walks.
       for (int g = 0; g < 2; ++g) {
         const bool chosen = character_.female() == (g == 1);
@@ -1454,6 +1478,13 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
   }
   draw_quiz();
   if (uint16_t body, head; world_.artwork(&body, &head)) draw_picture(body, head, false);
+  if (autosave_note_ > 0) {
+    --autosave_note_;
+    const ui::Rect r = screens::rect_of(kTopW - 124, 6, 118, 24);
+    ui::draw_panel(painter_, r, false, 0.6f);
+    painter_.text(r.cx(), r.y + 5, autosaved_ ? "Game saved" : "Autosave failed", 0.45f,
+                  autosaved_ ? ui::theme().text : ui::theme().danger, ui::Align::Center, 0.61f);
+  }
   msg_box_.draw(world_);
   if (ui::Screen* scr = stack_.top()) scr->draw_top(painter_);
 }
@@ -1793,6 +1824,12 @@ void Overworld::after_start_menu() {
     options_open_ = false;
     msg_box_.set_reveal_per_frame(options_.reveal_per_frame());
     if (options_scr_.changed()) store_options();
+    if (state_.difficulty() < state_.lowest_difficulty) {  // PokemonOption_Scene#pbEndScene
+      state_.lowest_difficulty = state_.difficulty();
+      char text[96];
+      std::snprintf(text, sizeof text, "The savefile's lowest selected difficulty was changed to %s.", state_.shown_difficulty());
+      world_.notice(text);
+    }
     refresh_text();
     return;
   }
@@ -1832,7 +1869,7 @@ void Overworld::after_start_menu() {
       break;
     case A::Options:
       options_scr_.set_update_host(this);
-      options_scr_.open(&options_);
+      options_scr_.open(&options_, &state_, &mons_);
       options_open_ = true;
       painter_.clear_text();
       stack_.push(&options_scr_, ui_);

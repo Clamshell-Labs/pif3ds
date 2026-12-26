@@ -94,9 +94,7 @@ void World::ask(const char* text, Field then) {
 }
 
 int World::badge_count() const {
-  int n = 0;
-  for (uint32_t b = gs_->badges; b; b &= b - 1) ++n;
-  return n;
+  return gs_->badge_count();
 }
 
 int World::mon_with_move(uint32_t move) const {

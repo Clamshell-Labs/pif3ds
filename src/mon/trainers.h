@@ -7,8 +7,7 @@
 
 // Trainer parties: the TRNR record of data.pak (docs/FORMATS.md), the
 // trainers the exported maps battle, and GameData::Trainer#to_trainer
-// (010_Data/002_PBS data/013_Trainer.rb) for classic mode at normal
-// difficulty without randomizers.
+// (010_Data/002_PBS data/013_Trainer.rb) for classic mode without randomizers.
 namespace pif::mon {
 
 // TRNR species values with this bit set name a game variable that holds the
@@ -53,8 +52,10 @@ using PlaceholderFn = uint32_t (*)(void* ctx, int variable);
 // nature (species id + type id) % 25 unless listed, IVs level / 2 and EVs
 // level * 3 / 2 (capped), full HP. Pokémon whose species isn't in scope (or
 // an unset placeholder) are left out. force_level > 0 replaces the listed
-// levels. Returns the party size.
+// levels. hard raises the listed levels by 10%, but not the IVs and EVs, which
+// follow the listed level. Returns the party size.
 int build_trainer_party(const MonData& data, const TrainerInfo& t, PlaceholderFn placeholder, void* ctx,
-                        uint32_t owner_id, Rng& rng, Pokemon out[kPartySize], int force_level = 0);
+                        uint32_t owner_id, Rng& rng, Pokemon out[kPartySize], int force_level = 0,
+                        bool hard = false);
 
 }  // namespace pif::mon

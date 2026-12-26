@@ -948,8 +948,11 @@ void Battle::eor_switch(bool favor_draws) {
       if (!owned_by_player(idx)) {
         if (wild && opposes(idx)) continue;
         const int p = switch_in_between(idx);
-        // The "will you switch?" prompt needs internalBattle and the
-        // switch battle style (M6c).
+        // Only in single battles, and before the foe's next one comes out.
+        if (internal_battle && switch_style && trainer_battle() && side_size[0] == 1 && opposes(idx) &&
+            !battlers[0].fainted() && !switched[0] && can_choose_non_active(0) && battlers[0].effects[Outrage] == 0 &&
+            offer_switch(idx, p))
+          switched[0] = true;
         recall_and_replace(idx, p);
         switched[idx] = any = true;
       } else if (trainer_battle()) {
@@ -975,6 +978,20 @@ void Battle::eor_switch(bool favor_draws) {
 }
 
 
+// "Will you switch your Pokémon?" (pbEORSwitch); true if the player did.
+bool Battle::offer_switch(int foe, int idx_party) {
+  char q[kMsgBytes];
+  const char* who = owner_name(foe);
+  if (hard) format(q, sizeof q, "{1} is about to send in a new Pokémon. Will you switch your Pokémon?", who);
+  else format(q, sizeof q, "{1} is about to send in {2}. Will you switch your Pokémon?", who, replacement_name(foe, idx_party));
+  if (!display_confirm(q)) return false;
+  const int p = switch_in_between(0, false, true);
+  if (p < 0) return false;
+  message_on_recall(battlers[0]);
+  recall_and_replace(0, p);
+  return true;
+}
+
 void Battle::recall_and_replace(int idx, int idx_party, bool random_replacement, bool baton_pass) {
   if (!battlers[idx].fainted()) scene->recall(idx);
   battlers[idx].abilities_on_switch_out();
@@ -999,13 +1016,18 @@ void Battle::message_on_recall(Battler& b) {
   }
 }
 
-void Battle::messages_on_replace(int idx, int idx_party) {
+// The name to announce: with Illusion, that of the team's last Pokémon.
+const char* Battle::replacement_name(int idx, int idx_party) {
   const Pokemon* p = &party_of(idx)[idx_party];
   if (p->ability != kNone16 && data->ability_hash(p->ability) == "ILLUSION"_h) {
     const int last = last_in_team(idx);
     if (last >= 0) p = &party_of(idx)[last];
   }
-  const char* nm = mon_name(*p);
+  return mon_name(*p);
+}
+
+void Battle::messages_on_replace(int idx, int idx_party) {
+  const char* nm = replacement_name(idx, idx_party);
   if (owned_by_player(idx)) {
     const Battler& o = *battlers[idx].direct_opposing();
     if (o.fainted() || o.hp == o.totalhp)

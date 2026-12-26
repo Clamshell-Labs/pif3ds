@@ -122,8 +122,14 @@ UseResult no_effect(char* msg, size_t cap) {
   return UseResult::NoEffect;
 }
 
+UseResult no_healing_here(char* msg, size_t cap) {
+  std::snprintf(msg, cap, "Your challenge options prevent healing!");
+  return UseResult::NoEffect;
+}
+
 // pbHPItem.
-UseResult hp_item(Pokemon* p, int amount, const char* name, char* msg, size_t cap) {
+UseResult hp_item(Pokemon* p, int amount, const char* name, char* msg, size_t cap, bool no_healing) {
+  if (no_healing) return no_healing_here(msg, cap);
   if (p->hp == 0 || p->hp >= p->stats[kHp]) return no_effect(msg, cap);
   const int gain = restore_hp(p, amount);
   std::snprintf(msg, cap, "%s's HP was restored by %d points.", name, gain);
@@ -177,9 +183,9 @@ UseResult apply(const Entry* e, Pokemon* p, const char* name, char* msg, size_t 
   const bool fainted = p->hp == 0;
   const int total = p->stats[kHp];
   switch (e->kind) {
-    case Kind::Hp: return hp_item(p, e->amount, name, msg, cap);
-    case Kind::HpQuarter: return hp_item(p, total / 4, name, msg, cap);
-    case Kind::HpFull: return hp_item(p, total - p->hp, name, msg, cap);
+    case Kind::Hp: return hp_item(p, e->amount, name, msg, cap, ctx.no_healing);
+    case Kind::HpQuarter: return hp_item(p, total / 4, name, msg, cap, ctx.no_healing);
+    case Kind::HpFull: return hp_item(p, total - p->hp, name, msg, cap, ctx.no_healing);
     case Kind::Cure:
       if (fainted || static_cast<int>(p->status) != e->amount) return no_effect(msg, cap);
       heal_status(p);
@@ -192,6 +198,7 @@ UseResult apply(const Entry* e, Pokemon* p, const char* name, char* msg, size_t 
       return UseResult::Used;
     case Kind::FullRestore: {
       if (fainted || (p->hp == total && p->status == Status::None)) return no_effect(msg, cap);
+      if (ctx.no_healing) return no_healing_here(msg, cap);  // the PC game forgets this one
       const int gain = restore_hp(p, total - p->hp);
       heal_status(p);
       if (gain > 0) std::snprintf(msg, cap, "%s's HP was restored by %d points.", name, gain);
@@ -201,20 +208,25 @@ UseResult apply(const Entry* e, Pokemon* p, const char* name, char* msg, size_t 
     case Kind::Revive:
     case Kind::MaxRevive:
       if (!fainted) return no_effect(msg, cap);
+      if (ctx.no_reviving) {
+        std::snprintf(msg, cap, "Your challenge options prevent you from reviving fainted Pokémon!");
+        return UseResult::NoEffect;
+      }
       p->hp = static_cast<uint16_t>(e->kind == Kind::MaxRevive ? total : (total / 2 > 0 ? total / 2 : 1));
       heal_status(p);
       std::snprintf(msg, cap, "%s's HP was restored.", name);
       return UseResult::Used;
     case Kind::PoisonHp:
+      if (ctx.no_healing) return no_healing_here(msg, cap);
       // Poisons even when it then has no effect, as upstream.
       if (p->status != Status::Poison && !fainted) {
         p->status = Status::Poison;
         p->status_count = 0;
-        const UseResult r = hp_item(p, e->amount, name, msg, cap);
+        const UseResult r = hp_item(p, e->amount, name, msg, cap, false);
         std::snprintf(msg, cap, "%s was poisoned from eating the mushroom.", name);
         return r;
       }
-      return hp_item(p, e->amount, name, msg, cap);
+      return hp_item(p, e->amount, name, msg, cap, false);
     default: break;
   }
   if (!ctx.data) return UseResult::NotHandled;
@@ -266,7 +278,9 @@ UseResult apply(const Entry* e, Pokemon* p, const char* name, char* msg, size_t 
 UseResult use_medicine(uint32_t item, Pokemon* p, const char* name, char* msg, size_t cap, const UseContext& ctx) {
   const Entry* e = find(item);
   if (!e || !p || !p->exists() || p->egg()) return UseResult::NotHandled;
+  const bool fainted = p->hp == 0;
   const UseResult r = apply(e, p, name, msg, cap, ctx);
+  if (fainted && ctx.no_reviving) p->hp = 0;  // more max. HP would bring it back
   if (r == UseResult::Used && e->happy != Happy::None) change_happiness(ctx.data, p, e->happy, ctx.map_id);
   return r;
 }

@@ -2032,7 +2032,7 @@ int function_code_score(int score, Move& m, Battler& user, Battler& target, int 
             score -= 90;
           } else {
             score -= 50;
-            score -= 30;  // switchStyle: the battle is in Switch style
+            if (battle.switch_style) score -= 30;
           }
         }
       } else {

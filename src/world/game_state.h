@@ -97,6 +97,40 @@ class GameState {
   int32_t safari_map = 0;
   int32_t safari_balls = 0;
   int32_t safari_steps = 0;
+  // Difficulty (SWITCH_GAME_DIFFICULTY_EASY / _HARD) and the challenge options
+  // of $PokemonSystem. Kept with the game, not with the console (D-121).
+  enum Difficulty : uint8_t { kEasy, kNormal, kHard };
+  static constexpr int kSwitchEasy = 665, kSwitchHard = 666;
+  Difficulty difficulty() const { return switch_on(kSwitchHard) ? kHard : switch_on(kSwitchEasy) ? kEasy : kNormal; }
+  void set_difficulty(int d) {
+    set_switch(kSwitchEasy, d == kEasy);
+    set_switch(kSwitchHard, d == kHard);
+  }
+  int badge_count() const {
+    int n = 0;
+    for (uint32_t b = badges; b; b &= b - 1) ++n;
+    return n;
+  }
+  static const char* difficulty_name(int d) { return d == kEasy ? "Easy" : d == kHard ? "Hard" : "Normal"; }
+  // Player#lowest_difficulty: the lowest this game was ever played on.
+  uint8_t lowest_difficulty = kNormal;
+  // getDisplayDifficulty: what the save card and the Hall of Fame say.
+  const char* shown_difficulty() const {
+    return difficulty_name(difficulty() < lowest_difficulty ? static_cast<int>(difficulty()) : lowest_difficulty);
+  }
+  struct Challenge {
+    bool level_caps = false;  // no EXP at or over the level cap
+    bool set_style = false;   // no "Will you switch your Pokémon?"
+    bool no_reviving = false;
+    bool no_heals_battle = false, no_heals_field = false;  // healing items
+  };
+  Challenge challenge;
+  // Autosave.rb: AUTOSAVE_ENABLED_SWITCH and what sets it off.
+  static constexpr int kSwitchAutosave = 48, kVarAutosaveHealing = 24, kSwitchAutosaveWin = 783,
+                       kSwitchAutosaveSteps = 784, kVarAutosaveSteps = 236;
+  bool autosave_on() const { return switch_on(kSwitchAutosave); }
+  bool autosave_due = false;  // for the app: save once the player is free to; not saved
+  int steps_since_save = 0;   // not saved
   int32_t coins = 0;  // Game Corner coins (Player#coins), at most kMaxCoins
   uint32_t trainer_id = 0x00C0FFEE;  // Trainer#id (shininess, ownership)
   mon::Party party;

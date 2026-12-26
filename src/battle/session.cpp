@@ -52,6 +52,12 @@ bool BattleSession::begin(const BattleSetup& s) {
   battle_.money_gain = s.money_gain;
   battle_.exp_gain = s.exp_gain;
   battle_.badge_count = s.badge_count;
+  battle_.easy = s.easy;
+  battle_.hard = s.hard;
+  battle_.switch_style = s.switch_style;
+  battle_.level_caps = s.level_caps;
+  battle_.no_reviving = s.no_reviving;
+  battle_.no_healing = s.no_healing;
   battle_.map_id = s.map_id;
   battle_.time_of_day = s.time_of_day;
   battle_.can_lose = s.can_lose;

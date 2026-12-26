@@ -30,6 +30,7 @@ struct BattleSetup {
   bool internal = true;   // false: no EXP, money or items (the Battle Tower)
   bool money_gain = true, exp_gain = true;  // the battle rules "noMoney" and "noExp"
   Weather weather = Weather::None;  // outside
+  bool easy = false, hard = false, switch_style = true, level_caps = false, no_reviving = false, no_healing = false;
   bool foe_flees = false;  // a roaming Pokémon
   int safari_balls = 0;  // > 0: a Safari Zone battle with this many balls
   // Foe: a wild party (trainer == nullptr) or a trainer's.
