@@ -42,6 +42,7 @@
 #include "screens/selection.h"
 #include "screens/start_menu.h"
 #include "screens/town_map.h"
+#include "screens/randomizer.h"
 #include "screens/trainer_card.h"
 #include "screens/wear.h"
 #include "screens/storage.h"
@@ -54,6 +55,8 @@
 #include "ui/ui.h"
 #include "world/charset.h"
 #include "world/game_state.h"
+#include "world/new_game.h"
+#include "world/randomizer.h"
 #include "world/script.h"
 #include "world/terrain.h"
 #include "world/save.h"
@@ -210,6 +213,8 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   bool start_battle(const world::BattleRequest& request);
   bool make_wild(uint32_t species, int level, mon::Pokemon* out);
   void name_trainer(battle::Trainer* out, uint32_t type, const char* name, const char* type_name) const;
+  bool find_trainer(uint32_t type, const char* name, int version, mon::TrainerInfo* out) const;
+  int make_team(const mon::TrainerInfo& t, int force_level, mon::Pokemon* out);
   void equip_trainer(const mon::TrainerInfo& t, const char* end_speech, battle::Trainer* out);
   bool ready_partner(battle::Trainer* out);
   void after_battle();
@@ -283,6 +288,8 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   size_t credits_len_ = 0;
   screens::KeyboardScreen keyboard_;
   screens::CharacterScreen character_;
+  bool carried_ = false;  // New Game+: state_ holds an earlier game's Pokémon
+  screens::RandomizerScreen randomizer_scr_;
   screens::MartScreen mart_scr_;
   screens::SlotMachineScreen slot_machine_;
   screens::VoltorbFlipScreen voltorb_flip_;
@@ -327,7 +334,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   char map_name_[96] = "";
   const char* place_line(char* buf, size_t size) const;
   battle::Trainer foe_trainer_, foe_trainer2_, partner_;
-  mon::TrainerData trainers_;
+  mon::TrainerData trainers_, remix_trainers_, expert_trainers_;
   GamePeer peer_;
   world::BattleRequest battle_req_;
   bool in_battle_ = false;   // a battle (or its evolutions) is under way

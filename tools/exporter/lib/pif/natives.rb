@@ -319,7 +319,11 @@ module PIF
       "boutique" => [2, 2],
       "randomizePlayerOutfitUnlocked" => [0, 0],
       "pbBGSPlay" => [1, 3], # event command 245
-      "__bgs_fade" => [1, 1]
+      "__bgs_fade" => [1, 1],
+      "openRandomizerMenu" => [0, 0],
+      "sumRandomOptions" => [0, 0],
+      "pbShuffleTrainersCustom" => [0, 0],
+      "unlockNewGamePlus" => [0, 0]
     }.freeze
 
     NAMES = TABLE.keys.freeze

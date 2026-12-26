@@ -4,6 +4,7 @@
 #include <ctime>
 
 #include "mon/fusion.h"
+#include "world/randomizer.h"
 
 namespace pif::screens {
 
@@ -108,7 +109,8 @@ void HallOfFameScreen::draw_top(ui::Painter& p) {
   p.text_ds(200, kStripY + 4, record ? "League champion!" : "Welcome to the Hall of Fame!", 0.5f, kGold, kShadow,
             Align::Center, 0.8f);
   char line[64];
-  std::snprintf(line, sizeof line, "%s    Classic (%s)", date_, gs_->shown_difficulty());
+  std::snprintf(line, sizeof line, "%s    %s (%s)", date_,
+                world::game_mode_name(world::game_mode(*gs_)), gs_->shown_difficulty());
   p.text_ds(200, kStripY + 21, record ? "Congratulations!" : line, 0.5f, kWhite, kShadow, Align::Center, 0.8f);
 }
 

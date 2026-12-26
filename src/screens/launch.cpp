@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "ui/theme.h"
+#include "world/randomizer.h"
 
 namespace pif::screens {
 
@@ -35,7 +36,9 @@ void SlotInfo::fill(const world::GameState& gs, const char* where) {
   owned = s.owned;
   party = s.party;
   seconds = s.seconds;
+  mode = world::game_mode_name(world::game_mode(gs));
   difficulty = gs.shown_difficulty();
+  new_game_plus = gs.new_game_plus;
   problem[0] = 0;
 }
 
@@ -174,7 +177,8 @@ void SlotScreen::draw_card(ui::Painter& p, int i, ui::Rect r) const {
                 static_cast<unsigned>(s.seconds / 60 % 60));
   p.text(v, r.y + 5, line, 0.45f, th.text, Align::Right, 0.56f);
   p.text(x, r.y + 22, s.location, 0.42f, th.accent, Align::Left, 0.56f);
-  p.text(v, r.y + 22, s.difficulty, 0.42f, th.dim, Align::Right, 0.56f);
+  std::snprintf(line, sizeof line, "%s, %s", s.mode, s.difficulty);
+  p.text(v, r.y + 22, line, 0.42f, th.dim, Align::Right, 0.56f);
   std::snprintf(line, sizeof line, "Badges %d   Pok\xC3\xA9" "dex %d   Party %d%s", s.badges, s.owned, s.party,
                 s.from_backup ? "   (backup)" : "");
   p.text(x, r.y + 37, line, 0.38f, th.dim, Align::Left, 0.56f);
@@ -481,7 +485,7 @@ void CreditsScreen::draw_top(ui::Painter& p) {
 
 void LaunchScreen::open(const Setup& s) {
   s_ = s;
-  menu_ = false;
+  menu_ = plus_ = false;
   child_ = Child::None;
   next_ = nullptr;
   choice_ = Choice::None;
@@ -511,6 +515,15 @@ int LaunchScreen::first_empty_slot() const {
   return -1;
 }
 
+int LaunchScreen::plus_slot() const {
+  if (!s_.slots) return -1;
+  auto won = [&](int i) { return s_.slots[i].state == SlotInfo::State::Ok && s_.slots[i].new_game_plus; };
+  if (s_.last_slot >= 0 && s_.last_slot < world::kSaveSlots && won(s_.last_slot)) return s_.last_slot;
+  for (int i = 0; i < world::kSaveSlots; ++i)
+    if (won(i)) return i;
+  return -1;
+}
+
 ui::Result LaunchScreen::update(ui::Ui& ui) {
   ui::Painter& p = ui.painter();
   const ui::Theme& th = ui::theme();
@@ -523,7 +536,9 @@ ui::Result LaunchScreen::update(ui::Ui& ui) {
     next_ = nullptr;
     if (c == Child::Options && s_.host) s_.host->options_closed(s_.options_screen->changed());
     if (c == Child::Slots && s_.slot_screen->choice() != SlotScreen::Choice::None) {
-      choice_ = s_.slot_screen->choice() == SlotScreen::Choice::Continue ? Choice::Continue : Choice::NewGame;
+      choice_ = s_.slot_screen->choice() == SlotScreen::Choice::Continue ? Choice::Continue
+                : plus_                                                                ? Choice::NewGamePlus
+                                                                                       : Choice::NewGame;
       slot_ = s_.slot_screen->slot();
       return ui::Result::Pop;
     }
@@ -595,10 +610,16 @@ ui::Result LaunchScreen::update(ui::Ui& ui) {
   ui::Style ng;
   ng.primary = cont < 0;
   ng.colour = th.pixel ? 0x38B858FFu : 0;
-  if (ui.button(kNewId, rect_of(8, y0, 148, bh + big), "New Game", ng)) {
+  // With New Game+ the first row has three buttons.
+  const bool plus = plus_slot() >= 0;
+  const int w3 = 98;
+  const bool fresh = ui.button(kNewId, rect_of(8, y0, plus ? w3 : 148, bh + big), "New Game", ng);
+  const bool again = plus && ui.button(kPlusId, rect_of(111, y0, w3, bh + big), "New Game+", ng);
+  if (fresh || again) {
+    plus_ = again;
     const int empty = first_empty_slot();
     if (empty >= 0) {
-      choice_ = Choice::NewGame;
+      choice_ = again ? Choice::NewGamePlus : Choice::NewGame;
       slot_ = empty;
       return ui::Result::Pop;
     }
@@ -613,7 +634,8 @@ ui::Result LaunchScreen::update(ui::Ui& ui) {
     grey.colour = 0x687880FFu;
     purple.colour = 0x9060C0FFu;
   }
-  if (ui.button(kSlotsId, rect_of(164, y0, 148, bh + big), "Save slots", blue)) {
+  if (ui.button(kSlotsId, plus ? rect_of(214, y0, w3, bh + big) : rect_of(164, y0, 148, bh + big), "Save slots", blue)) {
+    plus_ = false;
     s_.slot_screen->open(s_.slots, s_.host, &show_, "");
     child_ = Child::Slots;
     next_ = s_.slot_screen;

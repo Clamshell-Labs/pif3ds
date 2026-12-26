@@ -59,8 +59,9 @@ using PlaceholderFn = uint32_t (*)(void* ctx, int variable);
 // level * 3 / 2 (capped), full HP. Pokémon whose species isn't in scope (or
 // an unset placeholder) are left out. force_level > 0 replaces the listed
 // levels. swap (may be null) can put another species in a listed one's place,
-// as the randomizer does; the Pokémon then gets level-up moves. hard raises the listed levels by 10%, but not the IVs and EVs, which
-// follow the listed level. Returns the party size.
+// as the randomizer does; the Pokémon then gets level-up moves. hard raises the
+// listed levels by 10%, but not the IVs and EVs, which follow the listed level.
+// Returns the party size.
 int build_trainer_party(const MonData& data, const TrainerInfo& t, PlaceholderFn placeholder, void* ctx,
                         uint32_t owner_id, Rng& rng, Pokemon out[kPartySize], int force_level = 0,
                         bool hard = false, SwapFn swap = nullptr);

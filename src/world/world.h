@@ -12,6 +12,7 @@
 #include "world/interpreter.h"
 #include "world/map.h"
 #include "world/map_anims.h"
+#include "world/randomizer.h"
 #include "world/screen_fx.h"
 #include "world/script.h"
 #include "world/terrain.h"
@@ -269,6 +270,7 @@ struct GameRequest {
     Hatch,  // the egg in party slot `slot` hatched
     Cards,  // the Trainer Card printer: `cards`, each at `price`
     TownMap,  // a map on a wall (pbShowMap)
+    Randomizer,  // the randomizer's settings (openRandomizerMenu)
     Trade,  // party slot `slot` came for `sent`, from `trader`
     Wear,   // clothes, hats or hair (`wear`); a shop sells `cards`
   };
@@ -516,7 +518,11 @@ class World : public ScriptHost, public SwitchSource {
     return true;
   }
   const Quiz& quiz() const { return quiz_; }
-  void set_sprite_facts(SpriteFacts* f) { sprite_facts_ = f; }
+  void set_sprite_facts(SpriteFacts* f) {
+    sprite_facts_ = f;
+    randomizer_.set_sprites(f);
+  }
+  const Randomizer& randomizer() const { return randomizer_; }
   bool take_game_request(GameRequest* out) {
     if (!game_pending_ || game_taken_) return false;
     game_taken_ = true;
@@ -685,7 +691,8 @@ class World : public ScriptHost, public SwitchSource {
   // Species from a script value: an id_number, a fusion id or a symbol hash.
   uint32_t species_from_value(const Value& v) const;
   // pbAddPokemon and friends. Returns false (with a message) if it cannot.
-  bool give_pokemon(Interpreter& in, const Value& species, int level, bool announce, bool party_only, Value* ret);
+  bool give_pokemon(Interpreter& in, const Value& species, int level, bool announce, bool party_only, bool as_listed,
+                    Value* ret);
 
   // Events as characters (world_events.cpp).
   void setup_page(MapSlot& s, int ev, int page);
@@ -735,6 +742,7 @@ class World : public ScriptHost, public SwitchSource {
   void advance_tone();
 
   // League rematches (world_league.cpp).
+  bool league_ranks() const;
   bool league_menu(Interpreter& in, Value* ret);
   int league_rank(int choice) const;
   bool unlock_league_rank(Interpreter& in);
@@ -767,6 +775,7 @@ class World : public ScriptHost, public SwitchSource {
   bool step_started_ = false;
   Encounters encounters_;
   int enc_map_ = -1;
+  Randomizer randomizer_;
   WildEncounter wild_;
   bool wild_pending_ = false;
   BattleRequest battle_;

@@ -1,6 +1,7 @@
 #include "world/randomizer.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 
 #include "core/symbol.h"
@@ -94,6 +95,14 @@ const char* game_mode_name(GameMode m) {
   return kNames[static_cast<int>(m)];
 }
 
+const char* const kStarterSetNames[kStarterSets] = {"Kanto", "Johto", "Hoenn", "Sinnoh", "Kalos", "Mixed"};
+
+void set_starter_set(GameState& gs, int set) {
+  static constexpr int kSwitch[kStarterSets] = {kSwKantoStarters,  kSwJohtoStarters, kSwHoennStarters,
+                                                kSwSinnohStarters, kSwKalosStarters, kSwMixedStarters};
+  for (int i = 0; i < kStarterSets; ++i) gs.set_switch(kSwitch[i], i == set);
+}
+
 GameMode game_mode(const GameState& gs) {
   if (gs.switch_on(kSwLegendary)) return GameMode::Legendary;
   if (gs.switch_on(kSwRandomizedMode) || gs.switch_on(kSwEverRandomized)) return GameMode::Randomized;
@@ -107,6 +116,13 @@ void apply_game_mode(GameState& gs, GameMode m, uint32_t seed) {
   auto set = [&](std::initializer_list<int> list) {
     for (int s : list) gs.set_switch(s, true);
   };
+  for (int s : {kSwRemix, kSwExpert, kSwRandomizedMode, kSwEverRandomized, kSwLegendary, kSwWild, kSwWildGlobal,
+                kSwWildArea, kSwWildCustoms, kSwFuseEverything, kSwLegendaries, kSwTrainers, kSwTrainersCustoms,
+                kSwGymsSeparately, kSwGymCustoms, kSwGymPersist, kSwGymEachBattle, kSwGymTypes, kSwStarters,
+                kSwStartersFirstStage, kSwStatics, kSwGifts, kSwItemsGeneral, kSwGoods, kSwItemsMapped, kSwFoundItems,
+                kSwGivenItems, kSwShopItems, kSwTms, kSwFoundTms, kSwGivenTms, kSwHeldItems})
+    gs.set_switch(s, false);
+  gs.set_variable(kVarGym, 0);
   if (m != GameMode::Classic && m != GameMode::Expert) gs.set_variable(kVarGym, -1);
   gs.set_variable(kVarWildRange, 25);
   gs.set_variable(kVarTrainerRange, 25);
@@ -121,7 +137,6 @@ void apply_game_mode(GameState& gs, GameMode m, uint32_t seed) {
       break;
     case GameMode::Legendary:  // initializeLegendaryMode; the eggs come with the world
       set({kSwLegendary, kSwEverRandomized, kSwTrainers, kSwGymsSeparately, kSwGymPersist});
-      gs.set_switch(kSwGymEachBattle, false);
       break;
   }
 }
@@ -155,6 +170,29 @@ int Randomizer::groups(uint32_t species) const {
 bool Randomizer::drawn(uint32_t species) const {
   uint16_t body, head;
   return sprites_ && mon::split_fusion_id(species, mons_->nb_pokemon(), &body, &head) && sprites_->drawn(body, head);
+}
+
+void Randomizer::summary(char* out, size_t cap) const {
+  const bool wild = on(kSwWild), items = on(kSwItemsGeneral);
+  const struct {
+    bool on;
+    const char* name;
+  } kAll[] = {{wild, on(kSwWildArea) ? "Pok\xC3\xA9mon by area" : "Pok\xC3\xA9mon"},
+              {wild && on(kSwFuseEverything), "all fused"},
+              {on(kSwStarters), "starters"},
+              {on(kSwTrainers), "trainers"},
+              {on(kSwTrainers) && on(kSwGymTypes), "gym types"},
+              {items && (on(kSwFoundItems) || on(kSwGivenItems)), "items"},
+              {items && (on(kSwFoundTms) || on(kSwGivenTms)), "TMs"},
+              {items && on(kSwShopItems), "shops"},
+              {on(kSwHeldItems), "held items"}};
+  size_t n = 0;
+  if (cap) out[0] = 0;
+  for (const auto& a : kAll) {
+    if (!a.on || n >= cap) continue;
+    n += static_cast<size_t>(std::snprintf(out + n, cap - n, "%s%s", n ? ", " : "Randomized: ", a.name));
+  }
+  if (cap && !n) std::snprintf(out, cap, "Nothing is randomized.");
 }
 
 int Randomizer::legendary_count() { return kLegendaryTotal; }

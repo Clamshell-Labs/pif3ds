@@ -66,10 +66,15 @@ class Encounters {
   template <class F>
   void each_species(int t, F f) const {
     if (!has_type(t)) return;
+    uint32_t met[256];
+    int n = 0;
     for (int i = 0; i < tables_[t].count; ++i) {
+      const uint32_t s = species_at(t, i);
       bool again = false;
-      for (int k = 0; k < i; ++k) again |= species_at(t, k) == species_at(t, i);
-      if (!again) f(species_at(t, i));
+      for (int k = 0; k < n; ++k) again |= met[k] == s;
+      if (again) continue;
+      met[n++] = s;
+      f(s);
     }
   }
   bool has_land() const;

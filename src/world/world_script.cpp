@@ -572,10 +572,11 @@ uint32_t World::species_from_value(const Value& v) const {
 }
 
 bool World::give_pokemon(Interpreter& in, const Value& species, int level, bool announce, bool party_only,
-                         Value* ret) {
+                         bool as_listed, Value* ret) {
   GameState& gs = *gs_;
   *ret = Value::of_bool(false);
-  const uint32_t id = species_from_value(species);
+  const uint32_t listed = species_from_value(species);
+  const uint32_t id = as_listed ? listed : randomizer_.gift(listed);
   mon::Pokemon p;
   if (!id || !mon::create_pokemon(*mons_, id, level, gs.trainer_id, gs.mon_rng, &p)) {
     report_unsupported("gift Pokemon not in the exported species", species.i);
@@ -1321,7 +1322,11 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
 
     // Items
     case Native::PbReceiveItem: case Native::PbItemBall: {
-      const uint32_t item = static_cast<uint32_t>(num(0, 0));
+      // (item, quantity, name, [fanfare,] can be randomized)
+      const bool ball = id == Native::PbItemBall;
+      uint32_t item = static_cast<uint32_t>(num(0, 0));
+      if (const int o = ball ? 3 : 4; o >= argc || arg(o).truthy())
+        item = randomizer_.item(item, ball ? Randomizer::Source::Found : Randomizer::Source::Given);
       const int qty = num(1, 1) > 0 ? num(1, 1) : 1;
       if (!gs.add_item(item, qty)) return true;  // bag full: false
       const char* name = scripts_ ? scripts_->item_name(item, qty > 1) : nullptr;
@@ -1575,22 +1580,16 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
     case Native::PBDayNightIsEveningP: *ret = Value::of_bool(gs.day() && gs.hour >= 17); return true;
 
     // Pokémon. No PC boxes or nicknaming yet (M7): a full party refuses.
-    // Oak's starter balls. obtainStarter(i): Settings::KANTO_STARTERS[i] (the
-    // randomizer and other-region switches are options this build doesn't
-    // offer). Species are passed around as id numbers.
+    // Oak's starter balls. obtainStarter(i): the game's three, by region or
+    // the randomizer's. Species are passed around as id numbers.
     case Native::ObtainStarter: case Native::SetRivalStarter: {
-      static const uint32_t kKanto[3] = {symbol_hash("BULBASAUR"), symbol_hash("CHARMANDER"), symbol_hash("SQUIRTLE")};
-      auto starter = [&](int i) -> int32_t {
-        return mons_ && i >= 0 && i < 3 ? mons_->species_by_hash(kKanto[i]) : 0;
-      };
       if (id == Native::ObtainStarter) {
-        *ret = Value::of_int(starter(num(0, 0)));
+        *ret = Value::of_int(static_cast<int32_t>(randomizer_.starter(num(0, 0))));
         return true;
       }
       // setRivalStarter(body index, head index): VAR_RIVAL_STARTER (250) gets
       // the fusion id, SWITCH_DEFINED_RIVAL_STARTER (840) turns on.
-      const int32_t body = starter(num(0, 0)), head = starter(num(1, 0));
-      const int32_t fused = mons_ && body && head ? body * mons_->nb_pokemon() + head : 0;
+      const int32_t fused = static_cast<int32_t>(randomizer_.rival_starter(num(0, 0), num(1, 0)));
       gs.set_variable(250, fused);
       gs.set_switch(840, true);
       *ret = Value::of_int(fused);
@@ -1678,9 +1677,10 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
     case Native::WearRocketOutfit: gs.wear_rocket_outfit(arg(0).truthy()); return true;
     case Native::IsWearingTeamRocketOutfit: *ret = Value::of_bool(gs.in_rocket_outfit()); return true;
     case Native::PbAddPokemon: case Native::PbAddPokemonID: case Native::PbAddToParty:
-      return give_pokemon(in, arg(0), num(1, 1), true, id == Native::PbAddToParty, ret);
+      // (species, level, see form, don't randomize)
+      return give_pokemon(in, arg(0), num(1, 1), true, id == Native::PbAddToParty, arg(3).truthy(), ret);
     case Native::PbAddPokemonSilent:
-      return give_pokemon(in, arg(0), num(1, 1), false, false, ret);
+      return give_pokemon(in, arg(0), num(1, 1), false, false, false, ret);
     case Native::PbGenerateEgg:
       return give_egg(in, species_from_value(arg(0)), ret);
     case Native::PbDayCareGenerateEgg: {
@@ -2054,12 +2054,12 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       for (int i = 0; pair && i < 2; ++i) {
         const int at = i ? 7 : 2;
         if (at >= argc) break;
-        r.more[i] = species_from_value(arg(at));
+        r.more[i] = randomizer_.static_encounter(species_from_value(arg(at)));
         r.more_level[i] = num(at + 1, 5);
       }
       if (pair) rules_.set_size(argc > 7 ? "triple" : "double");
       r.kind = BattleRequest::Kind::Wild;
-      r.species = species_from_value(arg(0));
+      r.species = randomizer_.static_encounter(species_from_value(arg(0)));
       r.level = num(1, 5);
       r.outcome_var = num(o, 1);
       r.can_run = o + 1 >= argc || arg(o + 1).truthy();
@@ -2130,7 +2130,9 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
           }
           name[n] = 0;
           if (*s == ',') ++s;
-          if (n > 0) mart_req_.stock[mart_req_.count++] = symbol_hash(name);
+          if (n > 0)
+            mart_req_.stock[mart_req_.count++] =
+                id == Native::PbPokemonMart ? randomizer_.item(symbol_hash(name), Randomizer::Source::Shop) : symbol_hash(name);
         }
       }
       if (arg(1).kind == Value::Str) {
@@ -2245,14 +2247,16 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
         const int len = static_cast<int>(std::strlen(sym));
         if (k == gym && len < 31) sym[len] = *p;
       }
+      uint32_t type = randomizer_.gym_type(gym);
+      if (!type) type = symbol_hash(sym);
       if (id == Native::SetGymType) {  // the symbol itself
-        gs.set_variable(num(0, 0), static_cast<int32_t>(symbol_hash(sym)));
+        gs.set_variable(num(0, 0), static_cast<int32_t>(type));
         return true;
       }
       const char* name = sym;
       if (mons_)
         for (int t = 0; t < mons_->type_total(); ++t)
-          if (mons_->type_hash(static_cast<uint8_t>(t)) == symbol_hash(sym)) {
+          if (mons_->type_hash(static_cast<uint8_t>(t)) == type) {
             name = mons_->type_name(static_cast<uint8_t>(t));
             break;
           }
@@ -2297,9 +2301,27 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       *ret = Value::of_bool(arg(0).kind != Value::Str && num(0, 0) >= num(1, 0) && num(0, 0) <= num(2, 0));
       return true;
 
-    // No effect on the console.
+    // The randomizer: a new seed is a new shuffle.
     case Native::PbShuffleDex: case Native::InitRandomTypeArray: case Native::PbShuffleTrainers:
-    case Native::PbShuffleItems: case Native::PbShuffleTMs:
+    case Native::PbShuffleTrainersCustom: case Native::PbShuffleItems: case Native::PbShuffleTMs: {
+      const Modes::Seed kind = id == Native::PbShuffleDex          ? Modes::kWild
+                               : id == Native::InitRandomTypeArray ? Modes::kGymTypes
+                               : id == Native::PbShuffleItems      ? Modes::kItems
+                               : id == Native::PbShuffleTMs        ? Modes::kTms
+                                                                   : Modes::kTrainers;
+      gs.modes.seed[kind] = gs.mon_rng.next();
+      gs.touch();
+      return true;
+    }
+    case Native::SumRandomOptions: {
+      static char text[GameState::kTextLen];  // the script reads it later
+      randomizer_.summary(text, sizeof text);
+      *ret = Value::of_str(text);
+      return true;
+    }
+    case Native::UnlockNewGamePlus: gs.new_game_plus = true; return true;
+
+    // No effect on the console.
     case Native::PbAcceptNewQuest: case Native::FinishQuest:  // rewritten (rewrites.inc)
     case Native::PbDisplayText: case Native::PbClearText: case Native::PbDisplayNumber: case Native::PbClearNumber:
     case Native::ChangeOricorioFlower: case Native::Echoln:
@@ -3099,10 +3121,12 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       return false;
     }
     case Native::HallOfFame: case Native::RollCredits: case Native::PbSaveScreen: case Native::ToTitle:
+    case Native::OpenRandomizerMenu:
       if (game_pending_) return true;
       game_req_.kind = id == Native::HallOfFame    ? GameRequest::Kind::HallOfFame
                        : id == Native::RollCredits ? GameRequest::Kind::Credits
                        : id == Native::ToTitle     ? GameRequest::Kind::Title
+                       : id == Native::OpenRandomizerMenu ? GameRequest::Kind::Randomizer
                                                    : GameRequest::Kind::Save;
       game_pending_ = true;
       game_taken_ = false;

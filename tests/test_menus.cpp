@@ -527,7 +527,9 @@ PIF_TEST(keyboard_types_deletes_and_falls_back) {
 PIF_TEST(character_screen_names_and_picks_gender) {
   using C = screens::CharacterScreen;
   static C scr;
-  scr.open();
+  static world::GameState gs;
+  gs = world::GameState();
+  scr.open(&gs, false, false);
   Driver dr;
   dr.stack.push(&scr, dr.ui);
   dr.step();
@@ -553,28 +555,39 @@ PIF_TEST(character_screen_names_and_picks_gender) {
   dr.step(Act::Cancel);
   PIF_EXPECT_EQ(dr.stack.size(), 1);
   dr.step(Act::Start);
-  dr.step(Act::Confirm);  // Yes: then the difficulty, Normal by default
+  dr.step(Act::Confirm);  // Yes: then the mode
   dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Expert"), true);
+  PIF_EXPECT_EQ(dr.p.has("Legendary"), false);  // no League won yet
+  dr.tap(C::mode_rect(1));  // Remix, then the difficulty, Normal by default
+  dr.step();
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwRemix), true);
   PIF_EXPECT_EQ(scr.on_difficulty(), true);
   PIF_EXPECT_EQ(scr.difficulty(), 1);
-  dr.step(Act::Cancel);  // B: back to who the player is
+  dr.step(Act::Cancel);  // B: back to the mode, and to who the player is
   dr.step();
   PIF_EXPECT_EQ(scr.on_difficulty(), false);
+  dr.step(Act::Cancel);
+  dr.step();
+  PIF_EXPECT_EQ(scr.on_question(), false);
   PIF_EXPECT_EQ(dr.stack.size(), 1);
   dr.step(Act::Start);
   dr.step(Act::Confirm);
   dr.step();
+  dr.tap(C::mode_rect(0));
+  dr.step();
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwRemix), false);
   dr.tap(C::difficulty_rect(2));
   dr.step();
   PIF_EXPECT_EQ(dr.stack.empty(), true);
   PIF_EXPECT_EQ(scr.cancelled(), false);
   PIF_EXPECT_EQ(scr.difficulty(), 2);
-  scr.open();
+  scr.open(&gs, false, false);
   dr.stack.push(&scr, dr.ui);
   dr.step(Act::Cancel);
   PIF_EXPECT_EQ(scr.cancelled(), true);
   // With the D-pad alone: Name, Gender, Hair, Confirm, one row at a time.
-  scr.open();
+  scr.open(&gs, false, false);
   dr.stack.push(&scr, dr.ui);
   dr.step();
   dr.step(Act::Down);
@@ -589,6 +602,67 @@ PIF_TEST(character_screen_names_and_picks_gender) {
   dr.step(Act::Confirm);
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Is this information correct?"), true);
+}
+
+PIF_TEST(new_game_modes_and_randomizer_settings) {
+  using C = screens::CharacterScreen;
+  using R = screens::RandomizerScreen;
+  static C scr;
+  static world::GameState gs;
+  gs = world::GameState();
+  Driver dr;
+  auto to_mode = [&](bool saves, bool legendary) {
+    gs = world::GameState();
+    scr.open(&gs, saves, legendary);
+    dr.stack.push(&scr, dr.ui);
+    dr.step();
+    dr.step(Act::Start);
+    dr.step(Act::Confirm);
+    dr.step();
+  };
+  to_mode(true, false);
+  dr.tap(C::mode_rect(3));  // Randomized: its settings
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.size(), 2);
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwWild) && gs.switch_on(world::kSwWildGlobal), true);
+  dr.tap(R::row_rect(1));  // Global to Area
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwWildArea), true);
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwWildGlobal), false);
+  dr.tap(R::row_rect(2));  // the range: 25 to 50
+  PIF_EXPECT_EQ(int(gs.variable(world::kVarWildRange)), 50);
+  dr.step(Act::NextPage);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Static encounters"), true);
+  dr.tap(R::row_rect(0));  // starters: first stage to any to off
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwStarters), true);
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwStartersFirstStage), false);
+  dr.tap(R::row_rect(0));
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwStarters), false);
+  dr.step(Act::Cancel);  // back to the mode, and in again: the settings are kept
+  dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.size(), 1);
+  PIF_EXPECT_EQ(dr.p.has("Remix"), true);
+  dr.tap(C::mode_rect(3));
+  dr.step();
+  PIF_EXPECT_EQ(int(gs.variable(world::kVarWildRange)), 50);
+  dr.step(Act::Start);
+  dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Hoenn"), true);  // fixed starters and another save: which ones
+  dr.tap(C::starter_rect(2));
+  PIF_EXPECT_EQ(gs.switch_on(world::kSwHoennStarters), true);
+  dr.step();
+  PIF_EXPECT_EQ(scr.on_difficulty(), true);
+  dr.tap(C::difficulty_rect(1));
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  PIF_EXPECT_EQ(int(world::game_mode(gs)), int(world::GameMode::Randomized));
+  to_mode(true, true);  // the League was won once
+  PIF_EXPECT_EQ(dr.p.has("Legendary"), true);
+  dr.tap(C::mode_rect(4));
+  dr.step();
+  PIF_EXPECT_EQ(scr.on_difficulty(), true);
+  PIF_EXPECT_EQ(int(world::game_mode(gs)), int(world::GameMode::Legendary));
 }
 
 PIF_TEST(save_card_and_title_screen) {

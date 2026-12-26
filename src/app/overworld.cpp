@@ -215,11 +215,13 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
     std::snprintf(status_, sizeof status_, "world memory missing");
     return false;
   }
-  world_.set_encounter_data(data.find(fourcc("ENCT")));
+  world_.set_encounter_data(data.find(fourcc("ENCT")), data.find(fourcc("ENCM")));
   world_.set_home(kStartMap, kStartX, kStartY, world::kDown);
   town_map_.init(&scripts_.town_map(), &state_);
   bag_scr_.set_town_map(&town_map_);
   if (!trainers_.load(data.find(fourcc("TRNR")))) std::printf("data.pak: TRNR record invalid\n");
+  if (!remix_trainers_.load(data.find(fourcc("TRNM")))) std::printf("data.pak: TRNM record invalid\n");
+  if (!expert_trainers_.load(data.find(fourcc("TRNX")))) std::printf("data.pak: TRNX record invalid\n");
   peer_.init(&state_, &scripts_, mons_.nb_pokemon());
   screens::StorageScreen::Links links;
   links.summary = &summary_;
@@ -456,12 +458,39 @@ void Overworld::after_screens() {
       begin_play(loaded_spot_.map_id, loaded_spot_.x, loaded_spot_.y, loaded_spot_.dir);
       return;
     }
+    const bool plus = launch_.choice() == C::NewGamePlus;
+    bool saves = false, won = false;
+    for (const screens::SlotInfo& s : slots_) {
+      saves |= s.state == screens::SlotInfo::State::Ok;
+      won |= s.state == screens::SlotInfo::State::Ok && s.new_game_plus;
+    }
     // A damaged save in this slot is replaced at the first save.
     has_save_ = slots_[slot_].state != screens::SlotInfo::State::Empty;
     last_save_seconds_ = -1;
     // New Game: the intro map is not exported yet (D-047); ask the name here.
-    reset_state();
-    character_.open();
+    carried_ = false;
+    if (plus) {
+      char path[96];
+      int which = 0;
+      carried_ = world::save_slot_path(kSaveDir, launch_.plus_slot(), path, sizeof path) &&
+                 world::load_save_file(path, g_save_buf, sizeof g_save_buf, &state_, &loaded_spot_, &which) ==
+                     world::SaveError::None &&
+                 world::start_new_game_plus(&state_);
+      if (!carried_) {
+        std::printf("new game+: slot %d could not be read\n", launch_.plus_slot() + 1);
+        reset_state();
+        open_launch();
+        return;
+      }
+      update_clock();
+    } else {
+      reset_state();
+    }
+    state_.new_game_plus = won;
+    state_.mon_rng.state = static_cast<uint32_t>(svcGetSystemTick()) | 1u;
+    state_.modes.reseed(state_.mon_rng.next());
+    state_.set_switch(world::kSwNewGamePlus, saves);
+    character_.open(&state_, saves, won);
     phase_ = Phase::Naming;
     painter_.clear_text();
     stack_.push(&character_, ui_);
@@ -488,6 +517,8 @@ void Overworld::after_screens() {
     state_.running_shoes = true;
     state_.set_difficulty(character_.difficulty());
     state_.lowest_difficulty = static_cast<uint8_t>(character_.difficulty());
+    if (carried_) world::settle_carried_pokemon(state_, mons_);
+    if (character_.mode() == world::GameMode::Legendary) world::add_legendary_eggs(state_, mons_);
     // The intro's last event (map 186) wakes the player in their bedroom,
     // the map common event 101 would pick: 69 for a boy aged 10, 68 for a girl.
     begin_play(state_.player_character == 1 ? 68 : 69, 8, 9, world::kUp);
@@ -696,19 +727,51 @@ void Overworld::equip_trainer(const mon::TrainerInfo& t, const char* end_speech,
   for (int i = 0; i < out->item_count; ++i) out->items[i] = t.item(i);
 }
 
+// getTrainersDataMode: Remix and Expert Mode have their own tables. Those lack
+// a few trainers, who then keep their usual team.
+bool Overworld::find_trainer(uint32_t type, const char* name, int version, mon::TrainerInfo* out) const {
+  const mon::TrainerData* own = state_.switch_on(world::kSwRemix)    ? &remix_trainers_
+                                : state_.switch_on(world::kSwExpert) ? &expert_trainers_
+                                                                     : nullptr;
+  return (own && own->find(type, name, version, out)) || trainers_.find(type, name, version, out);
+}
+
+// GameData::Trainer#to_trainer, the randomizer's part included.
+int Overworld::make_team(const mon::TrainerInfo& t, int force_level, mon::Pokemon* out) {
+  struct Ctx {
+    Overworld* self;
+    const mon::TrainerInfo* t;
+    uint32_t salt;  // another one each battle, for gyms that change
+  } ctx{this, &t, state_.mon_rng.next()};
+  const int n = mon::build_trainer_party(
+      mons_, t,
+      [](void* c, int variable) {
+        auto* x = static_cast<Ctx*>(c);
+        return x->self->world_.randomizer().reversed(placeholder_species(x->self, variable));
+      },
+      &ctx, state_.mon_rng.next(), state_.mon_rng, out, force_level, state_.difficulty() == world::GameState::kHard,
+      [](void* c, uint32_t species, int index) {
+        auto* x = static_cast<Ctx*>(c);
+        const world::Randomizer& r = x->self->world_.randomizer();
+        return r.reversed(r.trainer(x->t->type_hash, x->t->name, x->t->version, index, species, x->salt));
+      });
+  if (state_.switch_on(world::kSwHeldItems))
+    for (int i = 0; i < n; ++i) out[i].item = world_.randomizer().held_item(state_.mon_rng);
+  return n;
+}
+
 // The partner's side: an NPCTrainer of that name and type, without items. The
 // party is made once, for their first battle.
 bool Overworld::ready_partner(battle::Trainer* out) {
   world::GameState::Partner& p = state_.partner;
   if (!p.type) return false;
   mon::TrainerInfo t;
-  if (!trainers_.find(p.type, p.name, p.version, &t)) {
+  if (!find_trainer(p.type, p.name, p.version, &t)) {
     world_.set_status("partner %s (version %d) is not in data.pak", p.name, p.version);
     return false;
   }
   if (p.party.count == 0)
-    p.party.count = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng,
-                                             p.party.mons, 0, state_.difficulty() == world::GameState::kHard);
+    p.party.count = make_team(t, 0, p.party.mons);
   if (p.party.able_count() == 0) return false;
   *out = battle::Trainer{};
   name_trainer(out, p.type, t.name, t.type_name);
@@ -742,7 +805,7 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
   } else {
     mon::TrainerInfo t;
     world::ScriptData::ClassInfo cls;
-    if (!r.frontier && !r.team && trainers_.find(r.trainer_type, r.trainer_name, r.version, &t)) {
+    if (!r.frontier && !r.team && find_trainer(r.trainer_type, r.trainer_name, r.version, &t)) {
       // One of the game's own trainers.
     } else if ((r.custom_count > 0 || r.frontier || r.team) && scripts_.trainer_class(r.trainer_type, &cls)) {
       // A team of its own under any name: only the class matters.
@@ -764,8 +827,7 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
       for (int i = 0; i < r.custom_count; ++i)
         if (mon::create_pokemon(mons_, r.custom[i], r.force_level, owner, state_.mon_rng, &foe[n])) ++n;
     } else {
-      n = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng, foe,
-                                   r.force_level, hard);
+      n = make_team(t, r.force_level, foe);
     }
     foe_trainer_ = battle::Trainer{};
     name_trainer(&foe_trainer_, r.trainer_type, t.name, t.type_name);
@@ -776,12 +838,11 @@ bool Overworld::start_battle(const world::BattleRequest& request) {
     }
     s.trainer = &foe_trainer_;
     if (r.second_type) {
-      if (!trainers_.find(r.second_type, r.second_name, r.second_version, &t)) {
+      if (!find_trainer(r.second_type, r.second_name, r.second_version, &t)) {
         world_.set_status("trainer %s (version %d) is not in data.pak", r.second_name, r.second_version);
         return false;
       }
-      n2 = mon::build_trainer_party(mons_, t, placeholder_species, this, state_.mon_rng.next(), state_.mon_rng, foe2,
-                                    0, hard);
+      n2 = make_team(t, 0, foe2);
       foe_trainer2_ = battle::Trainer{};
       name_trainer(&foe_trainer2_, r.second_type, t.name, t.type_name);
       equip_trainer(t, r.second_speech, &foe_trainer2_);
@@ -1062,6 +1123,14 @@ void Overworld::update(uint32_t down, uint32_t held) {
       stack_.push(&town_map_, ui_);
       return;
     }
+    if (game.kind == K::Randomizer) {
+      randomizer_scr_.open(&state_, false);
+      game_for_world_ = true;
+      swallow_input_ = true;
+      painter_.clear_text();
+      stack_.push(&randomizer_scr_, ui_);
+      return;
+    }
     if (game.kind == K::Wear) {
       wear_scr_.open(&state_, &scripts_.wear(), game.wear_mode, game.wear, game.cards, game.card_count, game.free);
       game_for_world_ = wear_for_world_ = true;
@@ -1277,7 +1346,7 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
   const bool ending = stack_.top() && (stack_.top() == &credits_scr_ || stack_.top() == &hall_scr_);
   if ((in_battle_ || ending || phase_ != Phase::Playing) && stack_.top()) {
     stack_.top()->draw_top(painter_);  // the battle, title or ending covers the whole top screen
-    if (stack_.top() == &character_ && !character_.on_difficulty()) {
+    if (stack_.top() == &character_ && !character_.on_question()) {
       // Both looks at 1x on the screen's two pads; the chosen one walks.
       for (int g = 0; g < 2; ++g) {
         const bool chosen = character_.female() == (g == 1);

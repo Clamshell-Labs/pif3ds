@@ -41,6 +41,7 @@ bool World::init(void* slot_mem, size_t mem_bytes, PackSource* source, const Ter
   scripts_ = scripts;
   if (scripts_) anim_data_.load(scripts_->animations());
   mons_ = mons;
+  randomizer_.init(mons, scripts, gs);
   gs_revision_ = gs->revision();
   current_ = -1;
   weather_map_ = 0;
@@ -435,7 +436,7 @@ int World::terrain_tag_at(int x, int y) const {
 
 void World::set_encounter_data(const PackRecord& enct, const PackRecord& encm) {
   encounters_.load(enct, mons_, encm);
-  encounters_.modify_self = this;
+  encounters_.modify_self = encounters_.swap_self = this;
   encounters_.modify = [](void* self, int type, WildEncounter* e) {
     auto* w = static_cast<World*>(self);
     return w->radar_encounter(type, e) || w->meet_roamer(type, e);
@@ -594,11 +595,20 @@ int World::path_direction(int x, int y, int goal) const {
 
 EncounterContext World::encounter_context() {
   const int map_id = slots_[current_].map_id;
-  if (map_id != enc_map_) {  // Events.onMapChange: PokemonEncounters#setup
+  GameState& gs = *gs_;
+  if (map_id != enc_map_ || encounters_.remix != gs.switch_on(kSwRemix)) {  // Events.onMapChange: PokemonEncounters#setup
+    encounters_.remix = gs.switch_on(kSwRemix);
     encounters_.setup(map_id);
     enc_map_ = map_id;
   }
-  GameState& gs = *gs_;
+  encounters_.swap = nullptr;
+  if (gs.switch_on(kSwWild))
+    encounters_.swap = [](void* self, int type, int index, uint32_t species) {
+      auto* w = static_cast<World*>(self);
+      return w->randomizer_.wild_area() ? w->randomizer_.area(w->enc_map_, type, index, species)
+                                        : w->randomizer_.mapped(species);
+    };
+  encounters_.fuse = !(gs.switch_on(kSwWild) && gs.switch_on(kSwFuseEverything));
   EncounterContext c;
   c.terrain_tag = terrain_tag_at(player_.x, player_.y);
   c.terrain_flags = terrain_at(player_.x, player_.y);

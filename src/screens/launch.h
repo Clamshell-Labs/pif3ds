@@ -38,7 +38,9 @@ struct SlotInfo {
   char location[48] = {};
   int badges = 0, owned = 0, party = 0;
   uint32_t seconds = 0;
+  const char* mode = "";
   const char* difficulty = "";
+  bool new_game_plus = false;  // its Pokémon can start another game
   char problem[64] = {};  // why a damaged slot could not load
 
   void fill(const world::GameState& gs, const char* location);
@@ -145,8 +147,8 @@ extern const char* const kFallbackGameCredits;
 
 class LaunchScreen : public ui::Screen {
  public:
-  enum : ui::Id { kStartId = 1, kContinueId, kNewId, kSlotsId, kOptionsId, kCreditsId, kUpdateId };
-  enum class Choice : uint8_t { None, Continue, NewGame, Update };
+  enum : ui::Id { kStartId = 1, kContinueId, kNewId, kSlotsId, kOptionsId, kCreditsId, kUpdateId, kPlusId };
+  enum class Choice : uint8_t { None, Continue, NewGame, NewGamePlus, Update };
 
   struct Setup {
     SlotInfo* slots = nullptr;  // world::kSaveSlots entries
@@ -174,11 +176,14 @@ class LaunchScreen : public ui::Screen {
   // The slot Continue would load, or -1 when no save loads.
   int continue_slot() const;
   int first_empty_slot() const;
+  // The save New Game+ would start from, or -1 when no League was won yet.
+  int plus_slot() const;
 
  private:
   enum class Child : uint8_t { None, Options, Slots, Credits };
   Setup s_;
   bool menu_ = false;
+  bool plus_ = false;  // the slot list is up for New Game+
   Child child_ = Child::None;
   ui::Screen* next_ = nullptr;
   Choice choice_ = Choice::None;

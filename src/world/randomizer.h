@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 #include "mon/mon_data.h"
@@ -33,12 +34,17 @@ enum ModeSwitch : int {
 };
 enum ModeVariable : int { kVarGym = 152, kVarTrainerRange = 195, kVarWildRange = 197, kVarRivalStarter = 250 };
 
+// Which three starters Oak has; one switch each.
+constexpr int kStarterSets = 6;
+extern const char* const kStarterSetNames[kStarterSets];
+void set_starter_set(GameState& gs, int set);
+
 enum class GameMode : uint8_t { Classic, Remix, Expert, Randomized, Legendary };
 constexpr int kGameModes = 5;
 const char* game_mode_name(GameMode m);
 GameMode game_mode(const GameState& gs);  // getCurrentGameModeSymbol
-// apply_game_mode: a new game's switches. Randomized Mode also gets the
-// settings its menus start with.
+// apply_game_mode: a new game's switches, in place of another mode's.
+// Randomized Mode also gets the settings its menus start with.
 void apply_game_mode(GameState& gs, GameMode m, uint32_t seed);
 
 class Randomizer {
@@ -73,6 +79,9 @@ class Randomizer {
 
   enum class Source : uint8_t { Found, Given, Shop };
   uint32_t item(uint32_t hash, Source from) const;
+
+  // What is randomized, in one line (sumRandomOptions).
+  void summary(char* out, size_t cap) const;
 
   static bool legendary(const mon::MonData& mons, uint32_t species);  // is_legendary
   static int legendary_count();

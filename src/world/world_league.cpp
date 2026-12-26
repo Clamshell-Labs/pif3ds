@@ -13,17 +13,24 @@ namespace pif::world {
 namespace {
 constexpr int kRanks = 5;
 constexpr int kRankSwitch[kRanks] = {1155, 1151, 1152, 1153, 1154};  // SWITCH_LEAGUE_TIER_1 to 5
-constexpr int kVarRank = 350, kVarRivalStarter = 250, kSwitchMtSilver = 918;
+constexpr int kVarRank = 350, kSwitchMtSilver = 918;
 constexpr uint32_t kChampion = symbol_hash("CHAMPION");
 constexpr uint32_t kMonSize = 24;
 }  // namespace
+
+// league_rematch_tiers_supported: not where the trainers aren't the usual ones.
+bool World::league_ranks() const {
+  const GameMode m = game_mode(*gs_);
+  return m == GameMode::Classic ||
+         (m == GameMode::Randomized && !gs_->switch_on(kSwTrainers) && !gs_->switch_on(kSwGymTypes));
+}
 
 // select_league_tier: the unlocked ranks, hardest first, then Cancel.
 bool World::league_menu(Interpreter& in, Value* ret) {
   char names[kRanks][8];
   const char* ptr[kRanks + 1];
   int n = 0;
-  for (int rank = kRanks; rank >= 1; --rank) {
+  for (int rank = league_ranks() ? kRanks : 0; rank >= 1; --rank) {
     if (!gs_->switch_on(kRankSwitch[rank - 1])) continue;
     std::snprintf(names[n], sizeof names[n], "Rank %d", rank);
     ptr[n] = names[n];
@@ -44,7 +51,7 @@ bool World::league_menu(Interpreter& in, Value* ret) {
 // What the menu's answer means: a rank, 0 for the first League run, -1 for Cancel.
 int World::league_rank(int choice) const {
   int n = 0;
-  for (int rank = kRanks; rank >= 1; --rank)
+  for (int rank = league_ranks() ? kRanks : 0; rank >= 1; --rank)
     if (gs_->switch_on(kRankSwitch[rank - 1]) && n++ == choice) return rank;
   return n == 0 ? 0 : -1;
 }
@@ -53,6 +60,7 @@ int World::league_rank(int choice) const {
 // beaten. Rank 3 also needs Mt. Silver. In the game rank 4 needs 16 gym leader
 // rematches in the Fighting Arena, which doesn't work there; here rank 3 is enough.
 bool World::unlock_league_rank(Interpreter& in) {
+  if (!league_ranks()) return true;
   const int next = gs_->variable(kVarRank) + 1;
   if (next < 1 || next > kRanks || (next == 3 && !gs_->switch_on(kSwitchMtSilver))) return true;
   if (gs_->switch_on(kRankSwitch[next - 1])) return true;
