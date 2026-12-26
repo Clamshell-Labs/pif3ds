@@ -84,7 +84,7 @@ code{font:inherit;font-weight:800;color:var(--aqua)}
 
 .now,.road{margin-top:24px}.now .ticks{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:10px 40px}
 h4{margin:0;font-size:18px;font-weight:800;line-height:1.3}
-.road .cells{grid-template-columns:repeat(4,minmax(0,1fr))}
+.road .cells{grid-template-columns:repeat(3,minmax(0,1fr))}
 .road .cells>*{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--thin);padding-inline:clamp(24px,2.4vw,40px)}.road .pad{padding:28px clamp(24px,2.4vw,40px);gap:8px}.road .ticks li::before{box-sizing:border-box}
 @media(max-width:1100px){.road .cells{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.road .cells{grid-template-columns:minmax(0,1fr)}}
