@@ -258,6 +258,24 @@ struct SaveCodec {
       w.u8(static_cast<uint32_t>(gs.partner.party.count));
       for (int i = 0; i < gs.partner.party.count; ++i) write_pokemon(w, gs.partner.party.mons[i]);
     }
+    if (gs.follower_count > 0) {
+      Section s(w, "FOLW");
+      w.u8(static_cast<uint32_t>(gs.follower_count));
+      for (int i = 0; i < gs.follower_count; ++i) {
+        const GameState::Follower& f = gs.followers[i];
+        w.u16(static_cast<uint32_t>(f.map));
+        w.u16(static_cast<uint32_t>(f.event));
+        w.u32(f.name);
+        w.u16(static_cast<uint32_t>(f.common_event));
+        w.u32(f.picture);
+        w.u8(f.frame_w);
+        w.u8(f.frame_h);
+        w.u8(f.dir);
+        w.i32(f.at_map);
+        w.i32(f.x);
+        w.i32(f.y);
+      }
+    }
     {
       Section s(w, "FELD");
       w.u16(static_cast<uint32_t>(gs.repel));
@@ -540,6 +558,23 @@ struct SaveCodec {
           mon::Pokemon p;
           read_pokemon(r, &p);
           gs.partner.party.add(p);
+        }
+      } else if (tag == fourcc("FOLW")) {
+        for (int n = static_cast<int>(r.u8()); n > 0 && r.ok() && gs.follower_count < GameState::kFollowers; --n) {
+          GameState::Follower f;
+          f.map = static_cast<int>(r.u16());
+          f.event = static_cast<int>(r.u16());
+          f.name = r.u32();
+          f.common_event = static_cast<int>(r.u16());
+          f.picture = r.u32();
+          f.frame_w = static_cast<uint8_t>(r.u8());
+          f.frame_h = static_cast<uint8_t>(r.u8());
+          f.dir = static_cast<uint8_t>(r.u8());
+          f.at_map = r.i32();
+          f.x = r.i32();
+          f.y = r.i32();
+          if (f.dir != 2 && f.dir != 4 && f.dir != 6 && f.dir != 8) f.dir = 2;
+          if (r.ok()) gs.followers[gs.follower_count++] = f;
         }
       } else if (tag == fourcc("CARE")) {
         for (GameState::DayCareSlot& slot : gs.daycare) {

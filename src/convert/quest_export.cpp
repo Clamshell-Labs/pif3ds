@@ -52,9 +52,9 @@ std::map<uint32_t, Quest> quests(Game& game) {
   return list;
 }
 
-// The sheet of a quest giver: a plain name in Graphics/Characters. Its frames
-// are a quarter each way, at half size on this screen.
-bool sheet(Game& game, const std::string& name, int* frame_w, int* frame_h) {
+}  // namespace
+
+bool sheet_frame(Game& game, const std::string& name, int* frame_w, int* frame_h) {
   if (name.empty() || name.find_first_of("/\\.") != std::string::npos) return false;
   std::vector<uint8_t> b;
   if (!game.files().read("Graphics/Characters/" + name + ".png", b) || b.size() < 24) return false;
@@ -65,7 +65,6 @@ bool sheet(Game& game, const std::string& name, int* frame_w, int* frame_h) {
   *frame_h = static_cast<int>(h / 8);
   return true;
 }
-}  // namespace
 
 std::vector<uint8_t> quest_record(Game& game) {
   const std::map<uint32_t, Quest> list = quests(game);
@@ -92,7 +91,7 @@ std::vector<uint8_t> quest_log_record(Game& game) {
   for (const auto& kv : list) {
     const Quest& q = kv.second;
     int w = 0, h = 0;
-    const bool seen = sheet(game, q.sprite, &w, &h);
+    const bool seen = sheet_frame(game, q.sprite, &w, &h);
     index.u32(static_cast<int64_t>(base + strings.b.size()));
     index.u32(seen ? pif::symbol_hash(("quest/" + q.sprite).c_str()) : 0).u8(w).u8(h).u16(0);
     strings.raw(std::vector<uint8_t>(q.place.begin(), q.place.end())).u8(0);
@@ -109,7 +108,7 @@ std::vector<std::pair<std::string, std::string>> quest_pictures(Game& game) {
     const std::string name = "quest/" + kv.second.sprite;
     bool known = false;
     for (const auto& p : out) known |= p.first == name;
-    if (!known && sheet(game, kv.second.sprite, &w, &h)) out.emplace_back(name, "Characters/" + kv.second.sprite + ".png");
+    if (!known && sheet_frame(game, kv.second.sprite, &w, &h)) out.emplace_back(name, "Characters/" + kv.second.sprite + ".png");
   }
   return out;
 }

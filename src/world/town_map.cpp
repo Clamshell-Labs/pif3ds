@@ -64,14 +64,22 @@ bool TownMap::locate(int map, int* x, int* y) const {
   return false;
 }
 
+namespace {
+constexpr const char* kNotAlone = "It can't be used when you have someone with you.";
+}
+
 const char* fly_problem(const GameState& gs) {
   // Pinkan Island keeps the party and the Bag until its boat leaves.
   if (gs.on_trip()) return "Can't use that here.";
   if (!gs.badges) return "Sorry, a new Badge is required.";  // BADGE_FOR_TELEPORT is 1
+  if (gs.follower_count > 0) return kNotAlone;
   return gs.outdoor ? nullptr : "Can't use that here.";
 }
 
-const char* dig_problem(const GameState& gs) { return gs.escape_map > 0 && !gs.on_trip() ? nullptr : "Can't use that here."; }
+const char* dig_problem(const GameState& gs) {
+  if (gs.escape_map <= 0 || gs.on_trip()) return "Can't use that here.";
+  return gs.follower_count > 0 ? kNotAlone : nullptr;
+}
 
 // A move from the party menu, or the Teleporter from the Bag, once the player
 // has picked where to go.

@@ -1355,6 +1355,9 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
     const int ground = world_.slot(w.slot).oy * T + w.py() - cam_y + T;
     push(chars_[w.slot].frame_h(w.sheet) > T ? ground + T - 1 : ground, 1, 3, w.slot, 0, k);
   }
+  if (!world_.player().transparent)
+    for (int k = 0; k < state_.follower_count; ++k)
+      push(world_.follower(k).py() - cam_y + T + (state_.followers[k].frame_h > T ? T - 1 : 0), 1, 5, 0, 0, k);
   const world::Player& pl = world_.player();
   // Player sheets (player_export.rb): walk and run, then bike and surf, then
   // the board and the surf base of each body shape; then the same underwater.
@@ -1410,6 +1413,15 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
         const world::ExitWalk& w = world_.exit_walk(it.index);
         chars_[it.slot].draw(w.sheet, w.pattern, w.dir, static_cast<float>(s.ox * T + w.px() - cam_x + T / 2),
                              static_cast<float>(s.oy * T + w.py() - cam_y + T), 0, w.opacity);
+        break;
+      }
+      case 5: {
+        const world::GameState::Follower& f = state_.followers[it.index];
+        const world::FollowerWalk& w = world_.follower(it.index);
+        const int row = w.dir / 2 - 1;  // down, left, right, up
+        pictures_.draw_part(f.picture, static_cast<float>(w.px() - cam_x + T / 2 - f.frame_w / 2),
+                            static_cast<float>(w.py() - cam_y + T + w.jump_offset_px() - f.frame_h), w.pattern * f.frame_w,
+                            row * f.frame_h, f.frame_w, f.frame_h, 0);
         break;
       }
       default: {

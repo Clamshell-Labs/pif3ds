@@ -19,6 +19,7 @@ constexpr int kBadgeDive = 9;  // Settings::BADGE_FOR_DIVE
 constexpr int kSwitchForceFusions = 828, kSwitchIncense = 798;
 constexpr uint32_t kRepels[4] = {h("REPEL"), h("SUPERREPEL"), h("MAXREPEL"), h("FUSIONREPEL")};
 constexpr const char* kCantUse = "Can't use that here.";
+constexpr const char* kNotAlone = "It can't be used when you have someone with you.";
 
 int repel_steps(uint32_t item) {
   switch (item) {
@@ -297,6 +298,7 @@ void World::use_field_item(uint32_t item) {
     field_ = Field::Favorite;
   } else if (item == h("ESCAPEROPE")) {
     if (gs_->escape_map <= 0) return say(kCantUse);
+    if (gs_->follower_count > 0) return say(kNotAlone);
     gs_->add_item(item, -1);
     say(text, Field::EscapeRope);
   } else if (item == h("HONEY")) {
@@ -432,7 +434,7 @@ void World::go_under(bool down) {
 
 bool World::try_surf() {
   Player& p = player_;
-  if (slots_[current_].map.always_bike()) return false;
+  if (slots_[current_].map.always_bike() || gs_->follower_count > 0) return false;
   const int fx = p.x + dir_dx(p.dir), fy = p.y + dir_dy(p.dir);
   const uint32_t t = terrain_at(fx, fy);
   if (!(t & kCanSurf) || (t & (kWaterfall | kWaterfallCrest))) return false;
@@ -460,6 +462,7 @@ void World::jump_one(int dir) {
   p.jump_distance = kSub;
   p.jump_left = 1;
   after_rebase_if_needed();
+  follow();
 }
 
 void World::start_surfing() {
@@ -527,6 +530,7 @@ void World::ask_strength() {
 
 void World::toggle_bike() {
   const MapData& m = slots_[current_].map;
+  if (gs_->follower_count > 0) return say(kNotAlone);
   if (gs_->bicycle && m.always_bike()) return say("You can't dismount your Bike here.");
   if (gs_->surfing || gs_->diving || (!gs_->bicycle && (!m.can_bike() || (terrain_at(player_.x, player_.y) & kMustWalk)))) return say(kCantUse);
   set_bicycle(!gs_->bicycle);

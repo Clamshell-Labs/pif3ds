@@ -362,6 +362,8 @@ void World::close_message(int choice) {
     // to greet the player; then the transfer.
     start_over_pending_ = false;
     gs_->set_switch(1, true);
+    remove_followers(false);  // pbRemoveDependencies
+    gs_->partner = GameState::Partner{};
     if (gs_->on_trip()) transfer(51, gs_->switch_on(1099) ? 11 : 20, gs_->switch_on(1099) ? 25 : 55, kDown);
     else if (gs_->center_map > 0) transfer(gs_->center_map, gs_->center_x, gs_->center_y, gs_->center_dir);
     else if (home_map_ > 0) transfer(home_map_, home_x_, home_y_, home_dir_);
@@ -2573,6 +2575,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       *ret = Value::of_int(0);
       return true;
     case Native::PbDeregisterPartner: case Native::PbRemoveDependencies:
+      if (id == Native::PbRemoveDependencies) remove_followers(true);
       gs.partner = GameState::Partner{};
       *ret = Value::of_int(0);
       return true;
@@ -2581,8 +2584,23 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       *ret = Value::of_int(0);
       return true;
 
-    // Followers don't follow yet.
+    // pbAddDependency2(event, name, common event): they walk behind the player.
     case Native::PbAddDependency2:
+      add_follower(num(0, 0) > 0 ? num(0, 0) : event_id, arg(1).kind == Value::Str ? symbol_hash(arg(1).s) : 0, num(2, 0));
+      *ret = Value::of_int(0);
+      return true;
+    case Native::PbRemoveDependency2:
+      remove_follower(find_follower(arg(0).kind == Value::Str ? symbol_hash(arg(0).s) : 0));
+      *ret = Value::of_int(0);
+      return true;
+    // Where a follower stands; without one, the tile left of the player.
+    case Native::FollowerX: case Native::FollowerY: {
+      const int i = find_follower(arg(0).kind == Value::Str ? symbol_hash(arg(0).s) : 0);
+      if (id == Native::FollowerX) *ret = Value::of_int(i >= 0 ? walks_[i].x : player_.x - 1);
+      else *ret = Value::of_int(i >= 0 ? walks_[i].y : player_.y);
+      return true;
+    }
+
     case Native::PbAddQuest: case Native::GiveJigglypuffScribbles:
     case Native::PbGlobalLock: case Native::PbGlobalUnlock:
     case Native::FixRivalStarter:  // setRivalStarter has always run in this build

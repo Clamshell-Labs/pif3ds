@@ -145,6 +145,7 @@ bool World::finish_slot(int idx, int map_id, Blob b, bool crc_checked) {
     s.ev[i].real_y = e.y * kSub;
   }
   s.map_id = map_id;
+  hide_followers_at_home(s);
   s.ox = s.oy = 0;
   s.used = true;
   s.generation = ++generation_;
@@ -302,6 +303,12 @@ void World::rebase_onto(int idx) {
   player_.y -= oy;
   player_.real_x -= ox * kSub;
   player_.real_y -= oy * kSub;
+  for (FollowerWalk& w : walks_) {
+    w.x -= ox;
+    w.y -= oy;
+    w.real_x -= ox * kSub;
+    w.real_y -= oy * kSub;
+  }
   for (MapSlot& s : slots_) {
     s.ox -= ox;
     s.oy -= oy;
@@ -579,6 +586,8 @@ void World::step_eggs() {
 // step to get to a goal direction, looking up to 4 tiles sideways for a gap.
 int World::path_direction(int x, int y, int goal) const {
   auto free = [&](int tx, int ty) {
+    for (int i = 0; i < gs_->follower_count; ++i)
+      if (tx == walks_[i].x && ty == walks_[i].y) return false;
     return !(tx == player_.x && ty == player_.y) && player_can_pass(tx, ty, goal);
   };
   const int fx = dir_dx(goal), fy = dir_dy(goal);
@@ -655,6 +664,7 @@ bool World::start(int map_id, int x, int y, int dir) {
   player_.real_x = x * kSub;
   player_.real_y = y * kSub;
   if (dir == kDown || dir == kLeft || dir == kRight || dir == kUp) player_.dir = dir;
+  place_followers(true);
   return true;
 }
 
@@ -749,6 +759,7 @@ void World::update(const PlayerInput& in) {
           player_.route_speed = keep.route_speed;
           player_.route = keep.route;
           if (pending_land_) land_on_open_tile();
+          place_followers(false);
           arrived_ = true;
           arrived_x_ = player_.x;
           arrived_y_ = player_.y;
@@ -771,6 +782,7 @@ void World::update(const PlayerInput& in) {
       if (slots_[i].used)
         for (int e = 0; e < slots_[i].events.count(); ++e) update_event(i, e);
     update_exits();
+    update_followers();
     return;
   }
 
@@ -812,6 +824,7 @@ void World::update(const PlayerInput& in) {
     if (slots_[i].used)
       for (int e = 0; e < slots_[i].events.count(); ++e) update_event(i, e);
   update_exits();
+  update_followers();
   update_view();
 
   // Game_Player#update_event_triggering: only while no event is running.
@@ -827,6 +840,7 @@ void World::update(const PlayerInput& in) {
   if (!p.moving() && p.moved_this) {
     if (slide_ == Slide::Fall && (terrain_at(p.x, p.y) & (kWaterfall | kWaterfallCrest))) return;
     step_sound();
+    turn_followers();
     if (surf_jump_) {
       surf_jump_ = false;
       if (surf_ending_) {  // on land again
@@ -857,7 +871,7 @@ void World::update(const PlayerInput& in) {
     // Game_Player#check_event_trigger_there / here for the action button.
     int fx = p.x + dir_dx(p.dir), fy = p.y + dir_dy(p.dir);
     MapSlot& s = slots_[current_];
-    bool started = false;
+    bool started = talk_to_follower();
     for (int pass = 0; pass < 2 && !started; ++pass) {
       if (pass == 1) {
         // No event in front: across a counter, one tile further.
@@ -925,6 +939,7 @@ bool World::try_ledge(int dir) {
   p.jump_distance = 2 * kSub;
   p.jump_left = 1;
   after_rebase_if_needed();
+  follow();
   ledge_hop_ = true;
   return true;
 }
@@ -934,6 +949,7 @@ void World::begin_step(int dx, int dy) {
   player_.x += dx;
   player_.y += dy;
   after_rebase_if_needed();
+  follow();
 }
 
 void World::after_rebase_if_needed() {

@@ -319,7 +319,10 @@ module PIF
       "boutique" => [2, 2],
       "randomizePlayerOutfitUnlocked" => [0, 0],
       "pbBGSPlay" => [1, 3], # event command 245
-      "__bgs_fade" => [1, 1]
+      "__bgs_fade" => [1, 1],
+      "pbRemoveDependency2" => [1, 1],
+      "followerX" => [1, 1], # where the follower of that name stands
+      "followerY" => [1, 1]
     }.freeze
 
     NAMES = TABLE.keys.freeze

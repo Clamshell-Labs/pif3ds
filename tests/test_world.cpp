@@ -246,6 +246,41 @@ PIF_TEST(world_ledge_jump) {
   // none, so the jump only happens facing it, going up just walks.
 }
 
+PIF_TEST(world_followers_walk_behind) {
+  Harness h;
+  TestMap m(1, 8, 8);
+  const uint16_t ledge = m.add_tile({386, 0x07, 0, 1, 0});
+  m.set(4, 5, 0, ledge);
+  h.add(m);
+  h.init();
+  h.gs->follower_count = 2;
+  h.gs->followers[0].map = h.gs->followers[1].map = 9;
+  h.world.start(1, 4, 1, kRight);
+  const pif::world::FollowerWalk &a = h.world.follower(0), &b = h.world.follower(1);
+  PIF_EXPECT_EQ(a.x == 4 && a.y == 1 && b.x == 4 && b.y == 1, true);  // out from under the player
+  h.frames_to_step(kDown);
+  PIF_EXPECT_EQ(a.x == 4 && a.y == 1 && a.dir == kDown && !a.moving(), true);
+  PIF_EXPECT_EQ(b.x == 3 && b.y == 1, true);
+  h.frames_to_step(kDown);
+  h.frames_to_step(kDown);
+  PIF_EXPECT_EQ(a.x == 4 && a.y == 3 && b.x == 4 && b.y == 2, true);
+  // Over a ledge: they jump after the player.
+  h.frames_to_step(kDown);
+  PIF_EXPECT_EQ(h.world.player().y, 6);
+  PIF_EXPECT_EQ(a.y, 4);
+  h.hold_until_moving(kDown);
+  PIF_EXPECT_EQ(a.y == 6 && a.jumping, true);
+  h.run(20, 0);
+  PIF_EXPECT_EQ(a.y == 6 && !a.moving() && !a.jumping, true);
+  // Saved in the middle of the way: the same places again.
+  const int ax = a.x, ay = a.y;
+  h.world.start(1, h.world.player().x, h.world.player().y, kDown);
+  PIF_EXPECT_EQ(a.x == ax && a.y == ay, true);
+  // No bike with them around.
+  h.world.use_field_item(pif::symbol_hash("BICYCLE"));
+  PIF_EXPECT_EQ(std::strcmp(h.world.message().text, "It can't be used when you have someone with you."), 0);
+}
+
 PIF_TEST(world_ledge_blocked_landing_does_not_move) {
   Harness h;
   TestMap m(1, 1, 4);

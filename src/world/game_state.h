@@ -563,6 +563,22 @@ class GameState {
   };
   Partner partner;
 
+  // $PokemonGlobal.dependentEvents: who walks behind the player, the first one
+  // first. `map` and `event` say which event they are at home; it is gone from
+  // there while they follow.
+  struct Follower {
+    int map = 0, event = 0;
+    uint32_t name = 0;         // symbol hash, e.g. "Erika"
+    int common_event = 0;      // what they say
+    uint32_t picture = 0;      // their walking sheet in PICT, 4 x 4 frames
+    uint8_t frame_w = 0, frame_h = 0;
+    uint8_t dir = 2;
+    int at_map = 0, x = 0, y = 0;  // where they were when the game was saved
+  };
+  static constexpr int kFollowers = 4;
+  Follower followers[kFollowers];
+  int follower_count = 0;
+
   // The Pinkan Island trip: PokemonSelection.saveParty and saveBagAndClear put
   // everything away until the player leaves the island. Saved with the game.
   bool trip_party_kept = false, trip_bag_kept = false;

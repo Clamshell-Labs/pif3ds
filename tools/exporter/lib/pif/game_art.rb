@@ -45,7 +45,7 @@ module PIF
       found = PICTURES.map { |f| [File.basename(f, ".*"), game.path("Graphics/Pictures/#{f}")] }
       found += BACKDROPS.map { |f| [f, game.path("Graphics/#{f}.png")] }
       found += AnimExport.sheets(game).map { |n| ["Animations/#{n}", game.path("Graphics/Animations/#{n}.png")] }
-      found += (CardExport.pictures(game) + TownMapExport.pictures(game) + QuestExport.pictures(game)).map { |n, f| [n, game.path("Graphics/#{f}")] }
+      found += (CardExport.pictures(game) + TownMapExport.pictures(game) + QuestExport.pictures(game) + FollowerExport.pictures(game)).map { |n, f| [n, game.path("Graphics/#{f}")] }
       found.select! { |_, p| File.size?(p) }
       index = +"".b
       body = +"".b

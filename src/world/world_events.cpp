@@ -550,6 +550,7 @@ void World::run_route(int slot, int ev) {
           p.jump_left = 1;
           if (p.jump_distance == 0) p.jumping = false;
           after_rebase_if_needed();
+          if (jx || jy) follow();
         } else {
           event_jump(slot, ev, jx, jy);
         }

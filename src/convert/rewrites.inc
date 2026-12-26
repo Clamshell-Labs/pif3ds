@@ -96,9 +96,9 @@ PIF_REWRITE(S, R"~(pbGetPokemon()~", R"~(pbGetPokemon\((\d+)\)\.(?:egg|shadowPok
 PIF_REWRITE(S, R"~(.numMoves)~", R"~(pbGetPokemon\((\d+)\)\.numMoves)~", R"~(partyMoveCount(pbGet(${1})))~")
 PIF_REWRITE(W, R"~(pbChooseMove)~", R"~(pbChooseMove\(pbGetPokemon\((\d+)\), ?(\d+), ?(\d+)\))~", R"~(r = chooseMoveOf(pbGet(${1}))~pbSet(${2}, r < partyMoveCount(pbGet(${1})) ? r : -1)~pbSet(${3}, moveNameOf(pbGet(${1}), pbGet(${2}))))~")
 PIF_REWRITE(W, R"~(forget_move_at_index)~", R"~(pbGetPokemon\((\d+)\)\.forget_move_at_index\( ?pbGet\((\d+)\)\))~", R"~(forgetMoveAt(pbGet(${1}), pbGet(${2})))~")
-// Rocket mission in the underground path: the two grunts don't follow the
-// player yet, so they appear behind the player when the script places them.
-PIF_REWRITE(W, R"~(pbGetDependency)~", R"~(grunt1= \$game_map\.events\[11\] .* pbSet\(4,dep2\.y\))~", R"~(pbSet(1, event_x(-1) - 1)~pbSet(2, event_y(-1))~pbSet(3, event_x(-1) - 2)~pbSet(4, event_y(-1)))~")
+// Rocket mission in the underground path: the two grunts take over from the
+// followers where those stand.
+PIF_REWRITE(W, R"~(pbGetDependency)~", R"~(grunt1= \$game_map\.events\[11\] .* pbSet\(4,dep2\.y\))~", R"~(pbSet(1, followerX("grunt1"))~pbSet(2, followerY("grunt1"))~pbSet(3, followerX("grunt2"))~pbSet(4, followerY("grunt2")))~")
 PIF_REWRITE(W, R"~($game_map.events[@event_id])~", R"~(event = \$game_map\.events\[@event_id\] pbSet\((\d+),event\.x\) pbSet\((\d+),event\.y\))~", R"~(pbSet(${1}, event_x(@event_id))~pbSet(${2}, event_y(@event_id)))~")
 PIF_REWRITE(W, R"~(turnEventTowardsEvent)~", R"~(rocket1 = .* postman = \$game_map\.events\[@event_id\] .* turnPlayerTowardsEvent\(postman\))~", R"~(turnPlayerTowardsEvent(@event_id))~")
 PIF_REWRITE(W, R"~(pathFindingGetDirection)~", R"~(event = \$game_map\.events\[(\d+)\] dir=pathFindingGetDirection\(event\.x, ?event\.y,DIRECTION_LEFT\) pbSet\((\d+),dir\))~", R"~(pbSet(${2}, pathFindingGetDirection(event_x(${1}), event_y(${1}), 4)))~")
@@ -179,8 +179,7 @@ PIF_REWRITE(W, R"~(NB_POKEMON)~", R"~(nb_fusions = NB_POKEMON\*NB_POKEMON pbSet\
 PIF_REWRITE(W, R"~(ENV[)~", R"~(\$game_variables\[\d+\] = ENV\["USERNAME"\])~", R"~(pbWait(0))~")
 PIF_REWRITE(W, R"~($DEBUG)~", R"~(\$DEBUG = true)~", R"~(pbWait(0))~")
 PIF_REWRITE(W, R"~($DEBUG)~", R"~(\$DEBUG)~", R"~(false)~")
-// Followers don't walk behind the player yet; World::update_place sees the darkness fall by itself.
-PIF_REWRITE(S, R"~(pbRemoveDependency2)~", R"~((?:Kernel\.)?pbRemoveDependency2\("\w+"\))~", R"~(pbRemoveDependencies())~")
+// World::update_place sees the darkness fall by itself.
 PIF_REWRITE(W, R"~(apply_darkness)~", R"~(apply_darkness\(\))~", R"~(pbWait(0))~")
 PIF_REWRITE(S, R"~(obtainNewHat)~", R"~(obtainNewHat\()~", R"~(obtainHat()~")
 PIF_REWRITE(W, R"~(echoln("vivi")~", R"~(echoln\("vivi" ?\+ ?pbGet\(\d+\)\.to_s\))~", R"~(pbWait(0))~")
@@ -204,7 +203,7 @@ PIF_REWRITE(W, R"~(pbSafariState.pbStart)~", R"~(pbSafariState\.pbStart\((\d+)\)
 // Saffron City and Silph Co.
 PIF_REWRITE(W, R"~(gymArray[6])~", R"~(if \$game_switches\[987\] gymArray = pbGet\(151\) else gymArray = GYM_TYPES_ARRAY end type1 = PBTypes\.getName\(gymArray\[(\d+)\]\) type2 = PBTypes\.getName\(gymArray\[(\d+)\]\) \$game_variables\[(\d+)\] = type1 \$game_variables\[(\d+)\] = type2)~", R"~(pbSet(${3}, ${1})~setGymTypeName(${3}, ${3}, GYM_TYPES_CLASSIC)~pbSet(${4}, ${2})~setGymTypeName(${4}, ${4}, GYM_TYPES_CLASSIC))~")
 PIF_REWRITE(W, R"~(gymArray[9])~", R"~(if \$game_switches\[987\] gymArray = pbGet\(151\) else gymArray = GYM_TYPES_ARRAY end typeIndex = gymArray\[(\d+)\] type = PBTypes\.getName\(typeIndex\) \$game_variables\[(\d+)\] = type)~", R"~(pbSet(${2}, ${1})~setGymTypeName(${2}, ${2}, GYM_TYPES_CLASSIC))~")
-PIF_REWRITE(W, R"~(pbRemoveDependency()~", R"~(eventID=\d+ pbRemoveDependency\(\$game_map\.events\[eventID\]\))~", R"~(pbRemoveDependencies())~")
+PIF_REWRITE(W, R"~(pbRemoveDependency()~", R"~(eventID=\d+ pbRemoveDependency\(\$game_map\.events\[eventID\]\))~", R"~(pbRemoveDependency2("Blue"))~")
 PIF_REWRITE(W, R"~(optionsMenu(options,nil)~", R"~(currentFloorIdx = pbGet\(112\) -1 options=\[.*"11F"\] selected= optionsMenu\(options,nil,currentFloorIdx\) pbSet\((\d+),selected\))~", R"~(pbSet(${1}, chooseOption("1F|2F|3F|4F|5F|6F|7F|8F|9F|10F|11F|Cancel")))~")
 PIF_REWRITE(W, R"~(,$Trainer))~", R"~(poke ?= ?(?:PokeBattle_)?Pokemon\.new\((:\w+), ?(\d+), ?\$Trainer\) pbAddPokemon\(poke\))~", R"~(pbAddPokemon(${1}, ${2}))~")
 PIF_REWRITE(W, R"~(.to_s+)~", R"~(\$game_variables\[(\d+)\] ?= ?pbGet\(\1\)\.to_s ?\+ ?"(\w)")~", R"~(pbSet(${1}, strAdd(pbGet(${1}), "${2}")))~")
