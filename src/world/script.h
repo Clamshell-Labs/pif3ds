@@ -103,6 +103,8 @@ class ScriptData {
   // Item names by symbol hash; nullptr when unknown.
   const char* item_name(uint32_t hash, bool plural = false) const;
   int item_pocket(uint32_t hash) const;
+  int item_total() const { return item_count_; }
+  uint32_t item_at(int i) const;  // by its place in ITMN
   // ITMD (older packs have none: empty description, price 0, no uses).
   struct ItemInfo {
     const char* description = "";

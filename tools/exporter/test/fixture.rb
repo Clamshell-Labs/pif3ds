@@ -242,7 +242,13 @@ module Fixture
     list = [tr.(:YOUNGSTER, "Joey", 0, [{ species: :BIRDO, level: 6 }, { species: :B3H1, level: 7 }, { species: :MEW, level: 5 }]),
             tr.(:LEADER_Rocky, "Rocky", 1, [{ species: :ROCKO, level: 9, moves: %i[ROCKTHROW TACKLE], ability_index: 0,
                                               nature: :LONELY, item: :LEFTOVERS }])]
-    File.binwrite(File.join(root, "Data/trainers.dat"), Marshal.dump(list.to_h { |t| [t.instance_variable_get(:@id), t] }))
+    # Expert Mode's Rocky: an ability by name, IVs, EVs and happiness.
+    stats = %i[HP ATTACK DEFENSE SPECIAL_ATTACK SPECIAL_DEFENSE SPEED]
+    expert = [tr.(:LEADER_Rocky, "Rocky", 1, [{ species: :ROCKO, level: 10, ability: :KEENEYE, happiness: 7,
+                                                iv: stats.to_h { |s| [s, 31] }, ev: stats.each_with_index.to_h { |s, i| [s, i * 4] } }])]
+    { "trainers" => list, "trainers_expert" => expert }.each do |file, l|
+      File.binwrite(File.join(root, "Data/#{file}.dat"), Marshal.dump(l.to_h { |t| [t.instance_variable_get(:@id), t] }))
+    end
   end
 
   # Sprite sheets: base sprites for all three, a custom sheet for head 2 with

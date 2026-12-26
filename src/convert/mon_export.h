@@ -1,6 +1,6 @@
 #pragma once
 // Pokémon data for data.pak (twin of tools/exporter/lib/pif/mon_export.rb):
-// SPEC, MOVE, ABIL, TYPE, NATR, GROW, ENCT, TRNR and LCAP records.
+// SPEC, MOVE, ABIL, TYPE, NATR, GROW, ENCT, ENCM, TRNR, TRNM, TRNX and LCAP records.
 #include <cstdint>
 #include <map>
 #include <string>
@@ -60,8 +60,8 @@ class MonExport {
   std::vector<uint8_t> type_record();
   std::vector<uint8_t> nature_record();
   bool growth_record(std::vector<uint8_t>* out);
-  std::vector<uint8_t> encounter_record();
-  std::vector<uint8_t> trainer_record();
+  std::vector<uint8_t> encounter_record(const char* file);
+  std::vector<uint8_t> trainer_record(const char* file, bool wide);
   std::vector<uint8_t> frontier_record();
   const RValue* league_pool();
   std::vector<uint8_t> league_record();

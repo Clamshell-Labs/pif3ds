@@ -18,6 +18,10 @@ const char* const kStats[] = {"HP", "ATTACK", "DEFENSE", "SPECIAL_ATTACK", "SPEC
 constexpr size_t kSpecSize = 84;
 constexpr size_t kMoveSize = 28;
 constexpr size_t kTrainerSize = 32;
+constexpr size_t kModeMonSize = 40;  // TRNM and TRNX parties
+// Remix and Expert Mode have their own data where it differs.
+constexpr const char* kEncounterFiles[] = {"encounters.dat", "encounters_remix.dat"};
+constexpr const char* kTrainerFiles[] = {"trainers.dat", "trainers_remix.dat", "trainers_expert.dat"};
 constexpr uint32_t kPlaceholderFlag = 0x80000000u;
 
 // Encounter types the runtime knows, in its order (src/world/encounters.h).
@@ -144,8 +148,11 @@ bool MonExport::records(std::vector<Record>* out) {
   std::vector<uint8_t> grow;
   if (!growth_record(&grow)) return false;
   out->push_back({"GROW", std::move(grow)});
-  out->push_back({"ENCT", encounter_record()});
-  out->push_back({"TRNR", trainer_record()});
+  out->push_back({"ENCT", encounter_record("encounters.dat")});
+  out->push_back({"TRNR", trainer_record("trainers.dat", false)});
+  if (game_.exists("Data/encounters_remix.dat")) out->push_back({"ENCM", encounter_record("encounters_remix.dat")});
+  if (game_.exists("Data/trainers_remix.dat")) out->push_back({"TRNM", trainer_record("trainers_remix.dat", true)});
+  if (game_.exists("Data/trainers_expert.dat")) out->push_back({"TRNX", trainer_record("trainers_expert.dat", true)});
   if (std::vector<uint8_t> bt = frontier_record(); !bt.empty()) out->push_back({"BTTR", std::move(bt)});
   if (std::vector<uint8_t> ga = gallery_record(); !ga.empty()) out->push_back({"GALR", std::move(ga)});
   out->push_back({"LRNM", learnable_record()});
@@ -175,8 +182,9 @@ void MonExport::add_species_sym(const std::string& sym, std::map<int64_t, bool>*
 
 void MonExport::referenced_species(std::map<int64_t, bool>* out) {
   auto in_maps = [&](int64_t id) { return std::find(maps_.begin(), maps_.end(), id) != maps_.end(); };
-  if (game_.exists("Data/encounters.dat")) {
-    if (const Marshal* em = game_.load("encounters.dat")) {
+  for (const char* file : kEncounterFiles) {
+    const Marshal* em = game_.exists(std::string("Data/") + file) ? game_.load(file) : nullptr;
+    if (em) {
       for (const auto& kv : em->root().pairs) {
         const MNode& e = em->at(kv.second);
         if (!in_maps(to_i(em->ivar(e, "map")))) continue;
@@ -292,8 +300,9 @@ void MonExport::referenced_species(std::map<int64_t, bool>* out) {
   trainer_keys_.clear();
   for (const TrainerKey& k : trainers)
     if (std::find(trainer_keys_.begin(), trainer_keys_.end(), k) == trainer_keys_.end()) trainer_keys_.push_back(k);
-  if (game_.exists("Data/trainers.dat")) {
-    if (const Marshal* tm = game_.load("trainers.dat")) {
+  for (const char* file : kTrainerFiles) {
+    const Marshal* tm = game_.exists(std::string("Data/") + file) ? game_.load(file) : nullptr;
+    if (tm) {
       for (const TrainerKey& key : trainer_keys_) {
         for (const auto& kv : tm->root().pairs) {
           const MNode& k = tm->at(kv.first);
@@ -602,7 +611,7 @@ bool MonExport::growth_record(std::vector<uint8_t>* out) {
   return true;
 }
 
-std::vector<uint8_t> MonExport::encounter_record() {
+std::vector<uint8_t> MonExport::encounter_record(const char* file) {
   struct Entry {
     int64_t n, chance, lo, hi;
   };
@@ -612,7 +621,7 @@ std::vector<uint8_t> MonExport::encounter_record() {
     std::vector<Entry> entries;
   };
   std::map<int64_t, std::vector<Table>> maps;
-  const Marshal* em = game_.exists("Data/encounters.dat") ? game_.load("encounters.dat") : nullptr;
+  const Marshal* em = game_.exists(std::string("Data/") + file) ? game_.load(file) : nullptr;
   if (em) {
     for (const auto& kv : em->root().pairs) {
       const MNode& e = em->at(kv.second);
@@ -659,8 +668,9 @@ std::vector<uint8_t> MonExport::encounter_record() {
   return out.b;
 }
 
-std::vector<uint8_t> MonExport::trainer_record() {
-  const Marshal* tm = game_.exists("Data/trainers.dat") ? game_.load("trainers.dat") : nullptr;
+// TRNR, and the wider TRNM and TRNX for the modes with teams of their own.
+std::vector<uint8_t> MonExport::trainer_record(const char* file, bool wide) {
+  const Marshal* tm = game_.exists(std::string("Data/") + file) ? game_.load(file) : nullptr;
   const Marshal* ttm = game_.exists("Data/trainer_types.dat") ? game_.load("trainer_types.dat") : nullptr;
   std::vector<RValue> nature_rows;
   game_.table("Nature", true, &nature_rows);
@@ -723,6 +733,16 @@ std::vector<uint8_t> MonExport::trainer_record() {
       for (size_t k = 0; k < 4; ++k) party_bytes.u16(moves[k]);
       const MNode& item = tm->get_sym(pk, "item");
       party_bytes.u32(truthy(item) ? sym_hash(item.s) : 0u);
+      if (!wide) continue;
+      const MNode& named = tm->get_sym(pk, "ability");
+      const MNode& ivs = tm->get_sym(pk, "iv");
+      const MNode& evs = tm->get_sym(pk, "ev");
+      const MNode& happiness = tm->get_sym(pk, "happiness");
+      party_bytes.u32(truthy(named) ? sym_hash(named.s) : 0u);
+      for (const MNode* spread : {&ivs, &evs})
+        for (const char* stat : kStats) party_bytes.u8(truthy(*spread) ? clamp(to_i(tm->get_sym(*spread, stat)), 0, 255) : 0);
+      party_bytes.u8((truthy(ivs) ? 1 : 0) | (truthy(evs) ? 2 : 0) | (truthy(happiness) ? 4 : 0));
+      party_bytes.u8(truthy(happiness) ? clamp(to_i(happiness), 0, 255) : 0).u16(0);
     }
     const MNode& carried = tm->ivar(*e.t, "items");
     item_counts.push_back(carried.items.size());
@@ -744,7 +764,7 @@ std::vector<uint8_t> MonExport::trainer_record() {
     fixed.u16(clamp(truthy(base_money) ? to_i(base_money) : 30, 0, 0xFFFF)).u16(0);
   }
   Bytes out;
-  out.u16(static_cast<int64_t>(list.size())).u16(0).raw(fixed.b).raw(party_bytes.b).raw(strings.bytes());
+  out.u16(static_cast<int64_t>(list.size())).u16(wide ? static_cast<int64_t>(kModeMonSize) : 0).raw(fixed.b).raw(party_bytes.b).raw(strings.bytes());
   return out.b;
 }
 

@@ -289,6 +289,12 @@ struct SaveCodec {
            (c.no_heals_field ? 16 : 0));
     }
     {
+      Section s(w, "MODE");
+      w.u8(gs.new_game_plus ? 1 : 0);
+      w.u8(Modes::kSeeds);
+      for (uint32_t seed : gs.modes.seed) w.u32(seed);
+    }
+    {
       Section s(w, "COIN");
       w.i32(gs.coins);
     }
@@ -505,6 +511,11 @@ struct SaveCodec {
         gs.challenge.no_reviving = f & 4;
         gs.challenge.no_heals_battle = f & 8;
         gs.challenge.no_heals_field = f & 16;
+      } else if (tag == fourcc("MODE")) {
+        gs.new_game_plus = r.u8() & 1;
+        const uint32_t n = r.u8();
+        for (uint32_t i = 0; i < n && r.ok(); ++i)
+          if (const uint32_t seed = r.u32(); i < Modes::kSeeds) gs.modes.seed[i] = seed;
       } else if (tag == fourcc("COIN")) {
         gs.coins = r.i32();
       } else if (tag == fourcc("SAFA")) {

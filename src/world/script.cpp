@@ -193,6 +193,10 @@ const char* ScriptData::item_name(uint32_t hash, bool plural) const {
   return off < itmn_.size ? reinterpret_cast<const char*>(itmn_.data + off) : nullptr;
 }
 
+uint32_t ScriptData::item_at(int i) const {
+  return i >= 0 && i < item_count_ ? rd32(itmn_.data + 4 + 16 * i) : 0;
+}
+
 int ScriptData::item_pocket(uint32_t hash) const {
   const uint8_t* e = find_item(hash);
   return e ? e[14] : 0;

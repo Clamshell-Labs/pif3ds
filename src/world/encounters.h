@@ -52,7 +52,9 @@ struct WildEncounter {
 
 class Encounters {
  public:
-  bool load(const PackRecord& enct, const mon::MonData* mons);
+  // encm: Remix Mode's own tables; maps without any there keep enct's.
+  bool load(const PackRecord& enct, const mon::MonData* mons, const PackRecord& encm = {});
+  bool remix = false;  // SWITCH_MODERN_MODE, read by setup
   // PokemonEncounters#setup: the current map's tables; resets the step count.
   void setup(int map_id);
   void reset_step_count() {
@@ -64,11 +66,10 @@ class Encounters {
   template <class F>
   void each_species(int t, F f) const {
     if (!has_type(t)) return;
-    const uint8_t* e = tables_[t].entries;
     for (int i = 0; i < tables_[t].count; ++i) {
       bool again = false;
-      for (int k = 0; k < i; ++k) again |= entry_species(e + 6 * k) == entry_species(e + 6 * i);
-      if (!again) f(entry_species(e + 6 * i));
+      for (int k = 0; k < i; ++k) again |= species_at(t, k) == species_at(t, i);
+      if (!again) f(species_at(t, i));
     }
   }
   bool has_land() const;
@@ -89,6 +90,10 @@ class Encounters {
   // EncounterModifier: may put another Pokémon in the encounter's place.
   bool (*modify)(void* self, int type, WildEncounter* e) = nullptr;
   void* modify_self = nullptr;
+  // The randomizer's area mode: what stands in a table's place `index` instead.
+  uint32_t (*swap)(void* self, int type, int index, uint32_t species) = nullptr;
+  void* swap_self = nullptr;
+  bool fuse = true;     // wild fusions of two of a table's Pokémon (not with "Fuse everything")
   int fusion_rate = 5;  // VAR_WILD_FUSION_RATE (0 in the game means 5)
 
  private:
@@ -97,11 +102,16 @@ class Encounters {
     int count = 0;
     int step_chance = 0;
   };
-  static uint32_t entry_species(const uint8_t* e) { return static_cast<uint32_t>(e[0] | e[1] << 8); }
+  uint32_t species_at(int t, int i) const {
+    const uint8_t* e = tables_[t].entries + 6 * i;
+    const uint32_t s = static_cast<uint32_t>(e[0] | e[1] << 8);
+    return swap ? swap(swap_self, t, i, s) : s;
+  }
+  bool setup_from(const PackRecord& rec, int map_id);
   int rand(int n) { return rng.below(n); }
   int find_for_time(int base, int hour) const;
 
-  PackRecord enct_;
+  PackRecord enct_, encm_;
   const mon::MonData* mons_ = nullptr;
   Table tables_[kEncTypeCount];
   int step_count_ = 0;

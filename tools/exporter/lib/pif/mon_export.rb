@@ -82,6 +82,10 @@ module PIF
 
     def nb_pokemon = (@nb_pokemon ||= @game.script_constant("NB_POKEMON"))
 
+    # The game's Data/name, or an empty hash when this version has no such file.
+    def data_file?(name) = File.exist?(@game.path("Data/#{name}"))
+    def data_file(name) = data_file?(name) ? RMXP.load(@game.path("Data/#{name}")) : {}
+
     # Records to add to data.pak, as [fourcc, payload] pairs.
     def records
       @scope = compute_scope
@@ -102,6 +106,9 @@ module PIF
         ["GROW", growth_record],
         ["ENCT", encounter_record],
         ["TRNR", trainer_record],
+        *([["ENCM", encounter_record("encounters_remix.dat")]] if data_file?("encounters_remix.dat")),
+        *([["TRNM", trainer_record("trainers_remix.dat", wide: true)]] if data_file?("trainers_remix.dat")),
+        *([["TRNX", trainer_record("trainers_expert.dat", wide: true)]] if data_file?("trainers_expert.dat")),
         *([["BTTR", frontier_record]] if frontier_record),
         *([["GALR", gallery_record]] if gallery_record),
         ["LRNM", learnable_record],
@@ -144,9 +151,9 @@ module PIF
     TRIPLE_ID = 999_999
     def self.pack_species(n) = n >= TRIPLE_ID ? n - TRIPLE_ID + 60_000 : n
 
-    def trainer_record
-      path = @game.path("Data/trainers.dat")
-      tdata = File.exist?(path) ? RMXP.load(path) : {}
+    # wide: 40-byte Pokémon with the fields only Remix and Expert Mode's teams set.
+    def trainer_record(file = "trainers.dat", wide: false)
+      tdata = data_file(file)
       tt_path = @game.path("Data/trainer_types.dat")
       ttypes = File.exist?(tt_path) ? RMXP.load(tt_path) : {}
       natures = literal_table("Nature").to_h { |n| [n[:id], n[:id_number]] }
@@ -163,7 +170,9 @@ module PIF
         mons = RMXP.iv(t, :pokemon) || []
         items = RMXP.iv(t, :items) || []
         bytes = mons.map do |pk|
-          extra = pk.keys - %i[species level moves ability_index gender nature item ability]
+          known = %i[species level moves ability_index gender nature item ability]
+          known += %i[iv ev happiness] if wide
+          extra = pk.keys - known
           ignored << "#{type} #{name} #{version}: #{extra.join(',')}" unless extra.empty?
           sym = pk[:species]
           species = if PLACEHOLDERS.key?(sym)
@@ -178,8 +187,12 @@ module PIF
           moves = (pk[:moves] || []).map { |mv| @move_index.fetch(mv) }
           moves += [0xFFFF] * (4 - moves.size)
           nature = pk[:nature] ? natures.fetch(pk[:nature]) : 0xFF
-          [species, pk[:level], pk[:ability_index] || 0xFF, pk[:gender] || 0xFF, nature, *moves.first(4),
-           sym_hash(pk[:item])].pack("VCCCCv4V")
+          row = [species, pk[:level], pk[:ability_index] || 0xFF, pk[:gender] || 0xFF, nature, *moves.first(4),
+                 sym_hash(pk[:item])].pack("VCCCCv4V")
+          next row unless wide
+          spreads = [pk[:iv], pk[:ev]].flat_map { |h| STATS.map { |st| h ? h[st].to_i.clamp(0, 255) : 0 } }
+          flags = (pk[:iv] ? 1 : 0) | (pk[:ev] ? 2 : 0) | (pk[:happiness] ? 4 : 0)
+          row + [sym_hash(pk[:ability]), *spreads, flags, pk[:happiness].to_i.clamp(0, 255), 0].pack("VC12CCv")
         end.join
         [mons.size, items.size, bytes + items.map { |it| sym_hash(it) }.pack("V*")]
       end
@@ -198,9 +211,9 @@ module PIF
          base + party_offsets[i], strings.add(lose), (RMXP.iv(tt, :base_money) || 30).clamp(0, 0xFFFF), 0]
           .pack("VVVvCCvCCVVvv")
       end.join
-      @report["trainers"] = list.size
-      @report["trainer_fields_ignored"] = ignored.uniq unless ignored.empty?
-      [list.size, 0].pack("vv") + fixed + party_bytes + strings.bytes
+      @report["trainers"] = list.size unless wide
+      @report["trainer_fields_ignored"] = ignored.uniq unless ignored.empty? || wide
+      [list.size, wide ? 40 : 0].pack("vv") + fixed + party_bytes + strings.bytes
     end
 
     # E4RM: the Pokémon the Elite Four and the Champion pick from in League
@@ -269,9 +282,8 @@ module PIF
     # followed by entry count x {u16 species id_number, u8 chance, u8 min
     # level, u8 max level, u8 0}. Entries are pre-sorted by chance with the
     # game's own (unstable) sort, as choose_wild_pokemon does each time.
-    def encounter_record
-      path = @game.path("Data/encounters.dat")
-      data = File.exist?(path) ? RMXP.load(path) : {}
+    def encounter_record(file = "encounters.dat")
+      data = data_file(file)
       maps = {}
       data.each_value do |e|
         next unless RMXP.iv(e, :version).to_i.zero?
@@ -295,7 +307,7 @@ module PIF
         end
         maps[id] = tables unless tables.empty?
       end
-      @report["encounter_maps"] = maps.size
+      @report["encounter_maps"] = maps.size if file == "encounters.dat"
       head = [maps.size, 0].pack("vv")
       body = +"".b
       base = 4 + (8 * maps.size)
@@ -340,8 +352,7 @@ module PIF
           out[RMXP.iv(sp, :id_number)] ||= why
         end
       end
-      encounters = File.exist?(@game.path("Data/encounters.dat")) ? RMXP.load(@game.path("Data/encounters.dat")) : {}
-      encounters.each_value do |e|
+      (data_file("encounters.dat").values + data_file("encounters_remix.dat").values).each do |e|
         next unless @maps.include?(RMXP.iv(e, :map))
         (RMXP.iv(e, :types) || {}).each_value do |slots|
           slots.each { |slot| add_sym.call(slot[1], "encounter map #{RMXP.iv(e, :map)}") }
@@ -396,8 +407,8 @@ module PIF
         end
       end
       @trainer_keys = trainers.uniq
-      if File.exist?(@game.path("Data/trainers.dat"))
-        tdata = RMXP.load(@game.path("Data/trainers.dat"))
+      %w[trainers.dat trainers_remix.dat trainers_expert.dat].each do |file|
+        tdata = data_file(file)
         trainers.uniq.each do |key|
           t = tdata[key] or next
           (RMXP.iv(t, :pokemon) || []).each { |pk| add_sym.call(pk[:species], "trainer #{key[0]} #{key[1]}") }

@@ -15,34 +15,41 @@ constexpr uint32_t h(const char* s) { return symbol_hash(s); }
 bool has_time_variants(int base) { return base == kEncLand || base == kEncCave || base == kEncWater; }
 }  // namespace
 
-bool Encounters::load(const PackRecord& enct, const mon::MonData* mons) {
+bool Encounters::load(const PackRecord& enct, const mon::MonData* mons, const PackRecord& encm) {
   enct_ = enct;
+  encm_ = encm;
   mons_ = mons;
   for (Table& t : tables_) t = Table{};
-  return !enct || enct.size >= 4;
+  return (!enct || enct.size >= 4) && (!encm || encm.size >= 4);
 }
 
 void Encounters::setup(int map_id) {
   step_count_ = 0;
   for (Table& t : tables_) t = Table{};
-  if (!enct_ || enct_.size < 4) return;
-  const int n = rd16(enct_.data);
-  if (4u + 8u * n > enct_.size) return;
+  if (!remix || !setup_from(encm_, map_id)) setup_from(enct_, map_id);
+}
+
+// False when the record has nothing for this map.
+bool Encounters::setup_from(const PackRecord& rec, int map_id) {
+  if (!rec || rec.size < 4) return false;
+  const int n = rd16(rec.data);
+  if (4u + 8u * n > rec.size) return false;
   for (int i = 0; i < n; ++i) {
-    const uint8_t* e = enct_.data + 4 + 8 * i;
+    const uint8_t* e = rec.data + 4 + 8 * i;
     if (rd16(e) != map_id) continue;
     const int tables = rd16(e + 2);
     uint32_t off = rd32(e + 4);
     for (int k = 0; k < tables; ++k) {
-      if (off + 4 > enct_.size) return;
-      const uint8_t* t = enct_.data + off;
+      if (off + 4 > rec.size) return true;
+      const uint8_t* t = rec.data + off;
       const int count = t[2];
-      if (off + 4 + 6u * count > enct_.size) return;
+      if (off + 4 + 6u * count > rec.size) return true;
       if (t[0] < kEncTypeCount) tables_[t[0]] = Table{t + 4, count, t[1]};
       off += 4 + 6 * count;
     }
-    return;
+    return true;
   }
+  return false;
 }
 
 bool Encounters::has_land() const {
@@ -164,8 +171,8 @@ bool Encounters::choose(int type, const EncounterContext& c, WildEncounter* out,
   if (favored && mons_) {
     int n = 0;
     for (int i = 0; i < t.count; ++i) {
-      mon::BaseSpecies s;
-      keep[i] = mons_->species(rd16(t.entries + 6 * i), &s) &&
+      mon::Species s;
+      keep[i] = mon::compose_id(*mons_, species_at(type, i), &s) &&
                 (mons_->type_hash(s.type1) == favored || mons_->type_hash(s.type2) == favored);
       n += keep[i];
     }
@@ -178,22 +185,23 @@ bool Encounters::choose(int type, const EncounterContext& c, WildEncounter* out,
   if (total <= 0) return false;
   int rnd = 0;
   for (int i = 0; i < rolls; ++i) rnd = std::max(rnd, rand(total));
-  const uint8_t* pick = nullptr;
+  int chosen = -1;
   for (int i = 0; i < t.count; ++i) {
     if (!keep[i]) continue;
     rnd -= t.entries[6 * i + 2];
     if (rnd >= 0) continue;
-    pick = t.entries + 6 * i;
+    chosen = i;
     break;
   }
-  if (!pick) return false;
+  if (chosen < 0) return false;
+  const uint8_t* pick = t.entries + 6 * chosen;
   const int lo = pick[3], hi = pick[4];
   int level = lo + rand(hi - lo + 1);
   if (c.has_lead && (c.lead_ability == h("HUSTLE") || c.lead_ability == h("PRESSURE") ||
                      c.lead_ability == h("VITALSPIRIT"))) {
     if (rand(100) < 50) level = hi;
   }
-  out->species = rd16(pick);
+  out->species = species_at(type, chosen);
   out->level = level;
   return true;
 }
@@ -221,7 +229,7 @@ bool Encounters::on_step_taken(const EncounterContext& c, WildEncounter* out) {
   // isFusedEncounter: one in fusion_rate encounters fuses a second roll in
   // as the head (getFusionSpeciesSymbol(body, head)).
   const int rate = fusion_rate > 0 ? fusion_rate : 5;
-  if (force_fusion || rand(rate) == 0) {
+  if (fuse && (force_fusion || rand(rate) == 0)) {
     WildEncounter head;
     if (choose(type, c, &head) && head.species != e.species && mons_)
       e.species = e.species * static_cast<uint32_t>(mons_->nb_pokemon()) + head.species;

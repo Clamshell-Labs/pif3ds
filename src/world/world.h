@@ -464,7 +464,7 @@ class World : public ScriptHost, public SwitchSource {
 
   // Wild encounters (data.pak ENCT). A step in grass may raise one; the app
   // takes it and runs the battle.
-  void set_encounter_data(const PackRecord& enct);
+  void set_encounter_data(const PackRecord& enct, const PackRecord& encm = {});
   const mon::Party& foe_team() const { return foe_team_; }
   // A battle with a roaming Pokémon (WildEncounter::roamer): `fresh` is what it
   // is when met for the first time, *out what the player faces.

@@ -10,6 +10,15 @@
 
 namespace pif::world {
 
+// What the game modes keep beside their switches (world/randomizer.h).
+struct Modes {
+  enum Seed : uint8_t { kWild, kTrainers, kGymTypes, kItems, kTms, kSeeds };
+  uint32_t seed[kSeeds] = {1, 2, 3, 4, 5};
+  void reseed(uint32_t from) {
+    for (int i = 0; i < kSeeds; ++i) seed[i] = (from + static_cast<uint32_t>(i)) * 2654435761u ^ from >> 7;
+  }
+};
+
 // Global game state that events read and write: switches, variables (numbers
 // or short strings), self switches, and the player facts scripts ask about
 // (name, money, bag, party size, badges). Fixed-size tables, no allocation.
@@ -125,6 +134,10 @@ class GameState {
     bool no_heals_battle = false, no_heals_field = false;  // healing items
   };
   Challenge challenge;
+  Modes modes;
+  // Player#new_game_plus_unlocked: the League was won in this game, or in the
+  // one it was started from.
+  bool new_game_plus = false;
   // Autosave.rb: AUTOSAVE_ENABLED_SWITCH and what sets it off.
   static constexpr int kSwitchAutosave = 48, kVarAutosaveHealing = 24, kSwitchAutosaveWin = 783,
                        kSwitchAutosaveSteps = 784, kVarAutosaveSteps = 236;

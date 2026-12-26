@@ -433,8 +433,8 @@ int World::terrain_tag_at(int x, int y) const {
   return slots_[si].map.terrain_tag_at(lx, ly, pass_);
 }
 
-void World::set_encounter_data(const PackRecord& enct) {
-  encounters_.load(enct, mons_);
+void World::set_encounter_data(const PackRecord& enct, const PackRecord& encm) {
+  encounters_.load(enct, mons_, encm);
   encounters_.modify_self = this;
   encounters_.modify = [](void* self, int type, WildEncounter* e) {
     auto* w = static_cast<World*>(self);

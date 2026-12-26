@@ -25,14 +25,15 @@ struct TrainerInfo {
   int base_money = 0;   // the type's base_money (prize money per level)
   const char* lose_text = "";  // the trainer's own end speech ("..." if none)
   int party_count = 0;
-  const uint8_t* party = nullptr;  // party_count x 20 bytes
+  const uint8_t* party = nullptr;  // party_count x mon_size bytes
+  uint32_t mon_size = 20;          // 40 in TRNM and TRNX: named abilities, IVs, EVs, happiness
   int item_count = 0;
   uint32_t item(int i) const;  // what the trainer carries (symbol hashes, after the party)
 };
 
 class TrainerData {
  public:
-  bool load(const PackRecord& trnr);
+  bool load(const PackRecord& trnr);  // TRNR, TRNM (Remix Mode) or TRNX (Expert Mode)
   int count() const { return count_; }
   bool at(int i, TrainerInfo* out) const;
   // An empty name finds the type's first trainer.
@@ -41,7 +42,12 @@ class TrainerData {
  private:
   PackRecord rec_;
   int count_ = 0;
+  uint32_t mon_size_ = 20;
 };
+
+// The species a listed one becomes: the randomizer's say (index = its place in
+// the party).
+using SwapFn = uint32_t (*)(void* ctx, uint32_t species, int index);
 
 // Resolves a placeholder's game variable to a species id (0 = unset).
 using PlaceholderFn = uint32_t (*)(void* ctx, int variable);
@@ -52,10 +58,11 @@ using PlaceholderFn = uint32_t (*)(void* ctx, int variable);
 // nature (species id + type id) % 25 unless listed, IVs level / 2 and EVs
 // level * 3 / 2 (capped), full HP. Pokémon whose species isn't in scope (or
 // an unset placeholder) are left out. force_level > 0 replaces the listed
-// levels. hard raises the listed levels by 10%, but not the IVs and EVs, which
+// levels. swap (may be null) can put another species in a listed one's place,
+// as the randomizer does; the Pokémon then gets level-up moves. hard raises the listed levels by 10%, but not the IVs and EVs, which
 // follow the listed level. Returns the party size.
 int build_trainer_party(const MonData& data, const TrainerInfo& t, PlaceholderFn placeholder, void* ctx,
                         uint32_t owner_id, Rng& rng, Pokemon out[kPartySize], int force_level = 0,
-                        bool hard = false);
+                        bool hard = false, SwapFn swap = nullptr);
 
 }  // namespace pif::mon
