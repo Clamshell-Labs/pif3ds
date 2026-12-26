@@ -319,6 +319,32 @@ PIF_TEST(world_bump_triggers_door_with_graphic) {
   PIF_EXPECT_EQ(h.world.player().y, 1);
 }
 
+PIF_TEST(world_door_clips_the_player_and_a_lamp_does_not) {
+  Harness h;
+  TestMap a(1, 5, 3);
+  a.sheets = 1;
+  TestPage door, open_door, lamp, dark_lamp;
+  door.trigger = kPlayerTouch;
+  open_door.trigger = kAutorun;
+  open_door.cond = kCondSwitch1;
+  open_door.sw1 = 7;
+  lamp.trigger = kParallel;  // Viridian City's, marked as a door by older packs
+  for (TestPage* p : {&door, &open_door, &lamp, &dark_lamp}) p->flags |= kPageDoor;
+  a.events.push_back({1, 1, 1, {door, open_door}});
+  a.events.push_back({2, 2, 1, {lamp}});
+  a.events.push_back({3, 3, 1, {dark_lamp}});
+  h.add(a);
+  h.init();
+  int y = -1;
+  h.world.start(1, 1, 1, kUp);
+  PIF_EXPECT_EQ(h.world.door_clip_y(&y), true);
+  PIF_EXPECT_EQ(y, kTilePx);
+  for (int x : {0, 2, 3}) {
+    h.world.start(1, x, 1, kUp);
+    PIF_EXPECT_EQ(h.world.door_clip_y(&y), false);
+  }
+}
+
 PIF_TEST(world_connection_crossing_rebases) {
   // Map 1 (4x4) with map 2 (4x6) directly north of it.
   Harness h;

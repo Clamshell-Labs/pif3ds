@@ -422,6 +422,10 @@ PIF_TEST(battle_screen_ball_at_one_of_two_wild) {
   // A star at the second wild one's box, two at the second of the player's.
   const ui::Rect theirs = BattleScreen::hp_rect(3, 2), ours = BattleScreen::hp_rect(2, 2);
   PIF_EXPECT_EQ(dr.p.stars.size(), 3u);
+  // Top to bottom as they stand from the left: the foes' second stands left of their first.
+  PIF_EXPECT_EQ(theirs.y < BattleScreen::hp_rect(1, 2).y, true);
+  PIF_EXPECT_EQ(ours.y > BattleScreen::hp_rect(0, 2).y, true);
+  PIF_EXPECT_EQ(BattleScreen::hp_rect(5, 3).y < BattleScreen::hp_rect(1, 3).y, true);
   for (const auto& star : dr.p.stars) {
     const ui::Rect& box = star.first > 190 ? ours : theirs;
     PIF_EXPECT_EQ(star.second >= box.y && star.second + 11 <= box.y + box.h, true);

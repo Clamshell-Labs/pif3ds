@@ -108,7 +108,7 @@ Header: `u16 event_count, u16 page_count, u32 reserved`. Then `event_count` × 1
 | 10 | `u16` character sheet in this map's `CHDR` (0xFFFF = none or missing graphic) |
 | 12 | `u16` local `TTAB` index of a tile graphic (0xFFFF = none) |
 | 14 | `u8` direction, pattern, opacity, trigger, move_type, move_speed, move_frequency |
-| 21 | `u8` flags: 1 walk_anime, 2 step_anime, 4 direction_fix, 8 through, 16 always_on_top, 32 door (event named "door" or a doors graphic, D-059), 64 named graphic (character_name set, even if the file is missing) |
+| 21 | `u8` flags: 1 walk_anime, 2 step_anime, 4 direction_fix, 8 through, 16 always_on_top, 32 door (event named "door", but not "OutdoorLight", or a doors graphic, D-059), 64 named graphic (character_name set, even if the file is missing) |
 | 22 | 10 reserved bytes (zero). They held M3's default-state warp, removed in M4. |
 
 ### ESCR (map event scripts)

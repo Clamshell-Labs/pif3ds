@@ -308,6 +308,9 @@ PIF_TEST(bag_sorts_a_pocket_and_tosses) {
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Threw away 3"), true);
   PIF_EXPECT_EQ(gs.item_quantity(left), 6);
+  dr.tap(screens::MessageOverlay::ok_rect());
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Threw away 3"), false);
 }
 
 PIF_TEST(a_trade_plays_through) {

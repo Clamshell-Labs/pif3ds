@@ -101,8 +101,9 @@ Rect BattleScreen::target_rect(int battler, int side_size) {
 
 Rect BattleScreen::hp_rect(int battler, int side_size) {
   const bool mine = is_mine(battler);
+  // From the top as they stand from the left; the foes' first stands rightmost.
   if (side_size <= 1) return mine ? R(212, 120, 176, 46) : R(12, 14, 176, 34);
-  const int h = side_size == 2 ? 34 : 26, row = battler / 2;
+  const int h = side_size == 2 ? 34 : 26, row = mine ? battler / 2 : side_size - 1 - battler / 2;
   return mine ? R(216, (side_size == 2 ? 112 : 104) + row * (h + 1), 176, h) : R(8, 5 + row * (h + 1), 176, h);
 }
 
