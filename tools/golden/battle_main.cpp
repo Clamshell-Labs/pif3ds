@@ -497,8 +497,8 @@ int coverage(const MonData& d, const PackView& pack) {
 // --trainers: data.pak's trainers built by build_trainer_party against the
 // game's pbLoadTrainer. The personal id is random (it decides the ability
 // when the party doesn't set one), so that is not compared; everything
-// else must match.
-int check_trainers(const MonData& d, const PackView& pack, const char* path) {
+// else must match. With hard, as on hard difficulty.
+int check_trainers(const MonData& d, const PackView& pack, const char* path, bool hard) {
   mon::TrainerData td;
   if (!td.load(pack.find(fourcc("TRNR")))) {
     std::fprintf(stderr, "data.pak: bad TRNR record\n");
@@ -520,7 +520,7 @@ int check_trainers(const MonData& d, const PackView& pack, const char* path) {
     Pokemon party[kMaxParty];
     mon::Rng rng;
     auto bulbasaur = [](void*, int var) -> uint32_t { return var == 250 ? 1u : 0u; };
-    const int n = mon::build_trainer_party(d, t, bulbasaur, nullptr, 0, rng, party);
+    const int n = mon::build_trainer_party(d, t, bulbasaur, nullptr, 0, rng, party, 0, hard);
     ++checked;
     std::string why;
     bool same = n == size;
@@ -692,7 +692,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   if (std::strcmp(argv[2], "--coverage") == 0) return coverage(d, pack);
-  if (std::strcmp(argv[2], "--trainers") == 0 && argc > 3) return check_trainers(d, pack, argv[3]);
+  if (std::strcmp(argv[2], "--trainers") == 0 && argc > 3) return check_trainers(d, pack, argv[3], argc > 4);
   if (std::strcmp(argv[2], "--brock") == 0) return brock(d, pack, argc > 3 ? std::atoi(argv[3]) : 200);
   const PackRecord itmn = pack.find(fourcc("ITMN"));
   const std::vector<Scenario> scenarios = parse(read_lines(argv[2]));

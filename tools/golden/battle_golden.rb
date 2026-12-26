@@ -37,6 +37,7 @@ OptionParser.new do |o|
   o.on("--species LIST", Array, "every Pokémon is one of these or half of one (testing form changes)") { |v| opts[:species] = v }
   o.on("--items [LIST]", Array, "Pokémon hold items (three in four, any the battle knows, or one of LIST)") { |v| opts[:items] = v || [] }
   o.on("--trainers", "the exported trainers' parties (GameData::Trainer#to_trainer) instead of battles") { opts[:trainers] = true }
+  o.on("--hard", "with --trainers: as on hard difficulty") { opts[:hard] = true }
   o.on("--sides", "battles of up to three on a side, with partners and pairs of trainers") { opts[:sides] = true }
   o.on("--ai", "the foe uses the game's AI (trainer types with three skill levels)") { opts[:ai] = true }
 end.parse!
@@ -620,6 +621,7 @@ if opts[:trainers]
     type_hash, name_off, _tn, version = rec.byteslice(4 + (32 * i), 14).unpack("VVVv")
     name = cstr.(name_off)
     $game_switches = mk(:Game_Switches)
+    $game_switches[666] = true if opts[:hard]  # SWITCH_GAME_DIFFICULTY_HARD
     $game_variables = mk(:Game_Variables)
     $game_variables[250] = :BULBASAUR
     $Trainer = Player.new("Red", :POKEMONTRAINER_Red)

@@ -205,6 +205,8 @@ trainer-golden: $(BATTLE_GOLDEN_BIN)
 	@test -n "$(GAME)" || (echo "usage: make trainer-golden GAME=/path/to/InfiniteFusion" && false)
 	$(RUBY) tools/golden/battle_golden.rb --game "$(GAME)" --data $(BUILD_DIR)/packs/data.pak --trainers --out $(GOLDEN_DIR)/trainers_ruby.txt
 	./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --trainers $(GOLDEN_DIR)/trainers_ruby.txt
+	$(RUBY) tools/golden/battle_golden.rb --game "$(GAME)" --data $(BUILD_DIR)/packs/data.pak --trainers --hard --out $(GOLDEN_DIR)/trainers_hard_ruby.txt
+	./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --trainers $(GOLDEN_DIR)/trainers_hard_ruby.txt hard
 	./$(BATTLE_GOLDEN_BIN) $(BUILD_DIR)/packs/data.pak --brock $(BROCK_ROUNDS)
 
 ENCOUNTER_GOLDEN_BIN := $(BUILD_DIR)/host/pif_encounter_golden
