@@ -9,6 +9,7 @@
 #include "screens/fusion.h"
 #include "screens/keyboard.h"
 #include "screens/summary.h"
+#include "screens/wallpapers.h"
 #include "ui/wrap.h"
 
 namespace pif::screens {
@@ -22,7 +23,7 @@ namespace {
 constexpr uint32_t kDnaReverser = symbol_hash("DNAREVERSER"), kInfiniteReversers = symbol_hash("INFINITEREVERSERS");
 
 const char* const kSortLabels[] = {"Number",     "Head number", "Body number", "Species", "Nickname",
-                                   "Base stats", "Level",       "Type",        "Reverse", "Shuffle"};
+                                   "Base stats", "Level",       "Type",        "Date caught", "Reverse", "Shuffle"};
 static_assert(sizeof kSortLabels / sizeof *kSortLabels == static_cast<size_t>(SortBy::kCount));
 
 const char* box_title(const world::GameState& gs, int box, char (&out)[world::GameState::kBoxNameBytes]) {
@@ -42,6 +43,7 @@ void StorageScreen::open(world::GameState* gs, const mon::MonData* data, ui::Spr
   anchor_ = -1;
   boxes_ = Boxes::No;
   focused_box_ = -1;
+  papering_ = opening_papers_ = false;
   fuse_item_ = 0;
   n_choices_ = 0;
   next_ = nullptr;
@@ -156,6 +158,7 @@ void StorageScreen::open_box_menu() {
   ask("What do you want to do?");
   choice("Jump to a box", Do::Jump);
   if (st_.box_count(box())) choice("Select all", Do::SelectAll);
+  choice("Wallpaper", Do::Wallpaper);
   if (links_.keyboard) choice("Name this box", Do::NameBox);
   choice("Cancel", Do::Nothing);
 }
@@ -300,8 +303,9 @@ bool StorageScreen::act(Do what, int value) {
       if (sort_ == SortBy::Reverse || sort_ == SortBy::Shuffle) return act(Do::SortUp, 0);
       const bool words = sort_ == SortBy::Species || sort_ == SortBy::Name || sort_ == SortBy::Type;
       ask("Sort order?");
-      choice(words ? "A to Z" : "Lowest to highest", Do::SortUp);
-      choice(words ? "Z to A" : "Highest to lowest", Do::SortDown);
+      const bool date = sort_ == SortBy::Date;
+      choice(words ? "A to Z" : date ? "Oldest to newest" : "Lowest to highest", Do::SortUp);
+      choice(words ? "Z to A" : date ? "Newest to oldest" : "Highest to lowest", Do::SortDown);
       choice("Cancel", Do::Nothing);
       break;
     }
@@ -325,6 +329,7 @@ bool StorageScreen::act(Do what, int value) {
       selected_ = world::PokemonStorage::rectangle(box(), 0, kCells - 1);
       open_group_menu();
       break;
+    case Do::Wallpaper: papering_ = opening_papers_ = true; break;
     case Do::NameBox: {
       char title[world::GameState::kBoxNameBytes];
       links_.keyboard->open("Box name?", box_title(*gs_, box(), title), 0, world::GameState::kMaxBoxName);
@@ -418,6 +423,41 @@ void StorageScreen::update_boxes(ui::Ui& ui) {
   enter(ui);
 }
 
+// "Pick the wallpaper.": the basic ones and those won in the lottery.
+void StorageScreen::open_papers(ui::Ui& ui) {
+  opening_papers_ = false;
+  paper_n_ = 0;
+  papers_.reset();
+  int now = 0;
+  for (int i = 0; i < world::GameState::kWallpapers; ++i) {
+    if (!gs_->has_wallpaper(i)) continue;
+    if (i == gs_->wallpaper(box())) now = paper_n_;
+    paper_[paper_n_++] = static_cast<uint8_t>(i);
+  }
+  papers_.set(now, paper_n_);
+  papers_.focus(ui, kPaper0);
+}
+
+void StorageScreen::update_papers(ui::Ui& ui) {
+  ui::Painter& p = ui.painter();
+  ui::ground_text(p, 8, 9, "Pick the wallpaper.", 0.5f, ui::theme().accent);
+  int pick = papers_.update(ui, kPaper0, paper_n_, 0, [&](int i, const char** left, const char** right) {
+    *left = kWallpaperNames[paper_[i]];
+    if (paper_[i] == gs_->wallpaper(box())) *right = "In use";
+  });
+  ui::draw_footer(p, {0, 204, 320, 36});
+  ui::Style back, use;
+  back.glyph = "B";
+  use.primary = true;
+  const bool cancel = ui.button(kBackId, rect_of(8, 208, 96, 28), "Cancel", back) || ui.act(Act::Cancel);
+  if (ui.button(kPickId, rect_of(216, 208, 96, 28), "Pick", use)) pick = papers_.cursor();
+  if (!cancel && pick < 0) return;
+  ui.consume();
+  if (!cancel) gs_->box_papers[box()] = static_cast<uint8_t>(paper_[pick] + 1);
+  papering_ = false;
+  enter(ui);
+}
+
 void StorageScreen::move_cursor(int dx, int dy) {
   if (cur_ < kCells) {
     int col = cur_ % kCols, row = cur_ / kCols;
@@ -469,6 +509,11 @@ ui::Result StorageScreen::update(ui::Ui& ui) {
     update_boxes(ui);
     return ui::Result::Stay;
   }
+  if (papering_) {
+    if (opening_papers_) open_papers(ui);
+    update_papers(ui);
+    return ui::Result::Stay;
+  }
 
   // Box header.
   bool prev = ui.button(kPrevId, rect_of(4, 2, 36, 26), "<");
@@ -512,10 +557,18 @@ ui::Result StorageScreen::update(ui::Ui& ui) {
   const int side = cur_ < kCells ? 0 : kCells;
   if (anchor_ >= 0 && (anchor_ < kCells) == (cur_ < kCells))
     marked = world::PokemonStorage::rectangle(loc(cur_).box, anchor_ - side, cur_ - side);
+  const bool papered = th.pixel && p.wallpaper(gs_->wallpaper(box()), false, 4, 32, 0.22f);
   int reads = 4;  // new sprites per frame, so changing box doesn't stall
   auto cell = [&](int c, ui::Rect r) {
     const ui::Id id = static_cast<ui::Id>(c < kCells ? kCell0 + c : kParty0 + (c - kCells));
-    if (ui.button(id, r, "")) {
+    ui::Style plain;
+    if (papered && c < kCells && c != cur_) {  // the wallpaper shows through
+      plain.ghost = true;
+      p.rect(r.x + 1, r.y, r.w - 2, r.h, 0xF8F8F888u, 0.3f);
+      p.rect(r.x, r.y + 1, 1, r.h - 2, 0xF8F8F888u, 0.3f);
+      p.rect(r.x + r.w - 1, r.y + 1, 1, r.h - 2, 0xF8F8F888u, 0.3f);
+    }
+    if (ui.button(id, r, "", plain)) {
       cur_ = c;
       confirm = true;
     }
@@ -592,6 +645,13 @@ void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   if (boxes_ != Boxes::No && focused_box_ >= 0) shown = focused_box_;
   std::snprintf(line, sizeof line, "Bill's PC \xC2\xB7 %s", box_title(*gs_, shown, box_name));
   ui::draw_top_title(p, line);
+  if (papering_ && !opening_papers_) {
+    ui::draw_card(p, {110, 34, 180, 166}, false, 0xF8F8F8FFu, 0.72f);
+    p.wallpaper(paper_[papers_.cursor()], true, 119, 43, 0.8f);
+    ui::draw_card(p, {110, 206, 180, 26}, false, 0xF8F8F8FFu, 0.72f);
+    p.text_ds(200, 212, kWallpaperNames[paper_[papers_.cursor()]], 0.5f, th.text, kSh, Align::Center, 0.8f);
+    return;
+  }
   ui::draw_card(p, {4, 26, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
   ui::draw_card(p, {212, 26, 184, 132}, false, 0xF8F8F8FFu, 0.72f);
   if (!m || !data_) {
@@ -601,7 +661,7 @@ void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   mon::Species sp;
   mon::compose(*data_, m->body, m->head, &sp);
   if (sprites_) {
-    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), mon::art_shiny(*m));
+    const int h = mon_picture(sprites_, *m);
     if (h >= 0) p.battler(h, 8, 30, 2.0f, false, 0.75f);
     draw_sprite_credit(p, sprites_, mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), 104, 228, Align::Center, 0.8f);
   }
@@ -652,7 +712,7 @@ void StorageScreen::draw_top(ui::Painter& p) {
   mon::Species sp;
   mon::compose(*data_, m->body, m->head, &sp);
   if (sprites_) {
-    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), mon::art_shiny(*m));
+    const int h = mon_picture(sprites_, *m);
     if (h >= 0) p.battler(h, 4, 32, 2.0f, false, 0.75f);
     draw_sprite_credit(p, sprites_, mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), 100, 226, Align::Center, 0.8f);
   }

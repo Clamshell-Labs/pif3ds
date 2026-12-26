@@ -122,6 +122,12 @@ class ScriptData {
     uint8_t frame_w = 0, frame_h = 0;
   };
   bool quest_info(uint32_t id, QuestInfo* out) const;
+  // FLWR: the walking sheet of an event that can follow the player.
+  struct FollowerSheet {
+    uint32_t picture = 0;  // in PICT, 4 x 4 frames
+    uint8_t frame_w = 0, frame_h = 0;
+  };
+  bool follower_sheet(int map, int event, FollowerSheet* out) const;
   const GalleryData& gallery() const { return gallery_; }
   const CardData& cards() const { return cards_; }
   const WearData& wear() const { return wear_; }
@@ -149,7 +155,7 @@ class ScriptData {
   WearData wear_;
   TownMap town_map_;
 
-  PackRecord cevt_, ssws_, itmn_, itmd_, qust_, qstl_, bttr_, e4rm_, mnam_, anim_;
+  PackRecord cevt_, ssws_, itmn_, itmd_, qust_, qstl_, bttr_, e4rm_, mnam_, anim_, flwr_;
   int ce_count_ = 0, ss_count_ = 0, item_count_ = 0;
   uint8_t sw_bits_[512] = {};
   Native natives_[kMaxNatives] = {};

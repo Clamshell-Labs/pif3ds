@@ -39,6 +39,9 @@ class C2dPainter : public ui::Painter {
   void set_pictures(PictureLayer* p) { pictures_ = p; }
   bool still_part(uint32_t name, float x, float y, int sx, int sy, int sw, int sh, float depth) override;
   void set_looks(LookLayer* l) { looks_ = l; }
+  bool wallpaper(int n, bool whole, float x, float y, float depth) override {
+    return looks_ && looks_->wallpaper(n, whole, x, y, depth);
+  }
   bool player_front(const world::Look& look, float x, float y, int scale, float depth) override {
     return looks_ && looks_->portrait(look, x, y, scale, depth);
   }

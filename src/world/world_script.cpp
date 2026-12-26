@@ -362,6 +362,8 @@ void World::close_message(int choice) {
     // to greet the player; then the transfer.
     start_over_pending_ = false;
     gs_->set_switch(1, true);
+    remove_followers(false);  // pbRemoveDependencies
+    gs_->partner = GameState::Partner{};
     if (gs_->on_trip()) transfer(51, gs_->switch_on(1099) ? 11 : 20, gs_->switch_on(1099) ? 25 : 55, kDown);
     else if (gs_->center_map > 0) transfer(gs_->center_map, gs_->center_x, gs_->center_y, gs_->center_dir);
     else if (home_map_ > 0) transfer(home_map_, home_x_, home_y_, home_dir_);
@@ -582,7 +584,7 @@ bool World::give_pokemon(Interpreter& in, const Value& species, int level, bool 
     report_unsupported("gift Pokemon not in the exported species", species.i);
     return true;
   }
-  p.obtain_map = static_cast<uint16_t>(in.map_id() > 0 ? in.map_id() : 0);
+  gs.stamp_obtained(&p, in.map_id());
   mon::Species s;
   mon::compose_id(*mons_, id, &s);
   char buf[128];
@@ -626,6 +628,7 @@ bool World::give_egg(Interpreter& in, uint32_t species, Value* ret) {
     report_unsupported("egg of a species that isn't exported", static_cast<int>(species));
     return true;
   }
+  gs_->stamp_obtained(&egg, in.map_id());
   return keep_egg(in, egg, ret);
 }
 
@@ -1689,6 +1692,8 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
           !mon::breed(*mons_, gs.daycare[0].mon, gs.daycare[1].mon, gs.trainer_id,
                       gs.item_quantity(symbol_hash("SHINYCHARM")) > 0, gs.mon_rng, &egg))
         return true;
+      gs.stamp_obtained(&egg, in.map_id());
+      egg.memo.day_care = true;
       return keep_egg(in, egg, ret);
     }
     case Native::DayCareNoEgg:
@@ -2196,12 +2201,13 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       }
       return true;
     }
-    case Native::PbPokeCenterPC: {
-      // "\PN booted up the PC.", then the storage screen (D-054: straight to
-      // Bill's PC; the "Which PC should be accessed?" list has nothing else
-      // this build offers). The script waits for finish_pc.
+    case Native::PbPokeCenterPC:
+    case Native::PbTrainerPC: {  // the one in the player's room
+      // "\PN booted up the PC.", then the PC's own screen (screens/pc.h). The
+      // script waits for finish_pc.
       if (pc_pending_) return true;
-      show_message("\\PN booted up the PC.", false);
+      show_message("\\se[PC open]\\PN booted up the PC.", false);
+      pc_own_ = id == Native::PbTrainerPC;
       msg_owner_ = nullptr;  // closing it opens the PC; finish_pc resumes the script
       pc_pending_ = true;
       pc_taken_ = false;
@@ -2272,9 +2278,6 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       game_owner_ = &in;
       in.await_message(Interpreter::Await::Fixed, 0);
       return false;
-    case Native::PbTrainerPC:
-      set_status("%s is not in this build yet", native_name(id));
-      return true;
     case Native::PbSetPokemonCenter:
       gs.center_map = current_map();
       gs.center_x = player_.x;
@@ -2595,6 +2598,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       *ret = Value::of_int(0);
       return true;
     case Native::PbDeregisterPartner: case Native::PbRemoveDependencies:
+      if (id == Native::PbRemoveDependencies) remove_followers(true);
       gs.partner = GameState::Partner{};
       *ret = Value::of_int(0);
       return true;
@@ -2603,8 +2607,23 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       *ret = Value::of_int(0);
       return true;
 
-    // Followers don't follow yet.
+    // pbAddDependency2(event, name, common event): they walk behind the player.
     case Native::PbAddDependency2:
+      add_follower(num(0, 0) > 0 ? num(0, 0) : event_id, arg(1).kind == Value::Str ? symbol_hash(arg(1).s) : 0, num(2, 0));
+      *ret = Value::of_int(0);
+      return true;
+    case Native::PbRemoveDependency2:
+      remove_follower(find_follower(arg(0).kind == Value::Str ? symbol_hash(arg(0).s) : 0));
+      *ret = Value::of_int(0);
+      return true;
+    // Where a follower stands; without one, the tile left of the player.
+    case Native::FollowerX: case Native::FollowerY: {
+      const int i = find_follower(arg(0).kind == Value::Str ? symbol_hash(arg(0).s) : 0);
+      if (id == Native::FollowerX) *ret = Value::of_int(i >= 0 ? walks_[i].x : player_.x - 1);
+      else *ret = Value::of_int(i >= 0 ? walks_[i].y : player_.y);
+      return true;
+    }
+
     case Native::PbAddQuest: case Native::GiveJigglypuffScribbles:
     case Native::PbGlobalLock: case Native::PbGlobalUnlock:
     case Native::FixRivalStarter:  // setRivalStarter has always run in this build
@@ -3236,7 +3255,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       const uint32_t species = species_from_value(arg(0));
       mon::Pokemon p;
       if (!species || !mon::create_pokemon(*mons_, species, num(1, 5), kTeamRocketId, gs.mon_rng, &p)) return true;
-      p.obtain_map = static_cast<uint16_t>(map_id > 0 ? map_id : 0);
+      gs.stamp_obtained(&p, map_id);
       if (gs.store_pokemon(p) == -2) return say("There's no more room for Pok\xC3\xA9mon!", 0);
       gs.set_dex_seen(species);
       gs.set_dex_owned(species);
@@ -3319,7 +3338,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       mon::Pokemon p;
       if (!species || !mon::create_pokemon(*mons_, species, 20, kTeamRocketId, gs.mon_rng, &p)) return true;
       p.ball = mon::kRocketBall;
-      p.obtain_map = static_cast<uint16_t>(map_id > 0 ? map_id : 0);
+      gs.stamp_obtained(&p, map_id);
       gs.set_variable(293, static_cast<int32_t>(p.personal_id));
       if (gs.store_pokemon(p) == -2) return say("There's no more room for Pok\xC3\xA9mon!", 0);
       gs.register_owned(p, mons_->nb_pokemon());

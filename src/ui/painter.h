@@ -60,6 +60,13 @@ class Painter {
   // One of the game's own pictures (data.pak PICT) at half size, by the symbol
   // hash of its name; false if the packs lack it. _part: a piece of it.
   virtual bool still(uint32_t name, float x, float y, float depth) { return still_part(name, x, y, 0, 0, 0, 0, depth); }
+  // Wallpaper n of a PC box: behind the box (kWallW x kWallH), or the game's own
+  // picture with its header (at most kWallpaperW x kWallpaperH). False if there is none.
+  static constexpr int kWallW = 252, kWallH = 162, kWallpaperW = 162, kWallpaperH = 148;
+  virtual bool wallpaper(int n, bool whole, float x, float y, float depth) {
+    (void)n, (void)whole, (void)x, (void)y, (void)depth;
+    return false;
+  }
   virtual bool still_part(uint32_t name, float x, float y, int sx, int sy, int sw, int sh, float depth) {
     (void)name, (void)x, (void)y, (void)sx, (void)sy, (void)sw, (void)sh, (void)depth;
     return false;

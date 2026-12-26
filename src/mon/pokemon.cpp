@@ -243,6 +243,7 @@ bool fuse(const MonData& data, const Pokemon& body, const Pokemon& head, bool su
                              : static_cast<uint8_t>((body.iv[k] + head.iv[k]) / 2);
   }
   p.shiny = fused_shiny(body, head);
+  p.memo.method = Memo::Met;
   for (int i = 0; i < kMaxMoves; ++i) {
     p.moves[i] = c.moves[i];
     p.pp[i] = c.pp[i];
@@ -292,6 +293,8 @@ bool unfuse(const MonData& data, Pokemon* p, Pokemon* head_out, Rng& rng) {
   calc_stats(data, hs, &h);
   h.hp = h.stats[kHp];
   h.obtain_map = p->obtain_map;
+  h.memo.received = p->memo.received;
+  p->memo.method = Memo::Met;
   h.ball = p->ball;
   // Both halves remember everything the fusion knew.
   for (uint16_t move : p->moves) add_learned_move(p, move);

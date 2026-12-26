@@ -15,6 +15,7 @@ module PIF
     ACTIONS = %w[walk run bike surf dive trainer].freeze
     SKINS = %w[default 1 2 3 4 5 6].freeze
     KINDS = %w[hats hairstyles clothes].freeze
+    WALLPAPERS = 84 # PokemonStorage#allWallpapers
 
     module_function
 
@@ -96,6 +97,11 @@ module PIF
 
     def pack(game)
       _, files = wear(game)
+      # The PC boxes' wallpapers are read the same way.
+      WALLPAPERS.times do |i|
+        path = game.path("Graphics/Pictures/Storage/Wallpapers/box_#{i}.png")
+        files << ["wallpaper_#{i}", path] if File.file?(path)
+      end
       index = [files.size].pack("V")
       data = +"".b
       files.each_with_index.sort_by { |(name, _), i| [Bytecode.symbol_hash(name), i] }.each do |(name, path), _|

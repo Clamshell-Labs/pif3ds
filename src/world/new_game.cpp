@@ -18,6 +18,8 @@ struct Carried {
   uint32_t outfits[GameState::kOutfits];
   int16_t dyes[GameState::kOutfits];
   int outfit_count;
+  uint8_t box_papers[GameState::kBoxes];
+  uint8_t papers_won[sizeof GameState::papers_won];
 };
 }  // namespace
 
@@ -34,6 +36,8 @@ bool start_new_game_plus(GameState* gs) {
   std::copy(std::begin(gs->outfits), std::end(gs->outfits), kept->outfits);
   std::copy(std::begin(gs->dyes), std::end(gs->dyes), kept->dyes);
   kept->outfit_count = gs->outfit_count;
+  std::copy(std::begin(gs->box_papers), std::end(gs->box_papers), kept->box_papers);
+  std::copy(std::begin(gs->papers_won), std::end(gs->papers_won), kept->papers_won);
 
   gs->~GameState();
   new (gs) GameState();
@@ -42,6 +46,8 @@ bool start_new_game_plus(GameState* gs) {
   std::copy(std::begin(kept->outfits), std::end(kept->outfits), gs->outfits);
   std::copy(std::begin(kept->dyes), std::end(kept->dyes), gs->dyes);
   gs->outfit_count = kept->outfit_count;
+  std::copy(std::begin(kept->box_papers), std::end(kept->box_papers), gs->box_papers);
+  std::copy(std::begin(kept->papers_won), std::end(kept->papers_won), gs->papers_won);
   gs->moves_kept = true;
   gs->new_game_plus = true;
   return true;

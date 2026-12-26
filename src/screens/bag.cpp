@@ -34,6 +34,11 @@ bool no_coverage(int map) {
     if (m == map) return true;
   return map >= 776 && map <= 784;
 }
+// The PC's icon_register: a small SELECT button beside a registered item.
+void draw_registered(ui::Painter& p, int x, int y, bool on_green) {
+  p.rect(x, y, 30, 13, on_green ? 0xF8F8F8FFu : 0x687880FFu, 0.56f);
+  p.text(x + 15.0f, y + 1.0f, "SEL", 0.35f, on_green ? 0x207038FFu : 0xFFFFFFFFu, Align::Center, 0.57f);
+}
 }  // namespace
 
 void BagScreen::open(world::GameState* gs, const world::ScriptData* items, const mon::MonData* data, PartyScreen* party,
@@ -51,7 +56,8 @@ void BagScreen::open(world::GameState* gs, const world::ScriptData* items, const
   party_ = party;
   sprites_ = sprites;
   using_ = 0;
-  choosing_ = tossing_ = false;
+  choosing_ = depositing_ = tossing_ = false;
+  quick_ = Quick::No;
   chosen_ = 0;
   msg_.clear();
   cursor_ = scroll_ = 0;
@@ -79,6 +85,33 @@ void BagScreen::choose_to_give() {
       return;
     }
   }
+}
+
+void BagScreen::use_item(uint32_t item) {
+  const int pk = items_ ? items_->item_pocket(item) : 1;
+  pocket_ = pk ? pk : 1;
+  cursor_ = scroll_ = 0;
+  refresh();
+  for (int i = 0; i < n_; ++i)
+    if (gs_->bag_item(index_[i]) == item) cursor_ = i;
+  refresh();
+  quick_ = Quick::Start;
+}
+
+// The items with an ItemHandlers::UseInField in the Kanto game that do something here.
+bool BagScreen::can_register(uint32_t item) {
+  static constexpr uint32_t kItems[] = {
+      symbol_hash("TOWNMAP"), symbol_hash("LANTERN"), symbol_hash("TELEPORTER"), symbol_hash("SLEEPINGBAG"),
+      symbol_hash("ROCKETUNIFORM"), symbol_hash("FAVORITEOUTFIT"), symbol_hash("EMERGENCYWHISTLE"),
+      symbol_hash("DREAMMIRROR"), symbol_hash("STRANGEPLANT"), symbol_hash("REVEALGLASS"), symbol_hash("BOXLINK"),
+      symbol_hash("FUSIONREPEL"), symbol_hash("REPEL"), symbol_hash("SUPERREPEL"), symbol_hash("MAXREPEL"),
+      symbol_hash("BLACKFLUTE"), symbol_hash("WHITEFLUTE"), symbol_hash("HONEY"), symbol_hash("ESCAPEROPE"),
+      symbol_hash("SACREDASH"), symbol_hash("BICYCLE"), symbol_hash("RACEBIKE"), symbol_hash("OLDROD"),
+      symbol_hash("GOODROD"), symbol_hash("SUPERROD"), symbol_hash("COINCASE"), symbol_hash("EXPALL"),
+      symbol_hash("EXPALLOFF"), symbol_hash("POKERADAR")};
+  for (uint32_t k : kItems)
+    if (k == item) return true;
+  return FusionScreen::is_splicers(item) || QuestLogScreen::is_journal(item);
 }
 
 void BagScreen::refresh() {
@@ -131,7 +164,7 @@ BagScreen::Go BagScreen::use_selected() {
   next_ = nullptr;
   giving_ = false;
   if (choosing_) {
-    if (!can_give(item)) {
+    if (!depositing_ && !can_give(item)) {
       const char* name = items_ ? items_->item_name(item) : nullptr;
       char text[96];
       std::snprintf(text, sizeof text, "The %s can't be held.", name ? name : "item");
@@ -421,20 +454,7 @@ void BagScreen::update_quantity(ui::Ui& ui) {
   const int max = gs_->item_quantity(asked_item_);
   if (th.pixel) ui::draw_card(p, {8, 40, 304, 124}, false, 0xF8F8F8FFu, 0.2f);
   p.text(160, 54, "Toss out how many?", 0.5f, th.text, Align::Center, 0.5f);
-  const int d = ui.act(Act::Up) ? 1 : ui.act(Act::Down) ? -1 : ui.act(Act::Right) ? 10 : ui.act(Act::Left) ? -10 : 0;
-  if (d) {
-    ui.consume();
-    const int q = toss_n_ + d;
-    if (d == 1 || d == -1) toss_n_ = q > max ? 1 : q < 1 ? max : q;
-    else toss_n_ = q > max ? max : q < 1 ? 1 : q;
-  }
-  ui::Style step;
-  if (th.pixel) step.colour = 0x687880FFu;
-  if (ui.button(kMinusId, rect_of(40, 90, 56, 40), "-", step)) toss_n_ = toss_n_ > 1 ? toss_n_ - 1 : max;
-  if (ui.button(kPlusId, rect_of(224, 90, 56, 40), "+", step)) toss_n_ = toss_n_ < max ? toss_n_ + 1 : 1;
-  char q[16];
-  std::snprintf(q, sizeof q, "x%d", toss_n_);
-  p.text(160, 100, q, 0.8f, th.text, Align::Center, 0.5f);
+  choose_quantity(ui, kMinusId, kPlusId, max, &toss_n_);
   ui::draw_footer(p, {0, 204, 320, 36});
   ui::Style cancel, ok;
   cancel.glyph = "B";
@@ -627,6 +647,11 @@ ui::Result BagScreen::update(ui::Ui& ui) {
     const int i = party_ ? party_->chosen() : -1;
     if (i >= 0 && i < gs_->party.count && party_picked(i, ui)) return ui::Result::Push;
   }
+  if (quick_ == Quick::Start) {
+    quick_ = Quick::Running;
+    const Go go = use_selected();
+    if (go != Go::Stay) return go == Go::Push ? ui::Result::Push : ui::Result::Pop;
+  }
   if (gs_->revision() != bag_rev_) refresh();
   ui::draw_ground(p, {0, 0, 320, 240});
   if (msg_.active()) {
@@ -689,6 +714,7 @@ ui::Result BagScreen::update(ui::Ui& ui) {
     return ui::Result::Stay;
   }
 
+  if (quick_ == Quick::Running) return ui::Result::Pop;
   const int tab = ui.tabs(kTabsId, rect_of(0, 0, 320, 30), kPocketTabs, kPockets, pocket_ - 1) + 1;
   if (tab != pocket_) {
     pocket_ = tab;
@@ -737,6 +763,7 @@ ui::Result BagScreen::update(ui::Ui& ui) {
       const char* name = item_label(item);
       char q[16];
       std::snprintf(q, sizeof q, "x%d", gs_->bag_quantity(index_[c]));
+      if (gs_->is_registered(item) && can_register(item)) draw_registered(p, r.x + r.w - 72, r.y + 8, was);
       const bool divider = k + 1 < kRows && c + 1 < n_ && c + 1 != cursor_;
       const bool hit = pixel_list_row(ui, id, r, was, name ? name : "???", q, divider);
       if (ui.focused() == id) cursor_ = c;
@@ -752,6 +779,7 @@ ui::Result BagScreen::update(ui::Ui& ui) {
     char q[16];
     std::snprintf(q, sizeof q, "x%d", gs_->bag_quantity(index_[c]));
     p.text(r.x + r.w - 8, r.y + 7, q, 0.5f, th.dim, Align::Right, 0.55f);
+    if (gs_->is_registered(item) && can_register(item)) draw_registered(p, r.x + r.w - 72, r.y + 8, false);
     if (c == cursor_) p.rect(r.x, r.y, 3, r.h, th.accent, 0.56f);
     // Tapping the selected row again uses it (A on a row does too).
     if (hit && (was || ui.input().act == Act::Confirm) && (go = use_selected()) != Go::Stay)
@@ -768,7 +796,9 @@ ui::Result BagScreen::update(ui::Ui& ui) {
   ui::draw_footer(p, {0, 204, 320, 36});
   ui::Style back;
   back.glyph = "B";
-  if (ui.button(kBackId, choosing_ ? rect_of(8, 208, 96, 28) : button_rect(0), "Back", back) || ui.act(Act::Cancel)) {
+  const bool six = !choosing_ && can_register(selected_item());
+  const auto at = [six](int i) { return six ? button_rect_of_six(i) : button_rect(i); };
+  if (ui.button(kBackId, choosing_ ? rect_of(8, 208, 96, 28) : at(0), "Back", back) || ui.act(Act::Cancel)) {
     ui.consume();
     return ui::Result::Pop;
   }
@@ -777,22 +807,25 @@ ui::Result BagScreen::update(ui::Ui& ui) {
     sort.disabled = n_ < 2;
     give.disabled = !can_give(selected_item());
     toss.disabled = !can_toss(selected_item());
-    if (ui.button(kSortId, button_rect(1), "Sort", sort)) {
+    if (ui.button(kSortId, at(1), "Sort", sort)) {
       ui.consume();
       start_ask(Ask::Sort);
       return ui::Result::Stay;
     }
-    if (ui.button(kGiveId, button_rect(2), "Give", give) && give_selected() == Go::Push) return ui::Result::Push;
-    if (ui.button(kTossId, button_rect(3), "Toss", toss)) {
+    if (ui.button(kGiveId, at(2), "Give", give) && give_selected() == Go::Push) return ui::Result::Push;
+    if (ui.button(kTossId, at(3), "Toss", toss)) {
       ui.consume();
       start_toss();
       return ui::Result::Stay;
     }
+    const uint32_t item = selected_item();
+    const bool on = gs_->is_registered(item);
+    if (six && ui.button(kRegisterId, at(4), on ? "Deselect" : "Register")) gs_->set_registered(item, !on);
   }
   ui::Style use;
   use.primary = true;
   use.disabled = n_ == 0;
-  if (ui.button(kUseId, choosing_ ? rect_of(216, 208, 96, 28) : button_rect(4), choosing_ ? "Give" : "Use", use) && (go = use_selected()) != Go::Stay)
+  if (ui.button(kUseId, choosing_ ? rect_of(216, 208, 96, 28) : at(six ? 5 : 4), depositing_ ? "Deposit" : choosing_ ? "Give" : "Use", use) && (go = use_selected()) != Go::Stay)
       return go == Go::Push ? ui::Result::Push : ui::Result::Pop;
   return ui::Result::Stay;
 }

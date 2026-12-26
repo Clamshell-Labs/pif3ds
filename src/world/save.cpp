@@ -258,6 +258,29 @@ struct SaveCodec {
       w.u8(static_cast<uint32_t>(gs.partner.party.count));
       for (int i = 0; i < gs.partner.party.count; ++i) write_pokemon(w, gs.partner.party.mons[i]);
     }
+    if (gs.registered_count > 0) {
+      Section s(w, "REGI");
+      w.u8(static_cast<uint32_t>(gs.registered_count));
+      for (int i = 0; i < gs.registered_count; ++i) w.u32(gs.registered[i]);
+    }
+    if (gs.follower_count > 0) {
+      Section s(w, "FOLW");
+      w.u8(static_cast<uint32_t>(gs.follower_count));
+      for (int i = 0; i < gs.follower_count; ++i) {
+        const GameState::Follower& f = gs.followers[i];
+        w.u16(static_cast<uint32_t>(f.map));
+        w.u16(static_cast<uint32_t>(f.event));
+        w.u32(f.name);
+        w.u16(static_cast<uint32_t>(f.common_event));
+        w.u32(f.picture);
+        w.u8(f.frame_w);
+        w.u8(f.frame_h);
+        w.u8(f.dir);
+        w.i32(f.at_map);
+        w.i32(f.x);
+        w.i32(f.y);
+      }
+    }
     {
       Section s(w, "FELD");
       w.u16(static_cast<uint32_t>(gs.repel));
@@ -409,6 +432,49 @@ struct SaveCodec {
         }
     }
     {
+      Section s(w, "WALL");
+      w.u8(GameState::kBoxes);
+      for (uint8_t b : gs.box_papers) w.u8(b);
+      w.u8(static_cast<uint32_t>(sizeof gs.papers_won));
+      for (uint8_t b : gs.papers_won) w.u8(b);
+    }
+    {
+      Section s(w, "PCIT");
+      w.u16(static_cast<uint32_t>(gs.stored_count));
+      for (int i = 0; i < gs.stored_count; ++i) {
+        w.u32(gs.stored[i].item);
+        w.u16(gs.stored[i].quantity);
+      }
+    }
+    {
+      // What the records above have no room for: how each Pokémon came to the
+      // player, and its hat. After every section that holds one.
+      Section s(w, "MEMO");
+      const auto has = [](const mon::Pokemon& p) {
+        return p.exists() && (p.memo.received || p.memo.method || p.memo.hatched_map || p.memo.day_care || p.hat.id);
+      };
+      int n = 0;
+      auto& all = const_cast<GameState&>(gs);  // each_place is for both ways
+      all.each_place([&](int, const mon::Pokemon& p) { n += has(p); });
+      w.u16(static_cast<uint32_t>(n));
+      all.each_place([&](int place, const mon::Pokemon& p) {
+        if (!has(p)) return;
+        w.u16(static_cast<uint32_t>(place));
+        w.u32(p.memo.received);
+        w.u8((p.memo.method & 7) | (p.memo.day_care ? 8 : 0) | (p.memo.hatched_map ? 16 : 0) | (p.hat.id ? 32 : 0));
+        if (p.memo.hatched_map) {
+          w.u16(p.memo.hatched_map);
+          w.u32(p.memo.hatched);
+        }
+        if (p.hat.id) {
+          w.u32(p.hat.id);
+          w.u8(static_cast<uint8_t>(p.hat.x));
+          w.u8(static_cast<uint8_t>(p.hat.y));
+          w.u8((p.hat.flip_x ? 1 : 0) | (p.hat.flip_y ? 2 : 0));
+        }
+      });
+    }
+    {
       // Pokédex: the set bits only (a few hundred at most).
       Section s(w, "DEX ");
       for (const uint32_t* set : {gs.dex_seen_, gs.dex_owned_}) {
@@ -551,6 +617,26 @@ struct SaveCodec {
           mon::Pokemon p;
           read_pokemon(r, &p);
           gs.partner.party.add(p);
+        }
+      } else if (tag == fourcc("REGI")) {
+        for (int n = static_cast<int>(r.u8()); n > 0 && r.ok(); --n)
+          if (const uint32_t item = r.u32(); r.ok()) gs.set_registered(item, true);
+      } else if (tag == fourcc("FOLW")) {
+        for (int n = static_cast<int>(r.u8()); n > 0 && r.ok() && gs.follower_count < GameState::kFollowers; --n) {
+          GameState::Follower f;
+          f.map = static_cast<int>(r.u16());
+          f.event = static_cast<int>(r.u16());
+          f.name = r.u32();
+          f.common_event = static_cast<int>(r.u16());
+          f.picture = r.u32();
+          f.frame_w = static_cast<uint8_t>(r.u8());
+          f.frame_h = static_cast<uint8_t>(r.u8());
+          f.dir = static_cast<uint8_t>(r.u8());
+          f.at_map = r.i32();
+          f.x = r.i32();
+          f.y = r.i32();
+          if (f.dir != 2 && f.dir != 4 && f.dir != 6 && f.dir != 8) f.dir = 2;
+          if (r.ok()) gs.followers[gs.follower_count++] = f;
         }
       } else if (tag == fourcc("CARE")) {
         for (GameState::DayCareSlot& slot : gs.daycare) {
@@ -702,6 +788,46 @@ struct SaveCodec {
           char name[GameState::kBoxNameBytes] = {};
           r.str(name, sizeof name);
           if (box < GameState::kBoxes) std::memcpy(gs.box_names[box], name, sizeof name);
+        }
+      } else if (tag == fourcc("WALL")) {
+        for (int i = 0, n = static_cast<int>(r.u8()); i < n; ++i) {
+          const uint32_t paper = r.u8();
+          if (i < GameState::kBoxes && paper <= GameState::kWallpapers) gs.box_papers[i] = static_cast<uint8_t>(paper);
+        }
+        for (int i = 0, n = static_cast<int>(r.u8()); i < n; ++i) {
+          const uint32_t bits = r.u8();
+          if (i < static_cast<int>(sizeof gs.papers_won)) gs.papers_won[i] = static_cast<uint8_t>(bits);
+        }
+      } else if (tag == fourcc("PCIT")) {
+        gs.stored_count = 0;
+        for (int n = static_cast<int>(r.u16()); n > 0 && r.ok(); --n) {
+          const uint32_t item = r.u32();
+          gs.store_item(item, static_cast<int>(r.u16()));
+        }
+      } else if (tag == fourcc("MEMO")) {
+        for (int n = static_cast<int>(r.u16()); n > 0 && r.ok(); --n) {
+          const int place = static_cast<int>(r.u16());
+          mon::Pokemon nobody, *at = &nobody;
+          gs.each_place([&](int i, mon::Pokemon& p) {
+            if (i == place) at = &p;
+          });
+          mon::Pokemon& p = *at;
+          p.memo.received = r.u32();
+          const uint32_t flags = r.u8();
+          p.memo.method = static_cast<uint8_t>(flags & 7);
+          p.memo.day_care = flags & 8;
+          if (flags & 16) {
+            p.memo.hatched_map = static_cast<uint16_t>(r.u16());
+            p.memo.hatched = r.u32();
+          }
+          if (flags & 32) {
+            p.hat.id = r.u32();
+            p.hat.x = static_cast<int8_t>(r.u8());
+            p.hat.y = static_cast<int8_t>(r.u8());
+            const uint32_t flips = r.u8();
+            p.hat.flip_x = flips & 1;
+            p.hat.flip_y = flips & 2;
+          }
         }
       } else if (tag == fourcc("DEX ")) {
         for (int set = 0; set < 2; ++set)

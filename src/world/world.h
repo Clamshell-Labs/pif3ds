@@ -183,6 +183,23 @@ struct ExitWalk {
   int py() const { return (real_y + kSubPerPx / 2) / kSubPerPx; }
 };
 
+// Someone walking behind the player (DependentEvents), in the current map's
+// coordinates like the player. Who it is: GameState::followers.
+struct FollowerWalk {
+  int x = 0, y = 0;
+  int32_t real_x = 0, real_y = 0;  // sub-units
+  uint8_t dir = kDown, pattern = 0;
+  int speed = kWalkSpeed, anime_acc = 0;
+  bool jumping = false;
+  int32_t jump_distance = 0, jump_left = 0;
+  int jump_peak_px = 0;
+
+  bool moving() const { return real_x != x * kSub || real_y != y * kSub; }
+  int px() const { return (real_x + kSubPerPx / 2) / kSubPerPx; }
+  int py() const { return (real_y + kSubPerPx / 2) / kSubPerPx; }
+  int jump_offset_px() const;
+};
+
 // The message box contents the app should show (pbMessage).
 // A battle an event script or a grass step asked for; the app runs it and
 // reports back with World::finish_battle (pbWildBattle, pbTrainerBattle).
@@ -432,6 +449,8 @@ class World : public ScriptHost, public SwitchSource {
   // belongs to is drawn there instead of at its own position.
   const ExitWalk& exit_walk(int i) const { return exits_[i]; }
   bool event_walking_out(int slot, int ev) const;
+  // GameState::followers[i]'s place on the map.
+  const FollowerWalk& follower(int i) const { return walks_[i]; }
 
   // ScriptHost
   GameState& state() override { return *gs_; }
@@ -531,12 +550,13 @@ class World : public ScriptHost, public SwitchSource {
   }
   void accept_game() { game_accepted_ = true; }  // a card was sold, something was dyed; before finish_game
   void finish_game();
-  // Bill's PC (pbPokeCenterPC): handed out once its "booted up" message closes.
+  // A PC (pbPokeCenterPC, or with own_pc() pbTrainerPC): handed out once its "booted up" message closes.
   bool take_pc_request() {
     if (!pc_pending_ || pc_taken_ || msg_.active) return false;
     pc_taken_ = true;
     return true;
   }
+  bool own_pc() const { return pc_own_; }
   void finish_pc();
   // PokemonSelection.choose(min, max, canCancel): the party picker, handed
   // out once the event asks for it. finish_selection gets the chosen party
@@ -730,6 +750,21 @@ class World : public ScriptHost, public SwitchSource {
     for (ExitWalk& w : exits_) w = ExitWalk{};
   }
 
+  // Followers (world_followers.cpp).
+  void add_follower(int event, uint32_t name, int common_event);
+  void remove_follower(int i);
+  void remove_followers(bool back);  // back: their events stand on the map again
+  int find_follower(uint32_t name) const;
+  void hide_followers_at_home(MapSlot& s);  // their events, on a map just loaded
+  void place_followers(bool restore);       // at once: after a transfer, or where they were saved
+  void follow();                            // the player starts a step
+  void step_follower(FollowerWalk& w, int x, int y, int speed);
+  void turn_followers();
+  void update_followers();
+  bool open_to_follower(int x, int y) const;
+  bool talk_to_follower();
+  FollowerWalk walks_[GameState::kFollowers];
+
   // Interpreters (world_script.cpp).
   void update_interpreters();
   void run(Interpreter& in);
@@ -809,6 +844,7 @@ class World : public ScriptHost, public SwitchSource {
   Quiz quiz_;
   SpriteFacts* sprite_facts_ = nullptr;
   int ch_var_ = -1;  // \\ch[variable, ...]: gets the choice
+  bool pc_own_ = false;
   bool pc_pending_ = false, pc_taken_ = false;
   Interpreter* pc_owner_ = nullptr;
   bool sel_pending_ = false, sel_taken_ = false;

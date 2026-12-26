@@ -31,7 +31,7 @@ const char* const kHelp[kSettings] = {
     "Volume of sound effects and Pok\xC3\xA9mon cries.",
     "Default to walking or running when not holding the Run key (B).",
     "Display move animations in battles.",
-    "Frame times and map numbers on the top screen, and the testing shortcuts: L/R jump between maps, SELECT shows blocked tiles, SELECT+Y adds a Pok\xC3\xA9mon, SELECT+X switches boy/girl.",
+    "Frame times and map numbers on the top screen, and the testing shortcuts: L/R jump between maps, SELECT+B shows blocked tiles, SELECT+Y adds a Pok\xC3\xA9mon, SELECT+X switches boy/girl.",
     nullptr,  // difficulty_help
     "Prevents leveling above the next gym leader's highest leveled Pok\xC3\xA9mon.",
     nullptr,  // by its value

@@ -9,6 +9,7 @@ require_relative "title_export"
 require_relative "anim_export"
 require_relative "card_export"
 require_relative "quest_export"
+require_relative "follower_export"
 require_relative "town_map_export"
 require_relative "wear_export"
 require_relative "game_art"
@@ -84,6 +85,7 @@ module PIF
       w.add("WEAR", WearExport.record(@game))
       w.add("TMAP", TownMapExport.record(@game))
       w.add("QSTL", QuestExport.log_record(@game))
+      w.add("FLWR", FollowerExport.record(@game))
       w
     end
 
@@ -114,7 +116,7 @@ module PIF
     def common_events
       all = @game.common_events
       want = {}
-      todo = @common_event_ids + [106, 86, 88, 89] # the Emergency Whistle's and the nightmare's effects, which run by themselves
+      todo = @common_event_ids + [106, 86, 88, 89] + FollowerExport::COMMON_EVENTS # the Emergency Whistle's and the nightmare's effects, which run by themselves
       until todo.empty?
         id = todo.shift
         ce = all[id]

@@ -220,7 +220,7 @@ PIF_TEST(summary_screen_tabs_switching_and_focus_graph) {
   };
   step(Act::None);
   PIF_EXPECT_EQ(p.has("Leafo"), true);
-  PIF_EXPECT_EQ(p.has("Fusion"), false);  // unfused: three tabs
+  PIF_EXPECT_EQ(p.has("Fusion"), false);  // unfused: four tabs
   PIF_EXPECT_EQ(p.has("Overgrow"), true);
   // Top screen: sprite at 2x from the sprite source.
   p.clear();
@@ -255,7 +255,10 @@ PIF_TEST(summary_screen_tabs_switching_and_focus_graph) {
   step(Act::None);
   PIF_EXPECT_EQ(p.has("Fusion"), true);
   PIF_EXPECT_EQ(p.has("Leafdo"), true);  // "Leaf" + "do"
-  // D-pad right on the focused tab bar walks the tabs: Stats, Moves.
+  // D-pad right on the focused tab bar walks the tabs: Memo, Stats, Moves.
+  step(Act::Right);
+  step(Act::None);
+  PIF_EXPECT_EQ(p.has("Faraway place"), true);
   step(Act::Right);
   step(Act::Right);
   PIF_EXPECT_EQ(s.tab(), screens::SummaryScreen::kMoves);

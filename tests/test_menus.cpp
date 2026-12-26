@@ -20,6 +20,8 @@
 #include "world/options.h"
 #include "world/mart.h"
 #include "screens/party.h"
+#include "screens/pc.h"
+#include "screens/ready_menu.h"
 #include "screens/pokedex.h"
 #include "screens/hall_of_fame.h"
 #include "screens/launch.h"
@@ -185,7 +187,7 @@ PIF_TEST(party_changes_to_forgotten_moves) {
   dr.tap(screens::PartyScreen::card_rect(0));
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Change moves"), true);
-  dr.tap(screens::PartyScreen::change_rect(1));
+  dr.tap(screens::PartyScreen::change_rect(0, 1));
   PIF_EXPECT_EQ(dr.stack.size(), 2);
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Remember which move?"), true);
@@ -199,6 +201,55 @@ PIF_TEST(party_changes_to_forgotten_moves) {
   PIF_EXPECT_EQ(knows, true);
   dr.step(Act::Confirm);
   PIF_EXPECT_EQ(dr.stack.size(), 1);
+}
+
+PIF_TEST(registered_items_and_moves_in_the_ready_menu) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  PIF_EXPECT_EQ(d.load(pack), true);
+  static world::ScriptData sd;
+  PIF_EXPECT_EQ(sd.load(pack), true);
+  static world::GameState gs;
+  mon::Rng rng;
+  mon::Pokemon a;
+  mon::create_pokemon(d, 2, 9, 1, rng, &a);
+  gs.party.add(a);
+  static screens::PartyScreen party;
+  static screens::ReadyMenuScreen ready;
+  party.set_state(&gs);
+  party.open(&d, &gs.party, nullptr, nullptr, "", 0);
+  PIF_EXPECT_EQ(ready.open(&gs, &sd, &d, &party), false);  // nothing yet
+  gs.add_item(symbol_hash("REPEL"), 2);
+  static screens::BagScreen bag;
+  bag.open(&gs, &sd, &d, &party, nullptr);
+  Driver dr;
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Register"), true);
+  dr.tap(screens::BagScreen::button_rect_of_six(4));
+  PIF_EXPECT_EQ(gs.is_registered(symbol_hash("REPEL")), true);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Deselect"), true);
+  dr.step(Act::Cancel);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  PIF_EXPECT_EQ(ready.open(&gs, &sd, &d, &party), true);
+  dr.stack.push(&ready, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("x2"), true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+  PIF_EXPECT_EQ(ready.picked() == symbol_hash("REPEL") && ready.slot() == -1, true);
+  bag.open(&gs, &sd, &d, &party, nullptr);
+  bag.use_item(ready.picked());
+  dr.stack.push(&bag, dr.ui);
+  dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(gs.repel, 100);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.empty(), true);  // back on the map, not in the Bag
 }
 
 PIF_TEST(bag_uses_a_potion_on_the_chosen_pokemon) {
@@ -1134,12 +1185,12 @@ PIF_TEST(pc_screen_menus) {
   dr.step(Act::Confirm);
   // The box's own menu: jump, then select all there and sort.
   dr.step(Act::Alt);
-  answer({"Jump to a box", "Select all", "Name this box", "Cancel"}, "Jump to a box");
+  answer({"Jump to a box", "Select all", "Wallpaper", "Name this box", "Cancel"}, "Jump to a box");
   dr.step();
   dr.tap(screens::StorageScreen::box_rect(39));
   PIF_EXPECT_EQ(pc.box(), 39);
   dr.step(Act::Alt);
-  answer({"Jump to a box", "Name this box", "Cancel"}, "Name this box");
+  answer({"Jump to a box", "Wallpaper", "Name this box", "Cancel"}, "Name this box");
   for (int i = 0; i < 12; ++i) dr.tap(1, 1), dr.step();
   dr.tap(screens::KeyboardScreen::key_rect(0));
   dr.step(Act::Start);
@@ -1156,7 +1207,7 @@ PIF_TEST(pc_screen_menus) {
   PIF_EXPECT_EQ(dr.p.has("Selected 2 Pok"), true);
   answer({"Move", "Sort", "Release", "Cancel"}, "Sort");
   dr.step();
-  dr.tap(screens::ChoicePanel::choice_rect(6, 11));  // Level
+  dr.tap(screens::ChoicePanel::choice_rect(6, 12));  // Level
   answer({"Lowest to highest", "Highest to lowest", "Cancel"}, "Lowest to highest");
   PIF_EXPECT_EQ(gs.pc[39 * 30].level == 4 && gs.pc[39 * 30 + 1].level == 9, true);
   dr.step(Act::Cancel);
@@ -1201,6 +1252,120 @@ PIF_TEST(bag_items_for_one_pokemon) {
         PIF_EXPECT_EQ(m.ability != mon::kNone16 && (m.ability != old || i > 0) && m.ability_index == to[i], true);
       }
     }
+}
+
+PIF_TEST(pc_keeps_items_and_draws_wallpapers) {
+  static std::vector<uint8_t> bytes;
+  PackView pack;
+  if (!load(bytes, pack)) return;
+  static mon::MonData d;
+  d.load(pack);
+  static world::ScriptData sd;
+  sd.load(pack);
+  static world::GameState gs;
+  gs = world::GameState{};
+  constexpr uint32_t kPotion = symbol_hash("POTION");
+  static screens::PcScreen pc;
+  static screens::StorageScreen boxes;
+  static screens::BagScreen bag;
+  static screens::PartyScreen party;
+  pc.connect(&boxes, &bag, &party);
+  using Step = screens::PcScreen::Step;
+  Driver dr;
+  // The one at home: withdraw the Potion that is in it from the start.
+  pc.open(&gs, &sd, &d, nullptr, true);
+  dr.stack.push(&pc, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Mailbox"), true);
+  dr.step(Act::Confirm);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(pc.step() == Step::Withdraw, true);
+  dr.step();
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Withdrew 1 "), true);
+  PIF_EXPECT_EQ(gs.stored_count == 0 && gs.item_quantity(kPotion) == 1, true);
+  dr.step(Act::Confirm);
+  dr.step(Act::Cancel);
+  PIF_EXPECT_EQ(pc.step() == Step::Items, true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(std::strcmp(pc.message().text(), "There are no items."), 0);
+  dr.step(Act::Confirm);
+  // Deposit 3 of 5.
+  gs.add_item(kPotion, 4);
+  dr.tap(screens::ChoicePanel::choice_rect(1, 4));
+  dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.top() == &bag && dr.p.has("Deposit"), true);
+  bag.enter(dr.ui);
+  dr.step();
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("How many do you want to deposit?"), true);
+  dr.step(Act::Up);
+  dr.step(Act::Up);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(gs.stored_quantity(kPotion) == 3 && gs.item_quantity(kPotion) == 2, true);
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.top() == &bag, true);  // and the next
+  dr.step(Act::Cancel);
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.top() == &pc && pc.step() == Step::Items, true);
+  // Toss 1.
+  dr.tap(screens::ChoicePanel::choice_rect(2, 4));
+  dr.step();
+  dr.step(Act::Confirm);
+  dr.step();
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Is it OK to throw away 1 "), true);
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(gs.stored_quantity(kPotion), 2);
+  dr.step(Act::Confirm);
+  dr.step(Act::Cancel);  // the list
+  dr.step(Act::Cancel);  // Item Storage
+  dr.step(Act::Cancel);  // Turn Off
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
+
+  // The Wallpaper Lottery, once there is a quest journal and a quest is done.
+  gs.mon_rng.state = 12345;
+  gs.add_item(symbol_hash("DEVONSCOPE"), 1);
+  gs.set_variable(98, 1);
+  pc.open(&gs, &sd, &d, nullptr, false);
+  dr.stack.push(&pc, dr.ui);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Wallpaper Lottery") && dr.p.has("Log Off") && gs.quest_points() == 1, true);
+  dr.tap(screens::ChoicePanel::choice_rect(2, 4));
+  dr.step();
+  dr.tap(screens::ChoicePanel::choice_rect(0, 3));
+  PIF_EXPECT_EQ(pc.step() == Step::Prize && gs.quest_points() == 0, true);
+  int won = -1;
+  for (int i = 16; i < world::GameState::kWallpapers; ++i)
+    if (gs.has_wallpaper(i)) won = i;
+  PIF_EXPECT_EQ(won >= 16, true);
+  for (int i = 0; i < 120 && !pc.message().active(); ++i) dr.step();
+  PIF_EXPECT_EQ(std::strncmp(pc.message().text(), "Obtained a new wallpaper: ", 26), 0);
+  dr.step(Act::Confirm);
+  dr.step();
+  dr.step();
+  PIF_EXPECT_EQ(pc.step() == Step::Pcs, true);
+  // The boxes: the new one can be picked.
+  dr.step(Act::Confirm);
+  dr.step();
+  PIF_EXPECT_EQ(dr.stack.top() == &boxes, true);
+  dr.step(Act::Alt);
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Wallpaper"), true);
+  dr.tap(screens::ChoicePanel::choice_rect(1, 3));
+  dr.step();
+  PIF_EXPECT_EQ(dr.p.has("Pick the wallpaper."), true);
+  dr.step(Act::Up);  // from the first round to the last, the one won
+  dr.step(Act::Confirm);
+  PIF_EXPECT_EQ(gs.wallpaper(0), won);
+  dr.step(Act::Cancel);
+  dr.step(Act::Cancel);
+  PIF_EXPECT_EQ(dr.stack.empty(), true);
 }
 
 PIF_TEST(bag_uses_party_wide_items_and_the_box_link) {

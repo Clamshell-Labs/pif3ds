@@ -203,6 +203,8 @@ PIF_TEST(new_game_plus_keeps_the_pokemon) {
   g_gs.set_switch(kSwBeatLeague, true);
   g_gs.add_item(symbol_hash("POTION"), 3);
   g_gs.add_outfit(symbol_hash("rocketm"));
+  g_gs.win_wallpaper(20);
+  g_gs.box_papers[3] = 21;
   PIF_EXPECT_EQ(start_new_game_plus(&g_gs), true);
   PIF_EXPECT_EQ(g_gs.party.count, 0);
   PIF_EXPECT_EQ(g_gs.pc_count(), 2);
@@ -210,6 +212,8 @@ PIF_TEST(new_game_plus_keeps_the_pokemon) {
   PIF_EXPECT_EQ(g_gs.switch_on(kSwBeatLeague), false);
   PIF_EXPECT_EQ(g_gs.item_quantity(symbol_hash("POTION")), 0);
   PIF_EXPECT_EQ(g_gs.has_outfit(symbol_hash("rocketm")), true);
+  PIF_EXPECT_EQ(g_gs.has_wallpaper(20), true);
+  PIF_EXPECT_EQ(g_gs.wallpaper(3), 20);
   PIF_EXPECT_EQ(g_gs.new_game_plus, true);
   g_gs.trainer_id = 1234;
   settle_carried_pokemon(g_gs, f->mons);

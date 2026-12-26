@@ -9,6 +9,7 @@
 
 #include "convert/anim_export.h"
 #include "convert/card_export.h"
+#include "convert/follower_export.h"
 #include "convert/quest_export.h"
 #include "convert/town_map_export.h"
 #include "convert/wear_export.h"
@@ -129,6 +130,7 @@ bool DataExport::build(std::vector<Record>* out, const std::vector<int64_t>& com
   out->push_back({"WEAR", wear_record(game_)});
   out->push_back({"TMAP", town_map_record(game_)});
   out->push_back({"QSTL", quest_log_record(game_)});
+  out->push_back({"FLWR", follower_record(game_)});
   return true;
 }
 
@@ -186,7 +188,7 @@ std::vector<uint8_t> DataExport::pictures_record() {
     if (game_.files().read("Graphics/Animations/" + name + ".png", bytes) && !bytes.empty())
       found.emplace_back(symbol_hash(("Animations/" + name).c_str()), std::move(bytes));
   }
-  for (const auto& list : {card_pictures(game_), town_map_pictures(game_), quest_pictures(game_)})
+  for (const auto& list : {card_pictures(game_), town_map_pictures(game_), quest_pictures(game_), follower_pictures(game_)})
     for (const auto& [name, path] : list) {
       std::vector<uint8_t> bytes;
       if (game_.files().read("Graphics/" + path, bytes) && !bytes.empty())
@@ -254,12 +256,14 @@ bool DataExport::art_record(const std::vector<std::pair<std::string, std::string
 }
 
 // CEVT: the common events the maps call, the one the Emergency Whistle runs
-// (106), the nightmare's effects that run by themselves, and the ones those call.
+// (106), the nightmare's effects that run by themselves, what followers say,
+// and the ones those call.
 bool DataExport::common_events_record(const std::vector<int64_t>& ids, std::vector<uint8_t>* out) {
   const Marshal* cm = game_.exists("Data/CommonEvents.rxdata") ? game_.load("CommonEvents.rxdata") : nullptr;
   std::map<int64_t, const MNode*> want;
   std::vector<int64_t> todo(ids.begin(), ids.end());
   for (int64_t id : {106, 86, 88, 89}) todo.push_back(id);
+  todo.insert(todo.end(), follower_common_events().begin(), follower_common_events().end());
   for (size_t k = 0; k < todo.size(); ++k) {
     const int64_t id = todo[k];
     if (want.count(id) || !cm || id < 0) continue;

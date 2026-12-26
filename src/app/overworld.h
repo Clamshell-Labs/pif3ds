@@ -47,6 +47,8 @@
 #include "screens/wear.h"
 #include "screens/storage.h"
 #include "screens/party.h"
+#include "screens/pc.h"
+#include "screens/ready_menu.h"
 #include "screens/launch.h"
 #include "screens/save_menu.h"
 #include "screens/summary.h"
@@ -277,6 +279,8 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   screens::PartyScreen party_scr_;
   screens::BagScreen bag_scr_;
   screens::QuestLogScreen quest_scr_;
+  screens::ReadyMenuScreen ready_scr_;
+  screens::HatScreen hat_scr_;
   screens::SaveScreen save_scr_;
   screens::LaunchScreen launch_;
   screens::SlotScreen slot_scr_;
@@ -300,6 +304,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   TintLayer tint_;
   AnimLayer anims_;
   PackRecord game_art_;  // data.pak GART
+  screens::PcScreen pc_menu_scr_;
   screens::StorageScreen pc_scr_;
   screens::BagScreen pc_bag_scr_;  // the PC's own, to give a Pokémon an item
   screens::SelectionScreen sel_scr_;
@@ -310,6 +315,9 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   screens::WearScreen wear_scr_;
   screens::OptionsScreen options_scr_;
   world::Options options_;
+  void open_ready_menu();   // SELECT
+  void after_ready_menu();
+  bool ready_open_ = false, select_alone_ = false;
   bool menu_open_ = false, options_open_ = false, wants_exit_ = false, wants_update_ = false;
   audio::AudioPack audio_pack_;
   audio::Backend3ds audio_backend_;

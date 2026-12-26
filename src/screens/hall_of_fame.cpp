@@ -85,7 +85,7 @@ void HallOfFameScreen::draw_top(ui::Painter& p) {
   const int n = team_.count;
   for (int i = 0; i < n && (step_ != Step::Team || i <= shown_); ++i) {
     const mon::Pokemon& m = team_.mons[i];
-    const int h = sprites_ ? sprites_->battler(m.body, m.head, m.sprite, m.shiny) : -1;
+    const int h = mon_picture(sprites_, m);
     if (h < 0) continue;
     int x = slot_x(i);
     if (step_ == Step::Team && i == shown_ && frame_ < kSlide) x += (i % 2 ? 1 : -1) * (kSlide - frame_) * 16;

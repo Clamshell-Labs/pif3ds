@@ -323,7 +323,10 @@ module PIF
       "openRandomizerMenu" => [0, 0],
       "sumRandomOptions" => [0, 0],
       "pbShuffleTrainersCustom" => [0, 0],
-      "unlockNewGamePlus" => [0, 0]
+      "unlockNewGamePlus" => [0, 0],
+      "pbRemoveDependency2" => [1, 1],
+      "followerX" => [1, 1], # where the follower of that name stands
+      "followerY" => [1, 1]
     }.freeze
 
     NAMES = TABLE.keys.freeze

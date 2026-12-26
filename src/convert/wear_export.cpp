@@ -40,6 +40,8 @@ std::map<std::string, std::string> pictures(Game& game) {
   return found;
 }
 
+constexpr int kWallpapers = 84;  // PokemonStorage#allWallpapers
+
 struct Item {
   std::string id, name, description;
   int64_t price = 0;
@@ -150,6 +152,11 @@ std::vector<uint8_t> wear_record(Game& game) {
 
 bool wear_pack(Game& game, PackWriter* out) {
   Wear w = wear(game);
+  // The PC boxes' wallpapers are read the same way.
+  for (int i = 0; i < kWallpapers; ++i) {
+    const std::string path = "Graphics/Pictures/Storage/Wallpapers/box_" + std::to_string(i) + ".png";
+    if (game.files().exists(path)) w.files.emplace_back("wallpaper_" + std::to_string(i), path);
+  }
   std::stable_sort(w.files.begin(), w.files.end(),
                    [](const auto& a, const auto& b) { return symbol_hash(a.first.c_str()) < symbol_hash(b.first.c_str()); });
   Bytes index;

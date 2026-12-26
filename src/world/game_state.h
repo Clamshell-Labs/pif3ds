@@ -347,6 +347,56 @@ class GameState {
     return true;
   }
 
+  // $PokemonGlobal.pcItemStorage: the items kept in the player's own PC. It
+  // starts with a Potion.
+  struct StoredItem {
+    uint32_t item = 0;
+    uint16_t quantity = 0;
+  };
+  static constexpr int kStoredItems = 256;
+  StoredItem stored[kStoredItems] = {{symbol_hash("POTION"), 1}};
+  int stored_count = 1;
+  int stored_quantity(uint32_t item) const {
+    for (int i = 0; i < stored_count; ++i)
+      if (stored[i].item == item) return stored[i].quantity;
+    return 0;
+  }
+  // Adds or (n < 0) takes items there; false if that can't be.
+  bool store_item(uint32_t item, int n) {
+    int i = 0;
+    while (i < stored_count && stored[i].item != item) ++i;
+    const int q = (i < stored_count ? stored[i].quantity : 0) + n;
+    if (q < 0 || q > 999 || i >= kStoredItems) return false;
+    if (i == stored_count && q > 0) stored[stored_count++].item = item;
+    if (i < stored_count) stored[i].quantity = static_cast<uint16_t>(q);
+    if (q == 0 && i < stored_count) {
+      for (--stored_count; i < stored_count; ++i) stored[i] = stored[i + 1];
+    }
+    return true;
+  }
+
+  // $PokemonBag.registeredItems: what the ready menu (SELECT) offers. The two
+  // states of the Exp. All count as one.
+  static constexpr int kRegistered = 32;
+  uint32_t registered[kRegistered] = {};
+  int registered_count = 0;
+  static uint32_t registered_as(uint32_t item) { return item == symbol_hash("EXPALLOFF") ? symbol_hash("EXPALL") : item; }
+  bool is_registered(uint32_t item) const {
+    for (int i = 0; i < registered_count; ++i)
+      if (registered[i] == registered_as(item)) return true;
+    return false;
+  }
+  void set_registered(uint32_t item, bool on) {
+    if (is_registered(item) == on || (on && registered_count >= kRegistered)) return;
+    item = registered_as(item);
+    if (on) registered[registered_count++] = item;
+    int n = 0;
+    for (int i = 0; i < registered_count; ++i)
+      if (on || registered[i] != item) registered[n++] = registered[i];
+    registered_count = n;
+    ++revision_;
+  }
+
   // pbChangeItem: every `from` becomes a `to`, in the same place.
   void change_item(uint32_t from, uint32_t to) {
     for (int i = 0; i < bag_n_; ++i)
@@ -375,6 +425,18 @@ class GameState {
   int hour = 12, minute = 0, day_of_month = 1, year = 2026;
   int32_t days = 0;
   int64_t unix_time = 0;
+  // Time.now: without the hours that a rest has added (UnrealTime, variable 79).
+  uint32_t real_time() const {
+    const int64_t t = unix_time - variable(79);
+    return t > 0 ? static_cast<uint32_t>(t) : 0;
+  }
+  // Pokemon#initialize: where and when the player got it.
+  void stamp_obtained(mon::Pokemon* p, int map) const {
+    p->obtain_map = static_cast<uint16_t>(map > 0 ? map : 0);
+    p->memo = mon::Memo{};
+    p->memo.received = real_time();
+    if (switch_on(32)) p->memo.method = mon::Memo::Fateful;  // FATEFUL_ENCOUNTER_SWITCH
+  }
 
   // $PokemonGlobal.eventvars: when an event last ran pbSetEventTime.
   static constexpr int kEventTimes = 256;
@@ -429,6 +491,18 @@ class GameState {
     for (mon::Pokemon& p : pc) f(p);
     for (DayCareSlot& d : daycare) f(d.mon);
   }
+  // Every Pokémon of the player's with a number for its place, for data that is
+  // saved apart from them (MEMO). Never renumber these.
+  template <class F>
+  void each_place(F f) {
+    for (int i = 0; i < party.count; ++i) f(i, party.mons[i]);
+    for (int i = 0; i < trip_party.count; ++i) f(8 + i, trip_party.mons[i]);
+    for (int i = 0; frontier.in_progress && i < frontier.own.count; ++i) f(16 + i, frontier.own.mons[i]);
+    for (int i = 0; i < 2; ++i) f(24 + i, daycare[i].mon);
+    f(28, kept);
+    for (int i = 0; i < kDoors; ++i) f(32 + i, door_mons[i]);
+    for (int i = 0; i < kBoxSize * kBoxes; ++i) f(100 + i, pc[i]);
+  }
   // False for saves from before Pokémon kept the moves they forgot: call
   // seed_learned_moves then.
   bool moves_kept = false;
@@ -449,6 +523,21 @@ class GameState {
   static constexpr int kBoxSize = 30, kBoxes = 40;
   static constexpr int kBoxNameBytes = 24, kMaxBoxName = 20;
   mon::Pokemon pc[kBoxSize * kBoxes];
+  // Each box's wallpaper + 1 (0: as in a new game, one of the first sixteen in
+  // turn), and the special ones won in the Wallpaper Lottery, a bit each.
+  static constexpr int kWallpapers = 84, kBasicWallpapers = 16;
+  uint8_t box_papers[kBoxes] = {};
+  uint8_t papers_won[(kWallpapers + 7) / 8] = {};
+  int wallpaper(int box) const { return box_papers[box] ? box_papers[box] - 1 : box % kBasicWallpapers; }
+  bool has_wallpaper(int n) const { return n < kBasicWallpapers || papers_won[n / 8] >> (n % 8) & 1; }
+  void win_wallpaper(int n) { papers_won[n / 8] = static_cast<uint8_t>(papers_won[n / 8] | 1u << (n % 8)); }
+  // $Trainer.quest_points: one for every quest done (variable 98), and the
+  // lottery, which costs one each time, is all there is to spend them on.
+  int quest_points() const {
+    int n = variable(98);
+    for (int i = kBasicWallpapers; i < kWallpapers; ++i) n -= has_wallpaper(i);
+    return n > 0 ? n : 0;
+  }
   char box_names[kBoxes][kBoxNameBytes] = {};  // empty = "Box 1"...
   uint8_t current_box = 0;
   int pc_count() const {
@@ -575,6 +664,22 @@ class GameState {
     mon::Party party;
   };
   Partner partner;
+
+  // $PokemonGlobal.dependentEvents: who walks behind the player, the first one
+  // first. `map` and `event` say which event they are at home; it is gone from
+  // there while they follow.
+  struct Follower {
+    int map = 0, event = 0;
+    uint32_t name = 0;         // symbol hash, e.g. "Erika"
+    int common_event = 0;      // what they say
+    uint32_t picture = 0;      // their walking sheet in PICT, 4 x 4 frames
+    uint8_t frame_w = 0, frame_h = 0;
+    uint8_t dir = 2;
+    int at_map = 0, x = 0, y = 0;  // where they were when the game was saved
+  };
+  static constexpr int kFollowers = 4;
+  Follower followers[kFollowers];
+  int follower_count = 0;
 
   // The Pinkan Island trip: PokemonSelection.saveParty and saveBagAndClear put
   // everything away until the player leaves the island. Saved with the game.

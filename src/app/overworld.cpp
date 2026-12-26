@@ -232,8 +232,14 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   links.bag = &pc_bag_scr_;
   links.items = &scripts_;
   pc_scr_.connect(links);
+  pc_menu_scr_.connect(&pc_scr_, &pc_bag_scr_, &party_scr_);
   bag_scr_.set_pc(&pc_scr_);
   bag_scr_.set_quest_log(&quest_scr_);
+  hat_scr_.connect(&state_, &scripts_.wear());
+  party_scr_.set_hats(&hat_scr_);
+  summary_.set_hats(&hat_scr_);
+  party_scr_.set_maps(&scripts_);
+  summary_.set_maps(&scripts_);
   ok_ = true;
   // The launch screen's logo and the game's credits (D-061); both optional.
   game_art_ = data.find(fourcc("GART"));
@@ -243,6 +249,7 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   std::snprintf(path, sizeof path, "%s/wear.pak", pack_dir);
   std::printf("wear.pak: %s\n", looks_.init(path, &scripts_.wear(), data_arena) ? "ok" : "unavailable");
   painter_.set_looks(&looks_);
+  battlers_.set_hats(&looks_);
   std::snprintf(path, sizeof path, "%s/dex.pak", pack_dir);
   std::printf("dex.pak: %s\n", dex_pack_.open(path) ? "ok" : "unavailable");
   battle_screen_.set_dex(&caught_page, this);
@@ -425,6 +432,10 @@ void Overworld::after_screens() {
     after_start_menu();
     return;
   }
+  if (ready_open_) {
+    after_ready_menu();
+    return;
+  }
   if (phase_ == Phase::Title) {
     using C = screens::LaunchScreen::Choice;
     slot_ = launch_.slot();
@@ -570,6 +581,36 @@ void Overworld::open_party() {
   dock_focus_ = false;
 }
 
+// pbUseKeyItem.
+void Overworld::open_ready_menu() {
+  party_scr_.set_state(&state_, &town_map_);
+  party_scr_.open(&mons_, &state_.party, &battlers_, &summary_, state_.player_name, state_.trainer_id);
+  if (!ready_scr_.open(&state_, &scripts_, &mons_, &party_scr_)) {
+    world_.notice("An item in the Bag can be registered to SELECT for instant use.");
+    return;
+  }
+  ready_open_ = true;
+  dock_focus_ = false;
+  painter_.clear_text();
+  stack_.push(&ready_scr_, ui_);
+}
+
+void Overworld::after_ready_menu() {
+  ready_open_ = false;
+  const uint32_t what = ready_scr_.picked();
+  painter_.clear_text();
+  if (!what) {
+    refresh_text();
+  } else if (ready_scr_.slot() >= 0) {
+    party_scr_.use_field_move(ready_scr_.slot(), what);
+    stack_.push(&party_scr_, ui_);
+  } else {
+    bag_scr_.open(&state_, &scripts_, &mons_, &party_scr_, &battlers_, &fusion_scr_, &evo_screen_, &peer_);
+    bag_scr_.use_item(what);
+    stack_.push(&bag_scr_, ui_);
+  }
+}
+
 void Overworld::shutdown() {
   ui::set_sound_hook(nullptr, nullptr);
   audio_backend_.shutdown();
@@ -704,6 +745,7 @@ bool Overworld::make_wild(uint32_t species, int level, mon::Pokemon* out) {
   const mon::Pokemon* lead = state_.party.first() >= 0 ? &state_.party.mons[state_.party.first()] : nullptr;
   mon::give_wild_item(mons_, lead && mons_.ability_hash(lead->ability) == symbol_hash("COMPOUNDEYES"), state_.mon_rng, out);
   if (world_.hidden_ability_map()) mon::random_ability(mons_, out, state_.mon_rng);
+  state_.stamp_obtained(out, state_.map_id);
   return true;
 }
 
@@ -1013,6 +1055,17 @@ void Overworld::update(uint32_t down, uint32_t held) {
     open_start_menu();
     return;
   }
+  // SELECT: the ready menu. With the debug tools on it is also held for their
+  // shortcuts, so it counts when it is let go without another button.
+  if (down & KEY_SELECT) select_alone_ = true;
+  if ((held & KEY_SELECT) && ((down | held) & ~static_cast<uint32_t>(KEY_SELECT))) select_alone_ = false;
+  if (select_alone_ && (options_.show_perf ? !(held & KEY_SELECT) : (down & KEY_SELECT) != 0)) {
+    select_alone_ = false;
+    if (dock_enabled()) {
+      open_ready_menu();
+      return;
+    }
+  }
   // X: the dock takes the D-pad (the menu button of the DS-era games).
   if ((down & KEY_X) && !(held & KEY_SELECT) && dock_enabled()) {
     dock_focus_ = !dock_focus_;
@@ -1040,7 +1093,7 @@ void Overworld::update(uint32_t down, uint32_t held) {
     }
     if ((down & KEY_R) && !(held & KEY_SELECT)) start_on(map_index_ + 1);
     if ((down & KEY_L) && !(held & KEY_SELECT)) start_on(map_index_ - 1);
-    if ((down & KEY_SELECT) && !(held & KEY_Y)) overlay_ = !overlay_;
+    if ((down & KEY_B) && (held & KEY_SELECT)) overlay_ = !overlay_;
     if ((down & KEY_X) && (held & KEY_SELECT) && !world_.event_running()) state_.player_character ^= 1;
   }
   update_clock();
@@ -1184,11 +1237,11 @@ void Overworld::update(uint32_t down, uint32_t held) {
     return;
   }
   if (world_.take_pc_request()) {
-    pc_scr_.open(&state_, &mons_, &battlers_);
+    pc_menu_scr_.open(&state_, &scripts_, &mons_, &battlers_, world_.own_pc());
     pc_for_world_ = true;
     swallow_input_ = true;
     painter_.clear_text();
-    stack_.push(&pc_scr_, ui_);
+    stack_.push(&pc_menu_scr_, ui_);
     return;
   }
   world::WildEncounter wild;
@@ -1424,6 +1477,9 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
     const int ground = world_.slot(w.slot).oy * T + w.py() - cam_y + T;
     push(chars_[w.slot].frame_h(w.sheet) > T ? ground + T - 1 : ground, 1, 3, w.slot, 0, k);
   }
+  if (!world_.player().transparent)
+    for (int k = 0; k < state_.follower_count; ++k)
+      push(world_.follower(k).py() - cam_y + T + (state_.followers[k].frame_h > T ? T - 1 : 0), 1, 5, 0, 0, k);
   const world::Player& pl = world_.player();
   // Player sheets (player_export.rb): walk and run, then bike and surf, then
   // the board and the surf base of each body shape; then the same underwater.
@@ -1479,6 +1535,15 @@ void Overworld::draw_top(C3D_RenderTarget* target, uint32_t time_ms) {
         const world::ExitWalk& w = world_.exit_walk(it.index);
         chars_[it.slot].draw(w.sheet, w.pattern, w.dir, static_cast<float>(s.ox * T + w.px() - cam_x + T / 2),
                              static_cast<float>(s.oy * T + w.py() - cam_y + T), 0, w.opacity);
+        break;
+      }
+      case 5: {
+        const world::GameState::Follower& f = state_.followers[it.index];
+        const world::FollowerWalk& w = world_.follower(it.index);
+        const int row = w.dir / 2 - 1;  // down, left, right, up
+        pictures_.draw_part(f.picture, static_cast<float>(w.px() - cam_x + T / 2 - f.frame_w / 2),
+                            static_cast<float>(w.py() - cam_y + T + w.jump_offset_px() - f.frame_h), w.pattern * f.frame_w,
+                            row * f.frame_h, f.frame_w, f.frame_h, 0);
         break;
       }
       default: {

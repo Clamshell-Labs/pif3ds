@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/symbol.h"
 #include "core/crc32.h"
 #include "core/serial.h"
 #include "test.h"
@@ -33,6 +34,12 @@ void fill(GameState& gs) {
   ally.body = 45;
   ally.level = 33;
   gs.partner.party.add(ally);
+  gs.set_registered(0xABCD, true);
+  gs.store_item(0x77, 12);
+  gs.box_papers[3] = 84;
+  gs.win_wallpaper(83);
+  gs.follower_count = 1;
+  gs.followers[0] = {431, 38, 0x77, 3, 0x1234, 16, 24, 8, 446, -1, 12};
   gs.add_item(0xABCD, 5);
   gs.add_item(0x1234, 1);
   gs.set_dex_seen(16);
@@ -48,6 +55,11 @@ void fill(GameState& gs) {
   p.status = pif::mon::Status::Poison;
   std::strcpy(p.nickname, "Spark");
   gs.party.add(p);
+  gs.party.mons[0].memo.received = 1800000000;
+  gs.party.mons[0].memo.method = pif::mon::Memo::Egg;
+  gs.party.mons[0].memo.hatched_map = 78;
+  gs.party.mons[0].memo.hatched = 1800000100;
+  gs.party.mons[0].hat = {0x1234, -32, 60, true, false};
   p.body = 19;
   p.nickname[0] = 0;
   gs.pc[37] = p;
@@ -173,6 +185,21 @@ PIF_TEST(save_round_trip_keeps_state) {
   PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), 0);
   PIF_EXPECT_EQ(g_b.partner.type == 0x1234567 && g_b.partner.version == 1 && !std::strcmp(g_b.partner.name, "Erika"), true);
   PIF_EXPECT_EQ(g_b.partner.party.count == 1 && g_b.partner.party.mons[0].body == 45 && g_b.partner.party.mons[0].level == 33, true);
+  {
+    const pif::mon::Pokemon& m = g_b.party.mons[0];
+    PIF_EXPECT_EQ(m.memo.received == 1800000000 && m.memo.method == pif::mon::Memo::Egg && m.memo.hatched_map == 78 &&
+                      m.memo.hatched == 1800000100 && !m.memo.day_care, true);
+    PIF_EXPECT_EQ(m.hat == g_a.party.mons[0].hat, true);
+    int hats = 0;
+    g_b.each_place([&](int, const pif::mon::Pokemon& p) { hats += p.hat.id != 0; });
+    PIF_EXPECT_EQ(hats, 1);
+  }
+  PIF_EXPECT_EQ(g_b.stored_count == 2 && g_b.stored_quantity(0x77) == 12 && g_b.stored_quantity(pif::symbol_hash("POTION")) == 1, true);
+  PIF_EXPECT_EQ(g_b.wallpaper(3) == 83 && g_b.wallpaper(17) == 1 && g_b.has_wallpaper(83) && !g_b.has_wallpaper(82), true);
+  PIF_EXPECT_EQ(g_b.is_registered(0xABCD) && g_b.registered_count == 1, true);
+  PIF_EXPECT_EQ(g_b.follower_count == 1 && g_b.followers[0].map == 431 && g_b.followers[0].event == 38 && g_b.followers[0].x == -1 &&
+                    g_b.followers[0].y == 12 && g_b.followers[0].dir == 8 && g_b.followers[0].picture == 0x1234,
+                true);
   PIF_EXPECT_EQ(g_b.gallery.art[0][0] == 6 && g_b.gallery.art[5][1] == 450 && g_b.gallery.flags[3] == 81, true);
   PIF_EXPECT_EQ(g_b.card == 0x1234 && g_b.card_count == 2, true);
   PIF_EXPECT_EQ(g_b.safari_map == 473 && g_b.safari_balls == 12 && g_b.safari_steps == 345, true);

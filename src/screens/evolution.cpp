@@ -55,6 +55,7 @@ bool EvolutionScreen::open(const mon::MonData* data, mon::Pokemon* p, const mon:
   old_head_ = new_head_ = p->head;
   old_pick_ = p->sprite;
   old_shiny_ = new_shiny_ = p->shiny;
+  old_hat_ = p->hat;
   text_[0] = 0;
   return co_.start(run, this, 32 * 1024);
 }
@@ -321,7 +322,7 @@ void EvolutionScreen::draw_top(ui::Painter& p) {
   }
   const uint16_t body = show_new ? new_body_ : old_body_, head = show_new ? new_head_ : old_head_;
   const uint8_t pick = show_new ? 0 : old_pick_;
-  const int h = sprites_ ? sprites_->battler(body, head, pick, show_new ? new_shiny_ : old_shiny_) : -1;
+  const int h = sprites_ ? sprites_->battler_in_hat(body, head, pick, show_new ? new_shiny_ : old_shiny_, show_new ? mon::Hat{} : old_hat_) : -1;
   if (h >= 0) p.battler(h, kTopW / 2 - 96, 0, 2.0f, false, 0.8f);
   if (req_ != Req::Evolving) draw_sprite_credit(p, sprites_, body, head, pick, kTopW / 2, 178, Align::Center, 0.8f);
   if (req_ == Req::Evolving && (frame_ % 24) < 3) p.rect(0, 0, kTopW, 240, 0xFFFFFF60, 0.85f);

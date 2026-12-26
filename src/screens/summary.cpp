@@ -1,5 +1,6 @@
 #include "screens/summary.h"
 #include "screens/common.h"
+#include "screens/memo.h"
 
 #include <cstdio>
 #include <cstring>
@@ -70,10 +71,11 @@ ui::Result SummaryScreen::update(ui::Ui& ui) {
     party_->mons[index_].sprite = picker_.pick();
     picking_ = false;
   }
+  hatting_ = false;
 
-  static const char* const kTabs[4] = {"Info", "Stats", "Moves", "Fusion"};
+  static const char* const kTabs[5] = {"Info", "Memo", "Stats", "Moves", "Fusion"};
   const int n = tab_count();
-  // 4 x 80 x 32 (3 x 106 for an unfused Pokémon, which has no Fusion tab).
+  // 5 x 64 x 32 (4 x 80 for an unfused Pokémon, which has no Fusion tab).
   const int new_tab = ui.tabs(kTabsId, rect(0, 0, 320, 32), kTabs, n, tab_);
   if (new_tab != tab_) {
     tab_ = new_tab;
@@ -81,9 +83,10 @@ ui::Result SummaryScreen::update(ui::Ui& ui) {
   }
 
   // Text tabs sit on one card in pixel styles (mock a8).
-  if (th.pixel && (tab_ == kInfo || tab_ == kStats)) ui::draw_card(p, {4, 34, 312, 172}, false);
+  if (th.pixel && (tab_ == kInfo || tab_ == kMemo || tab_ == kStats)) ui::draw_card(p, {4, 34, 312, 172}, false);
   switch (tab_) {
     case kInfo: draw_info(ui); break;
+    case kMemo: draw_memo_page(ui); break;
     case kStats: draw_stats(ui); break;
     case kMoves: draw_moves(ui); break;
     default: draw_fusion(ui); break;
@@ -99,14 +102,19 @@ ui::Result SummaryScreen::update(ui::Ui& ui) {
     picking_ = true;
     return ui::Result::Push;
   }
+  if (hats_ && hats_->allowed(mon()) && ui.button(kHatId, rect(156, 212, 40, 24), "Hat")) {
+    hats_->open(data_, sprites_, &party_->mons[index_]);
+    hatting_ = true;
+    return ui::Result::Push;
+  }
   ui::Style l, r;
   l.glyph = "L";
   r.glyph = "R";
-  const bool prev = ui.button(kPrevId, rect(196, 212, 58, 24), "<", l);
-  const bool next = ui.button(kNextId, rect(258, 212, 58, 24), ">", r);
+  const bool prev = ui.button(kPrevId, rect(232, 212, 42, 24), "<", l);
+  const bool next = ui.button(kNextId, rect(276, 212, 42, 24), ">", r);
   char pos[16];
   std::snprintf(pos, sizeof pos, "%d/%d", index_ + 1, party_->count);
-  p.text(174, 217, pos, 0.45f, th.dim, Align::Center);
+  p.text(214, 217, pos, 0.45f, th.dim, Align::Center);
 
   // Content gestures: vertical swipe = Pokémon, horizontal = tab.
   const ui::Swipe sw = ui.swipe(rect(0, 32, 320, 176));
@@ -157,6 +165,12 @@ void SummaryScreen::draw_info(ui::Ui& ui) {
   const float frac = hi > lo ? static_cast<float>(m.exp - lo) / static_cast<float>(hi - lo) : 1.0f;
   p.rect(110, y, 196, 6, ui::theme().edge);
   p.rect(110, y, 196 * (frac < 0 ? 0 : frac > 1 ? 1 : frac), 6, 0x40A8F0FF);
+}
+
+void SummaryScreen::draw_memo_page(ui::Ui& ui) {
+  MemoText t;
+  write_memo(*data_, maps_, mon(), &t);
+  draw_memo(ui.painter(), t, 16, kContentY + 4, 20, 0.5f, 0.5f);
 }
 
 void SummaryScreen::draw_stats(ui::Ui& ui) {
@@ -241,7 +255,7 @@ void SummaryScreen::draw_top(ui::Painter& p) {
   const mon::Pokemon& m = mon();
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);  // sprite card (mock a4/a8)
-  const int handle = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
+  const int handle = mon_picture(sprites_, m);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);
   char buf[64];

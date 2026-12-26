@@ -58,6 +58,8 @@ bool ScriptData::load(const PackView& data) {
   qust_ = data.find(fourcc("QUST"));
   if (qust_ && (qust_.size < 4 || 4 + 16u * rd16(qust_.data) > qust_.size)) qust_ = PackRecord{};
   qstl_ = data.find(fourcc("QSTL"));
+  flwr_ = data.find(fourcc("FLWR"));
+  if (flwr_ && (flwr_.size < 4 || 4 + 12u * rd16(flwr_.data) > flwr_.size)) flwr_ = PackRecord{};
   if (!qust_ || (qstl_ && (qstl_.size < 4 || rd16(qstl_.data) != rd16(qust_.data) || 4 + 12u * rd16(qstl_.data) > qstl_.size)))
     qstl_ = PackRecord{};
   if (cevt_) {
@@ -200,6 +202,17 @@ uint32_t ScriptData::item_at(int i) const {
 int ScriptData::item_pocket(uint32_t hash) const {
   const uint8_t* e = find_item(hash);
   return e ? e[14] : 0;
+}
+
+bool ScriptData::follower_sheet(int map, int event, FollowerSheet* out) const {
+  const int n = flwr_ ? rd16(flwr_.data) : 0;
+  for (int i = 0; i < n; ++i) {
+    const uint8_t* p = flwr_.data + 4 + 12 * i;
+    if (rd16(p) != map || rd16(p + 2) != event) continue;
+    *out = {rd32(p + 4), p[8], p[9]};
+    return true;
+  }
+  return false;
 }
 
 bool ScriptData::quest_info(uint32_t id, QuestInfo* out) const {

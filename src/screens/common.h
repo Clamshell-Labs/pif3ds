@@ -39,6 +39,12 @@ inline const char* status_tag(mon::Status s) {
   }
 }
 
+// A Pokémon's picture as it is now: its egg, its drawing, its colours, its hat.
+inline int mon_picture(ui::SpriteSource* sprites, const mon::Pokemon& m) {
+  if (!sprites) return -1;
+  return sprites->battler_in_hat(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m), m.egg() ? mon::Hat{} : m.hat);
+}
+
 // A battler in a small w x h slot at (x, y): a 1x crop around the top of its
 // opaque area (the face), never a shrink, so the art keeps its pixels.
 inline void draw_battler_icon(ui::Painter& p, ui::SpriteSource* sprites, int handle, int x, int y, int w, int h,
@@ -188,6 +194,27 @@ inline bool pixel_list_row(ui::Ui& ui, ui::Id id, ui::Rect r, bool selected, con
     if (divider) p.rect(r.x + 8, r.y + r.h, r.w - 16, 1, 0xD8E4E4FFu, 0.45f);
   }
   return hit;
+}
+
+// pbChooseNumber: Up and Down change *n by one, Left and Right by ten; the
+// buttons and the number stand in the middle of the bottom screen.
+inline void choose_quantity(ui::Ui& ui, ui::Id minus, ui::Id plus, int max, int* n) {
+  using ui::Act;
+  const ui::Theme& th = ui::theme();
+  const int d = ui.act(Act::Up) ? 1 : ui.act(Act::Down) ? -1 : ui.act(Act::Right) ? 10 : ui.act(Act::Left) ? -10 : 0;
+  if (d) {
+    ui.consume();
+    const int q = *n + d;
+    if (d == 1 || d == -1) *n = q > max ? 1 : q < 1 ? max : q;
+    else *n = q > max ? max : q < 1 ? 1 : q;
+  }
+  ui::Style step;
+  if (th.pixel) step.colour = 0x687880FFu;
+  if (ui.button(minus, rect_of(40, 90, 56, 40), "-", step)) *n = *n > 1 ? *n - 1 : max;
+  if (ui.button(plus, rect_of(224, 90, 56, 40), "+", step)) *n = *n < max ? *n + 1 : 1;
+  char q[16];
+  std::snprintf(q, sizeof q, "x%d", *n);
+  ui.painter().text(160, 100, q, 0.8f, th.text, ui::Align::Center, 0.5f);
 }
 
 // "Tap to continue" over the whole bottom screen. Fusion Lab keeps the ground

@@ -260,6 +260,7 @@ bool AudioExport::build(PackWriter* out) {
   add("me", "Voltorb Flip Win");
   add("me", "match_call");
   add("me", "Pkmn get");
+  for (const char* se : {"PC open", "PC access", "PC close", "BW_exp", "Paralyze3", "GUI storage pick up"}) add("se", se);
   for (const char* n : {"rocketQuest", "Register phone", "Voltorb Flip Game Over", "SlotsWin", "SlotsBigWin"}) add("me", n);
   // The roaming Pokémon's (world_weather.cpp).
   for (const char* n : {"Legendary Birds", "Pokemon HeartGold and SoulSilver - Wild Pokemon Battle (Kanto)"}) add("bgm", n);
