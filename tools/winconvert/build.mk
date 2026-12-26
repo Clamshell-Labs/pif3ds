@@ -16,15 +16,24 @@ WIN_LINK  := -static -mwindows -s -Wl,--gc-sections -Wl,--dynamicbase -Wl,--high
              -Wl,--no-insert-timestamp -Wl,--stack,16777216 -lz -ladvapi32 -luuid -lssp
 comma     := ,
 
+# The game's icon with a badge, from `make icon-art`. As for the CIA, the build
+# stops without it; PLACEHOLDER_ART=1 builds with app.ico (CI does). Each has its
+# own object, so that switching never leaves the other icon in.
+WIN_ART   := $(BUILD_DIR)/meta/converter.ico
+WIN_ICON  := $(if $(filter 1,$(PLACEHOLDER_ART)),tools/winconvert/app.ico,$(WIN_ART))
+WIN_RES   := app$(if $(filter 1,$(PLACEHOLDER_ART)),.placeholder).res.o
+$(WIN_ART):
+	@echo "$@ is missing: run 'make icon-art' first (or pass PLACEHOLDER_ART=1)." && false
+
 # $(1) = folder for the objects, $(2) = the .exe, $(3) = extra flags
 define win_exe
 $(1)/%.o: %.cpp
 	@mkdir -p $$(dir $$@)
 	$$(WIN_CXX) $$(WIN_FLAGS) $(3) -MMD -MP -c $$< -o $$@
-$(1)/app.res.o: tools/winconvert/app.rc tools/winconvert/app.manifest tools/winconvert/app.ico
+$(1)/$(WIN_RES): tools/winconvert/app.rc tools/winconvert/app.manifest $(WIN_ICON)
 	@mkdir -p $$(dir $$@)
-	$$(WIN_RC) -Itools/winconvert -DPIF_RC_VERSION=$$(subst .,$$(comma),$$(APP_VERSION)),0 '-DPIF_RC_VERSION_TEXT=\"$$(APP_VERSION)\"' $$< -o $$@
-$(2): $$(patsubst %.cpp,$(1)/%.o,$$(WIN_SRC)) $(1)/app.res.o
+	$$(WIN_RC) -Itools/winconvert '-DPIF_RC_ICON=\"$(WIN_ICON)\"' -DPIF_RC_VERSION=$$(subst .,$$(comma),$$(APP_VERSION)),0 '-DPIF_RC_VERSION_TEXT=\"$$(APP_VERSION)\"' $$< -o $$@
+$(2): $$(patsubst %.cpp,$(1)/%.o,$$(WIN_SRC)) $(1)/$(WIN_RES)
 	@mkdir -p $$(dir $$@)
 	$$(WIN_CXX) $$^ -o $$@ $$(WIN_LINK)
 -include $$(patsubst %.cpp,$(1)/%.d,$$(WIN_SRC))

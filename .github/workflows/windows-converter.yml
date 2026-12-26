@@ -24,7 +24,7 @@ jobs:
           sudo apt-get install -qy gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix libz-mingw-w64-dev binutils-mingw-w64-x86-64 zlib1g-dev fonts-dejavu-core ruby zip
       - name: Build the .exe and the build that attacks its own sandbox
         run: |
-          make -j4 win-converter win-converter-probe
+          make -j4 win-converter win-converter-probe PLACEHOLDER_ART=1
           x86_64-w64-mingw32-gcc-posix -shared -O2 -Wall -Werror tools/winconvert/test/planted.c -o build/win/planted.dll
       - name: Check its protections and what it loads
         run: python3 tools/ci/check_exe.py build/win/PIF-3DS-Converter.exe

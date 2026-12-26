@@ -89,7 +89,8 @@ Get-FileHash .\PIF-3DS-Converter.exe
 
 The build has no timestamp and gives the same bytes every time, so anyone can check that the file
 comes from this source: on Ubuntu 24.04, `sudo apt install g++-mingw-w64-x86-64-posix
-libz-mingw-w64-dev` and `make win-converter APP_VERSION=1.2.3`.
+libz-mingw-w64-dev python3-pil`, `make icon-art` and `make win-converter APP_VERSION=1.2.3`. The icon is
+drawn from downloaded artwork, so another Pillow version can change the icon's bytes, but nothing else.
 
 ## What it doesn't do
 
