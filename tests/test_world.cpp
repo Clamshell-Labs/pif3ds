@@ -1142,6 +1142,47 @@ PIF_TEST(world_day_care_and_double_trainers) {
   PIF_EXPECT_EQ(h.world.take_battle_request(&r), false);
 }
 
+// D-121: what a lost battle and a won one do under the game's options.
+PIF_TEST(world_no_reviving_and_autosave) {
+  using GS = pif::world::GameState;
+  Harness h;
+  TestMap a(1, 6, 6);
+  h.add(a);
+  h.init();
+  h.world.start(1, 0, 0, kDown);
+  pif::mon::Pokemon p;
+  p.body = 1;
+  p.level = 5;
+  p.stats[pif::mon::kHp] = 20;
+  h.gs->party.add(p);  // both fainted
+  h.gs->party.add(p);
+  h.gs->challenge.no_reviving = true;
+  pif::world::BattleRequest r;
+  r.kind = pif::world::BattleRequest::Kind::Trainer;
+  r.can_lose = true;
+  h.world.finish_battle(r, 2);
+  PIF_EXPECT_EQ(h.gs->party.mons[0].hp, 1);  // somebody has to walk on
+  PIF_EXPECT_EQ(h.gs->party.mons[1].hp, 0);
+  h.world.finish_battle(r, 1);
+  PIF_EXPECT_EQ(h.gs->autosave_due, false);  // off unless asked for
+  h.gs->set_switch(GS::kSwitchAutosave, true);
+  h.world.finish_battle(r, 1);
+  PIF_EXPECT_EQ(h.gs->autosave_due, false);
+  h.gs->set_switch(GS::kSwitchAutosaveWin, true);
+  h.world.finish_battle(r, 1);
+  PIF_EXPECT_EQ(h.gs->autosave_due, true);
+  // Every x steps.
+  h.gs->autosave_due = false;
+  h.gs->set_switch(GS::kSwitchAutosaveSteps, true);
+  h.gs->set_variable(GS::kVarAutosaveSteps, 3);
+  h.gs->steps_since_save = 0;
+  h.frames_to_step(kDown);
+  h.frames_to_step(kDown);
+  PIF_EXPECT_EQ(h.gs->autosave_due, false);
+  h.frames_to_step(kDown);
+  PIF_EXPECT_EQ(h.gs->autosave_due, true);
+}
+
 // Quests: accepted once, finished once, and the questman's rewards in order.
 PIF_TEST(world_quests_and_rewards) {
   Harness h;

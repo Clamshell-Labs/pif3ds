@@ -95,6 +95,11 @@ PIF_TEST(trainers_load_and_build_parties) {
   PIF_EXPECT_EQ(rocko.hp, rocko.stats[kHp]);
   PIF_EXPECT_EQ(rocko.item, d.item_number(symbol_hash("LEFTOVERS")));
   PIF_EXPECT_EQ(rocko.item != 0, true);
+  // On hard: 1.1 times the level, rounded up. IVs and EVs stay as listed.
+  PIF_EXPECT_EQ(build_trainer_party(d, t, nullptr, nullptr, 99, rng, party, 0, true), 1);
+  PIF_EXPECT_EQ(rocko.level, 10);
+  PIF_EXPECT_EQ(rocko.iv[kSpeed], 4);
+  PIF_EXPECT_EQ(rocko.ev[kSpeed], 13);
 
   PIF_EXPECT_EQ(td.find(symbol_hash("YOUNGSTER"), "Joey", 0, &t), true);
   // MEW stands for the rival's starter (variable 250): left out while unset.

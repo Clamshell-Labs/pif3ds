@@ -315,6 +315,28 @@ PIF_TEST(battle_challenge_and_streaks_are_saved) {
   PIF_EXPECT_EQ(b.foe.count == 1 && b.last_foe.count == 1 && b.last_foe.mons[0].level == 77, true);
 }
 
+PIF_TEST(difficulty_and_challenge_options_are_saved) {
+  using GS = GameState;
+  g_a = GameState{};
+  fill(g_a);
+  g_a.set_difficulty(GS::kHard);
+  g_a.lowest_difficulty = GS::kEasy;
+  g_a.challenge.level_caps = g_a.challenge.no_reviving = g_a.challenge.no_heals_field = true;
+  g_a.set_switch(GS::kSwitchAutosave, true);
+  g_a.set_variable(GS::kVarAutosaveSteps, 200);
+  size_t n = pif::world::encode_save(g_a, SaveSpot{1, 1, 1, 2, "x"}, g_buf, sizeof g_buf);
+  SaveSpot got;
+  g_b = GameState{};
+  PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), 0);
+  PIF_EXPECT_EQ(int(g_b.difficulty()), int(GS::kHard));
+  PIF_EXPECT_EQ(std::strcmp(g_b.shown_difficulty(), "Easy"), 0);  // the lowest ever played on
+  const GS::Challenge& c = g_b.challenge;
+  PIF_EXPECT_EQ(c.level_caps && c.no_reviving && c.no_heals_field, true);
+  PIF_EXPECT_EQ(c.set_style || c.no_heals_battle, false);
+  PIF_EXPECT_EQ(g_b.autosave_on(), true);
+  PIF_EXPECT_EQ(g_b.variable(GS::kVarAutosaveSteps), 200);
+}
+
 PIF_TEST(trip_keeps_party_and_bag_across_a_save) {
   g_a = GameState{};
   fill(g_a);

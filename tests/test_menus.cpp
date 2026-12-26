@@ -550,9 +550,22 @@ PIF_TEST(character_screen_names_and_picks_gender) {
   dr.step(Act::Cancel);
   PIF_EXPECT_EQ(dr.stack.size(), 1);
   dr.step(Act::Start);
-  dr.step(Act::Confirm);  // Yes
+  dr.step(Act::Confirm);  // Yes: then the difficulty, Normal by default
+  dr.step();
+  PIF_EXPECT_EQ(scr.on_difficulty(), true);
+  PIF_EXPECT_EQ(scr.difficulty(), 1);
+  dr.step(Act::Cancel);  // B: back to who the player is
+  dr.step();
+  PIF_EXPECT_EQ(scr.on_difficulty(), false);
+  PIF_EXPECT_EQ(dr.stack.size(), 1);
+  dr.step(Act::Start);
+  dr.step(Act::Confirm);
+  dr.step();
+  dr.tap(C::difficulty_rect(2));
+  dr.step();
   PIF_EXPECT_EQ(dr.stack.empty(), true);
   PIF_EXPECT_EQ(scr.cancelled(), false);
+  PIF_EXPECT_EQ(scr.difficulty(), 2);
   scr.open();
   dr.stack.push(&scr, dr.ui);
   dr.step(Act::Cancel);
@@ -1352,6 +1365,80 @@ PIF_TEST(options_dpad_reaches_the_buttons_under_the_rows) {
   d.step(Act::Left);
   d.step(Act::Confirm);  // Done
   PIF_EXPECT_EQ(d.stack.empty(), true);
+}
+
+// In a game there are two more pages: its challenge and autosave options.
+PIF_TEST(options_pages_change_the_game_being_played) {
+  using GS = world::GameState;
+  static GS gs;
+  gs = GS{};
+  world::Options o;
+  static screens::OptionsScreen scr;
+  scr.open(&o, &gs);
+  Driver d;
+  d.stack.push(&scr, d.ui);
+  d.step();
+  d.step(Act::NextPage);
+  d.step();
+  PIF_EXPECT_EQ(d.p.has("Difficulty"), true);
+  const auto row = [](int i) { return screens::OptionsScreen::row_rect(i); };
+  d.tap(row(0));  // Normal -> Hard
+  PIF_EXPECT_EQ(int(gs.difficulty()), int(GS::kHard));
+  d.tap(row(0));  // -> Easy
+  PIF_EXPECT_EQ(int(gs.difficulty()), int(GS::kEasy));
+  PIF_EXPECT_EQ(gs.switch_on(GS::kSwitchHard), false);
+  for (int i = 1; i < 6; ++i) d.tap(row(i));
+  const GS::Challenge& c = gs.challenge;
+  PIF_EXPECT_EQ(c.level_caps && c.set_style && c.no_reviving && c.no_heals_battle && c.no_heals_field, true);
+  d.tap(row(2));
+  PIF_EXPECT_EQ(c.set_style, false);
+  d.step(Act::NextPage);
+  d.step();
+  PIF_EXPECT_EQ(d.p.has("When healing"), true);
+  d.tap(row(0));
+  PIF_EXPECT_EQ(gs.autosave_on(), true);
+  d.tap(row(2));
+  PIF_EXPECT_EQ(gs.switch_on(GS::kSwitchAutosaveWin), true);
+  d.step(Act::NextPage);  // round to the first page
+  d.step();
+  d.tap(row(1));
+  PIF_EXPECT_EQ(o.text_speed, world::Options::kTextInstant);
+  d.step(Act::Cancel);
+  PIF_EXPECT_EQ(d.stack.empty(), true);
+  // On the launch screen no game is loaded: no other pages.
+  scr.open(&o);
+  d.stack.push(&scr, d.ui);
+  d.step();
+  d.step(Act::NextPage);
+  d.step();
+  PIF_EXPECT_EQ(d.p.has("Difficulty"), false);
+  d.step(Act::Cancel);
+}
+
+// The Bag's items under "No heals" and "No reviving".
+PIF_TEST(challenge_options_stop_medicine) {
+  mon::Pokemon p;
+  p.body = 1;
+  p.level = 10;
+  p.stats[mon::kHp] = 40;
+  p.hp = 10;
+  char msg[160];
+  mon::UseContext ctx;
+  ctx.no_healing = ctx.no_reviving = true;
+  const auto use = [&](const char* item) { return mon::use_medicine(symbol_hash(item), &p, "Leafo", msg, sizeof msg, ctx); };
+  PIF_EXPECT_EQ(int(use("POTION")), int(mon::UseResult::NoEffect));
+  PIF_EXPECT_EQ(std::strcmp(msg, "Your challenge options prevent healing!"), 0);
+  PIF_EXPECT_EQ(int(use("FULLRESTORE")), int(mon::UseResult::NoEffect));
+  PIF_EXPECT_EQ(p.hp, 10);
+  p.status = mon::Status::Poison;
+  PIF_EXPECT_EQ(int(use("ANTIDOTE")), int(mon::UseResult::Used));  // not healing HP
+  p.hp = 0;
+  PIF_EXPECT_EQ(int(use("REVIVE")), int(mon::UseResult::NoEffect));
+  PIF_EXPECT_EQ(int(use("MAXREVIVE")), int(mon::UseResult::NoEffect));
+  PIF_EXPECT_EQ(p.hp, 0);
+  ctx.no_healing = ctx.no_reviving = false;
+  PIF_EXPECT_EQ(int(use("REVIVE")), int(mon::UseResult::Used));
+  PIF_EXPECT_EQ(p.hp, 20);
 }
 
 PIF_TEST(options_change_style_and_round_trip) {
