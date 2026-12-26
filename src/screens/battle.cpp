@@ -789,7 +789,7 @@ void BattleScreen::draw_effect(ui::Painter&) {
       const battle::Battler& bt = s_->battle().battlers[s.battler];
       if (!v.visible[s.battler] || !bt.pokemon || !sprites_ || trio_part(s.battler) % 2 == 0) continue;
       const mon::Pokemon* shown = bt.display_pokemon();
-      handle = sprites_->battler(shown->body, shown->head, shown->sprite, shown->shiny);
+      handle = sprites_->battler_in_hat(shown->body, shown->head, shown->sprite, shown->shiny, shown->hat);
       if (handle < 0) continue;
       if (is_mine(s.battler)) s.mirror = !s.mirror;  // it faces the foe
     }
@@ -859,7 +859,7 @@ void BattleScreen::draw_top(ui::Painter& p) {
     if (fx_.takes_part(idx)) continue;  // draw_effect has it
     if (!visible || !bt.pokemon || !sprites_) continue;
     const mon::Pokemon* shown = bt.display_pokemon();
-    const int h = sprites_->battler(shown->body, shown->head, shown->sprite, shown->shiny);
+    const int h = sprites_->battler_in_hat(shown->body, shown->head, shown->sprite, shown->shiny, shown->hat);
     if (h < 0) continue;
     if (rows <= 0) continue;
     // The player's side is the front sprite mirrored (IF has no back sprites).

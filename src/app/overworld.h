@@ -274,6 +274,7 @@ class Overworld : public screens::SaveSink, public screens::LaunchHost, public s
   screens::BagScreen bag_scr_;
   screens::QuestLogScreen quest_scr_;
   screens::ReadyMenuScreen ready_scr_;
+  screens::HatScreen hat_scr_;
   screens::SaveScreen save_scr_;
   screens::LaunchScreen launch_;
   screens::SlotScreen slot_scr_;

@@ -244,7 +244,8 @@ void hatch(const MonData& data, Pokemon* p, uint32_t owner_id, int map_id, bool 
   p->nickname[0] = 0;
   p->owner_id = owner_id;
   p->happiness = 120;
-  p->obtain_map = static_cast<uint16_t>(map_id > 0 ? map_id : 0);
+  p->memo.method = Memo::Egg;
+  p->memo.hatched_map = static_cast<uint16_t>(map_id > 0 ? map_id : 0);
   if (hidden_map) random_ability(data, p, rng);
 }
 

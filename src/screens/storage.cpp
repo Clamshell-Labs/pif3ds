@@ -601,7 +601,7 @@ void StorageScreen::draw_top_pixel(ui::Painter& p, const mon::Pokemon* m) {
   mon::Species sp;
   mon::compose(*data_, m->body, m->head, &sp);
   if (sprites_) {
-    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), mon::art_shiny(*m));
+    const int h = mon_picture(sprites_, *m);
     if (h >= 0) p.battler(h, 8, 30, 2.0f, false, 0.75f);
     draw_sprite_credit(p, sprites_, mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), 104, 228, Align::Center, 0.8f);
   }
@@ -652,7 +652,7 @@ void StorageScreen::draw_top(ui::Painter& p) {
   mon::Species sp;
   mon::compose(*data_, m->body, m->head, &sp);
   if (sprites_) {
-    const int h = sprites_->battler(mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), mon::art_shiny(*m));
+    const int h = mon_picture(sprites_, *m);
     if (h >= 0) p.battler(h, 4, 32, 2.0f, false, 0.75f);
     draw_sprite_credit(p, sprites_, mon::art_body(*m), mon::art_head(*m), mon::art_pick(*m), 100, 226, Align::Center, 0.8f);
   }

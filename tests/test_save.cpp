@@ -51,6 +51,11 @@ void fill(GameState& gs) {
   p.status = pif::mon::Status::Poison;
   std::strcpy(p.nickname, "Spark");
   gs.party.add(p);
+  gs.party.mons[0].memo.received = 1800000000;
+  gs.party.mons[0].memo.method = pif::mon::Memo::Egg;
+  gs.party.mons[0].memo.hatched_map = 78;
+  gs.party.mons[0].memo.hatched = 1800000100;
+  gs.party.mons[0].hat = {0x1234, -32, 60, true, false};
   p.body = 19;
   p.nickname[0] = 0;
   gs.pc[37] = p;
@@ -176,6 +181,15 @@ PIF_TEST(save_round_trip_keeps_state) {
   PIF_EXPECT_EQ(static_cast<int>(pif::world::decode_save(g_buf, n, &g_b, &got)), 0);
   PIF_EXPECT_EQ(g_b.partner.type == 0x1234567 && g_b.partner.version == 1 && !std::strcmp(g_b.partner.name, "Erika"), true);
   PIF_EXPECT_EQ(g_b.partner.party.count == 1 && g_b.partner.party.mons[0].body == 45 && g_b.partner.party.mons[0].level == 33, true);
+  {
+    const pif::mon::Pokemon& m = g_b.party.mons[0];
+    PIF_EXPECT_EQ(m.memo.received == 1800000000 && m.memo.method == pif::mon::Memo::Egg && m.memo.hatched_map == 78 &&
+                      m.memo.hatched == 1800000100 && !m.memo.day_care, true);
+    PIF_EXPECT_EQ(m.hat == g_a.party.mons[0].hat, true);
+    int hats = 0;
+    g_b.each_place([&](int, const pif::mon::Pokemon& p) { hats += p.hat.id != 0; });
+    PIF_EXPECT_EQ(hats, 1);
+  }
   PIF_EXPECT_EQ(g_b.is_registered(0xABCD) && g_b.registered_count == 1, true);
   PIF_EXPECT_EQ(g_b.follower_count == 1 && g_b.followers[0].map == 431 && g_b.followers[0].event == 38 && g_b.followers[0].x == -1 &&
                     g_b.followers[0].y == 12 && g_b.followers[0].dir == 8 && g_b.followers[0].picture == 0x1234,

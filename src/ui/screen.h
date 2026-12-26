@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 
+#include "mon/hat.h"
 #include "ui/ui.h"
 
 // Bottom-screen screens and their stack (docs/TOUCH_UI.md 7.5).
@@ -29,6 +30,10 @@ class SpriteSource {
   // pick: which of its drawings (mon::SpritePack), 0 = the main one.
   // shiny: Pokemon::shiny (mon/shiny.h).
   virtual int battler(uint16_t body, uint16_t head, uint8_t pick = 0, uint8_t shiny = 0) = 0;
+  // The same wearing a hat. Small icons go without, as in the game.
+  virtual int battler_in_hat(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny, const mon::Hat&) {
+    return battler(body, head, pick, shiny);
+  }
   // Whether battler() can answer without reading the SD card.
   virtual bool loaded(uint16_t, uint16_t, uint8_t pick = 0, uint8_t shiny = 0) {
     (void)pick, (void)shiny;

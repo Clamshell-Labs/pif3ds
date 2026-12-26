@@ -52,7 +52,8 @@ bool World::start_trade(Interpreter& in, int slot, uint32_t species, int level, 
   p.exp = mons_->min_exp(s.growth, p.level);
   mon::calc_stats(*mons_, s, &p);
   p.hp = p.stats[mon::kHp];
-  p.obtain_map = static_cast<uint16_t>(in.map_id() > 0 ? in.map_id() : 0);
+  gs.stamp_obtained(&p, in.map_id());
+  p.memo.method = mon::Memo::Traded;
   std::snprintf(p.nickname, sizeof p.nickname, "%s", nickname);
   if (mine.item) gs.add_item(mons_->item_hash(mine.item), 1);
   game_req_ = GameRequest{};

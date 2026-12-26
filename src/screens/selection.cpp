@@ -98,7 +98,7 @@ void SelectionScreen::draw_top(ui::Painter& p) {
   ui::draw_top_sheet(p, 0x101420E0);
   if (!party_ || focus_ >= party_->count) return;
   const mon::Pokemon& m = party_->mons[focus_];
-  const int h = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
+  const int h = mon_picture(sprites_, m);
   if (h >= 0) p.battler(h, 200 - 96, 8, 2.0f, false, 0.8f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 200, 196, Align::Center, 0.8f);
   char line[48];

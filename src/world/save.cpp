@@ -426,6 +426,34 @@ struct SaveCodec {
         }
     }
     {
+      // What the records above have no room for: how each Pokémon came to the
+      // player, and its hat. After every section that holds one.
+      Section s(w, "MEMO");
+      const auto has = [](const mon::Pokemon& p) {
+        return p.exists() && (p.memo.received || p.memo.method || p.memo.hatched_map || p.memo.day_care || p.hat.id);
+      };
+      int n = 0;
+      auto& all = const_cast<GameState&>(gs);  // each_place is for both ways
+      all.each_place([&](int, const mon::Pokemon& p) { n += has(p); });
+      w.u16(static_cast<uint32_t>(n));
+      all.each_place([&](int place, const mon::Pokemon& p) {
+        if (!has(p)) return;
+        w.u16(static_cast<uint32_t>(place));
+        w.u32(p.memo.received);
+        w.u8((p.memo.method & 7) | (p.memo.day_care ? 8 : 0) | (p.memo.hatched_map ? 16 : 0) | (p.hat.id ? 32 : 0));
+        if (p.memo.hatched_map) {
+          w.u16(p.memo.hatched_map);
+          w.u32(p.memo.hatched);
+        }
+        if (p.hat.id) {
+          w.u32(p.hat.id);
+          w.u8(static_cast<uint8_t>(p.hat.x));
+          w.u8(static_cast<uint8_t>(p.hat.y));
+          w.u8((p.hat.flip_x ? 1 : 0) | (p.hat.flip_y ? 2 : 0));
+        }
+      });
+    }
+    {
       // Pokédex: the set bits only (a few hundred at most).
       Section s(w, "DEX ");
       for (const uint32_t* set : {gs.dex_seen_, gs.dex_owned_}) {
@@ -734,6 +762,31 @@ struct SaveCodec {
           char name[GameState::kBoxNameBytes] = {};
           r.str(name, sizeof name);
           if (box < GameState::kBoxes) std::memcpy(gs.box_names[box], name, sizeof name);
+        }
+      } else if (tag == fourcc("MEMO")) {
+        for (int n = static_cast<int>(r.u16()); n > 0 && r.ok(); --n) {
+          const int place = static_cast<int>(r.u16());
+          mon::Pokemon nobody, *at = &nobody;
+          gs.each_place([&](int i, mon::Pokemon& p) {
+            if (i == place) at = &p;
+          });
+          mon::Pokemon& p = *at;
+          p.memo.received = r.u32();
+          const uint32_t flags = r.u8();
+          p.memo.method = static_cast<uint8_t>(flags & 7);
+          p.memo.day_care = flags & 8;
+          if (flags & 16) {
+            p.memo.hatched_map = static_cast<uint16_t>(r.u16());
+            p.memo.hatched = r.u32();
+          }
+          if (flags & 32) {
+            p.hat.id = r.u32();
+            p.hat.x = static_cast<int8_t>(r.u8());
+            p.hat.y = static_cast<int8_t>(r.u8());
+            const uint32_t flips = r.u8();
+            p.hat.flip_x = flips & 1;
+            p.hat.flip_y = flips & 2;
+          }
         }
       } else if (tag == fourcc("DEX ")) {
         for (int set = 0; set < 2; ++set)

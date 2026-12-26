@@ -38,12 +38,16 @@ bool BattlerCache::load(uint16_t body, uint16_t head, uint8_t pick) {
 }
 
 int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny) {
+  return battler_in_hat(body, head, pick, shiny, mon::Hat{});
+}
+
+int BattlerCache::battler_in_hat(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny, const mon::Hat& hat) {
   if (!ready_ || !pack_ || !pack_->is_open()) return -1;
   const uint32_t key = (static_cast<uint32_t>(head) << 16) | body;
   ++clock_;
   int victim = 0;
   for (int i = 0; i < kSlots; ++i) {
-    if (slots_[i].key == key && slots_[i].pick == pick && slots_[i].shiny == shiny) {
+    if (slots_[i].key == key && slots_[i].pick == pick && slots_[i].shiny == shiny && slots_[i].hat == hat) {
       slots_[i].used = clock_;
       return i;
     }
@@ -57,6 +61,15 @@ int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick, uint8_t sh
     for (int x = 0; x < kTexPx; ++x) {
       const bool in = x < mon::kSpritePx && y < mon::kSpritePx;
       dst[morton_offset(x, y, kTexPx)] = in ? scratch_.palette[scratch_.pixels[y * mon::kSpritePx + x]] : 0;
+    }
+  // add_hat_to_bitmap: over the sprite, cut off at its edges.
+  const Picture* pic = hat.id && hats_ ? hats_->hat(hat.id) : nullptr;
+  for (int y = 0; pic && y < pic->h; ++y)
+    for (int x = 0; x < pic->w; ++x) {
+      const int dx = hat.x + x, dy = hat.y + y;
+      const uint8_t* c = pic->rgba.get() + ((hat.flip_y ? pic->h - 1 - y : y) * pic->w + (hat.flip_x ? pic->w - 1 - x : x)) * 4;
+      if (c[3] < 128 || dx < 0 || dy < 0 || dx >= mon::kSpritePx || dy >= mon::kSpritePx) continue;
+      dst[morton_offset(dx, dy, kTexPx)] = static_cast<uint32_t>(c[0]) << 24 | c[1] << 16 | c[2] << 8 | 255;
     }
   C3D_TexFlush(&tex_[victim]);
   int x0 = mon::kSpritePx, y0 = mon::kSpritePx, x1 = -1, y1 = -1;
@@ -74,6 +87,7 @@ int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick, uint8_t sh
   slots_[victim].key = key;
   slots_[victim].pick = pick;
   slots_[victim].shiny = shiny;
+  slots_[victim].hat = hat;
   slots_[victim].used = clock_;
   return victim;
 }
@@ -81,7 +95,7 @@ int BattlerCache::battler(uint16_t body, uint16_t head, uint8_t pick, uint8_t sh
 bool BattlerCache::loaded(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny) {
   const uint32_t key = (static_cast<uint32_t>(head) << 16) | body;
   for (const Slot& s : slots_)
-    if (s.key == key && s.pick == pick && s.shiny == shiny) return true;
+    if (s.key == key && s.pick == pick && s.shiny == shiny && !s.hat.id) return true;
   return false;
 }
 

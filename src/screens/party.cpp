@@ -1,4 +1,5 @@
 #include "screens/party.h"
+#include "screens/memo.h"
 
 namespace pif::screens {
 
@@ -21,7 +22,7 @@ void PartyScreen::open(const mon::MonData* data, mon::Party* party, ui::SpriteSo
   naming_ = -1;
   flying_ = quick_ = 0;
   quick_on_ = false;
-  relearning_ = false;
+  relearning_ = hatting_ = false;
   sheet_ = false;
   teaching_ = mon::kNone16;
   msg_.clear();
@@ -91,8 +92,8 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
       return ui::Result::Pop;
     }
   }
-  if (relearning_) {  // back from Change moves
-    relearning_ = false;
+  if (relearning_ || hatting_) {  // back from Change moves or the hat
+    relearning_ = hatting_ = false;
     ui.focus(static_cast<ui::Id>(kCard0 + cursor_));
   }
   if (naming_ >= 0) {  // back from the keyboard
@@ -123,7 +124,8 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
   const int n_moves = sheet_ ? field_moves(moves) : 0;
   uint16_t forgotten;
   const bool can_change = sheet_ && !party_->mons[cursor_].egg() && mon::remembered_moves(*data_, party_->mons[cursor_], &forgotten, 1) > 0;
-  const int n_extra = n_moves + can_change;
+  const bool can_hat = sheet_ && hats_ && hats_->allowed(party_->mons[cursor_]);
+  const int n_extra = n_moves + can_change + can_hat;
   const int first_row = n_extra > 0 && cursor_ >= 4 ? 1 : 0;
   for (int i = 0; i < party_->count; ++i) {
     const int row = (i >> 1) - first_row;
@@ -191,10 +193,16 @@ ui::Result PartyScreen::update(ui::Ui& ui) {
         data_->move(data_->move_by_hash(moves[i]), &info);
         if (ui.button(static_cast<ui::Id>(kMove0 + i), move_rect(i, n_extra), info.name, st)) return use_move(moves[i]);
       }
-      if (can_change && ui.button(kChangeId, change_rect(n_extra), n_extra > 3 ? "Moves" : "Change moves")) {
+      if (can_change && ui.button(kChangeId, change_rect(n_moves, n_extra), n_extra > 3 ? "Moves" : "Change moves")) {
         sheet_ = false;
         relearning_ = relearn_.open(data_, &party_->mons[cursor_], sprites_);
         return relearning_ ? ui::Result::Push : ui::Result::Stay;
+      }
+      if (can_hat && ui.button(kHatId, hat_rect(n_extra, can_change), "Hat")) {
+        sheet_ = false;
+        hatting_ = true;
+        hats_->open(data_, sprites_, &party_->mons[cursor_]);
+        return ui::Result::Push;
       }
     }
     if (ui.button(kSummaryId, rect_of(x0, 208, bw, 28), "Summary", ui::Style{true, egg, nullptr})) {
@@ -255,7 +263,7 @@ void PartyScreen::draw_top(ui::Painter& p) {
   mon::compose(*data_, m.body, m.head, &sp);
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);  // sprite card (mock a4/a8)
-  const int handle = sprites_ ? sprites_->battler(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m)) : -1;
+  const int handle = mon_picture(sprites_, m);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(m), mon::art_head(m), mon::art_pick(m), 104, th.pixel ? 218 : 212, Align::Center, 0.8f);
   const float x = 212;

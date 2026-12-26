@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "app/look_layer.h"
 #include "mon/mon_data.h"
 #include "mon/sprite_pack.h"
 #include "ui/screen.h"
@@ -21,6 +22,8 @@ class BattlerCache : public ui::SpriteSource {
   void shutdown();
   // Handle for the sprite (loads it on a miss), or -1 if the pack lacks it.
   int battler(uint16_t body, uint16_t head, uint8_t pick = 0, uint8_t shiny = 0) override;
+  int battler_in_hat(uint16_t body, uint16_t head, uint8_t pick, uint8_t shiny, const mon::Hat& hat) override;
+  void set_hats(LookLayer* hats) { hats_ = hats; }
   bool loaded(uint16_t body, uint16_t head, uint8_t pick = 0, uint8_t shiny = 0) override;
   ui::Rect bounds(int handle) override;
   const char* author(uint16_t body, uint16_t head, uint8_t pick = 0) override;
@@ -32,11 +35,13 @@ class BattlerCache : public ui::SpriteSource {
   struct Slot {
     uint32_t key = 0xFFFFFFFF;
     uint8_t pick = 0, shiny = 0;
+    mon::Hat hat;
     uint32_t used = 0;
     ui::Rect box{0, 0, 96, 96};
   };
   bool load(uint16_t body, uint16_t head, uint8_t pick);
   mon::SpritePack* pack_ = nullptr;
+  LookLayer* hats_ = nullptr;
   const mon::MonData* data_ = nullptr;  // the egg pictures
   C3D_Tex tex_[kSlots] = {};
   Tex3DS_SubTexture sub_{};

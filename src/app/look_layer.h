@@ -22,6 +22,9 @@ class LookLayer {
   // The trainer from the front, at a whole-number scale.
   bool portrait(const world::Look& look, float x, float y, int scale, float depth);
 
+  // See LookPainter::hat.
+  const Picture* hat(uint32_t id) { return ready_ ? painter_.hat(id) : nullptr; }
+
  private:
   static constexpr int kTex = 512, kCell = world::LookPainter::kSheet;
   static constexpr int kAcross = kTex / kCell, kSlots = kAcross * kAcross;

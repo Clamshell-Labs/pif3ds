@@ -583,7 +583,7 @@ bool World::give_pokemon(Interpreter& in, const Value& species, int level, bool 
     report_unsupported("gift Pokemon not in the exported species", species.i);
     return true;
   }
-  p.obtain_map = static_cast<uint16_t>(in.map_id() > 0 ? in.map_id() : 0);
+  gs.stamp_obtained(&p, in.map_id());
   mon::Species s;
   mon::compose_id(*mons_, id, &s);
   char buf[128];
@@ -627,6 +627,7 @@ bool World::give_egg(Interpreter& in, uint32_t species, Value* ret) {
     report_unsupported("egg of a species that isn't exported", static_cast<int>(species));
     return true;
   }
+  gs_->stamp_obtained(&egg, in.map_id());
   return keep_egg(in, egg, ret);
 }
 
@@ -1691,6 +1692,8 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
           !mon::breed(*mons_, gs.daycare[0].mon, gs.daycare[1].mon, gs.trainer_id,
                       gs.item_quantity(symbol_hash("SHINYCHARM")) > 0, gs.mon_rng, &egg))
         return true;
+      gs.stamp_obtained(&egg, in.map_id());
+      egg.memo.day_care = true;
       return keep_egg(in, egg, ret);
     }
     case Native::DayCareNoEgg:
@@ -3230,7 +3233,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       const uint32_t species = species_from_value(arg(0));
       mon::Pokemon p;
       if (!species || !mon::create_pokemon(*mons_, species, num(1, 5), kTeamRocketId, gs.mon_rng, &p)) return true;
-      p.obtain_map = static_cast<uint16_t>(map_id > 0 ? map_id : 0);
+      gs.stamp_obtained(&p, map_id);
       if (gs.store_pokemon(p) == -2) return say("There's no more room for Pok\xC3\xA9mon!", 0);
       gs.set_dex_seen(species);
       gs.set_dex_owned(species);
@@ -3313,7 +3316,7 @@ bool World::call_native(Native id, Interpreter& in, const Value* a, int argc, Va
       mon::Pokemon p;
       if (!species || !mon::create_pokemon(*mons_, species, 20, kTeamRocketId, gs.mon_rng, &p)) return true;
       p.ball = mon::kRocketBall;
-      p.obtain_map = static_cast<uint16_t>(map_id > 0 ? map_id : 0);
+      gs.stamp_obtained(&p, map_id);
       gs.set_variable(293, static_cast<int32_t>(p.personal_id));
       if (gs.store_pokemon(p) == -2) return say("There's no more room for Pok\xC3\xA9mon!", 0);
       gs.register_owned(p, mons_->nb_pokemon());

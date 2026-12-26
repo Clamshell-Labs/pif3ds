@@ -147,7 +147,7 @@ void RelearnScreen::draw_top(ui::Painter& p) {
   static const char* const kCategory[] = {"Physical", "Special", "Status"};
   ui::draw_top_sheet(p, 0x101420E0);
   if (th.pixel) ui::draw_card(p, {4, 12, 200, 200}, false, 0xFFFFFFFFu, 0.72f);
-  const int handle = sprites_ ? sprites_->battler(mon::art_body(*mon_), mon::art_head(*mon_), mon::art_pick(*mon_), mon::art_shiny(*mon_)) : -1;
+  const int handle = mon_picture(sprites_, *mon_);
   if (handle >= 0) p.battler(handle, 8, 16, 2.0f, false, 0.75f);
   draw_sprite_credit(p, sprites_, mon::art_body(*mon_), mon::art_head(*mon_), mon::art_pick(*mon_), 104, th.pixel ? 218 : 212,
                      Align::Center, 0.8f);

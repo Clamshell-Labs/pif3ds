@@ -54,6 +54,8 @@ class LookPainter {
   bool ok() const { return file_ != nullptr; }
   // Fills out with size(a) x size(a) pixels, r g b a. False without a body.
   bool compose(const Look& look, Action a, uint8_t* out);
+  // A hat's own picture, kPortrait wide, for a Pokémon. Good until the next call here.
+  const Picture* hat(uint32_t id);
 
  private:
   static constexpr int kLayers = 4;  // hair and hats are the same in every action

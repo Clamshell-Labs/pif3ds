@@ -4,6 +4,7 @@
 #include "mon/fusion.h"
 #include "mon/mon_data.h"
 #include "mon/pokemon.h"
+#include "screens/hat.h"
 #include "screens/sprite_picker.h"
 #include "ui/screen.h"
 
@@ -16,8 +17,8 @@ namespace pif::screens {
 
 class SummaryScreen : public ui::Screen {
  public:
-  enum Tab : int { kInfo, kStats, kMoves, kFusion };
-  enum : ui::Id { kTabsId = 1, kBackId, kPrevId, kNextId, kSpriteId, kMoveId0 = 10 };
+  enum Tab : int { kInfo, kMemo, kStats, kMoves, kFusion };
+  enum : ui::Id { kTabsId = 1, kBackId, kPrevId, kNextId, kSpriteId, kHatId, kMoveId0 = 10 };
 
   void open(const mon::MonData* data, mon::Party* party, ui::SpriteSource* sprites, int index,
             const char* trainer, uint32_t trainer_id);
@@ -26,7 +27,9 @@ class SummaryScreen : public ui::Screen {
   ui::Result update(ui::Ui& ui) override;
   void draw_top(ui::Painter& p) override;
 
-  ui::Screen* next() override { return &picker_; }
+  ui::Screen* next() override { return hatting_ ? static_cast<ui::Screen*>(hats_) : &picker_; }
+  void set_hats(HatScreen* hats) { hats_ = hats; }
+  void set_maps(const world::ScriptData* maps) { maps_ = maps; }  // the memo's places
 
   int index() const { return index_; }
   int tab() const { return tab_; }
@@ -34,8 +37,9 @@ class SummaryScreen : public ui::Screen {
 
  private:
   void select(int index);
-  int tab_count() const { return species_.fused() ? 4 : 3; }
+  int tab_count() const { return species_.fused() ? 5 : 4; }
   void draw_info(ui::Ui& ui);
+  void draw_memo_page(ui::Ui& ui);
   void draw_stats(ui::Ui& ui);
   void draw_moves(ui::Ui& ui);
   void draw_fusion(ui::Ui& ui);
@@ -51,6 +55,9 @@ class SummaryScreen : public ui::Screen {
   int move_ = -1;  // move shown on the top screen (-1: none)
   mon::Species species_;
   SpritePicker picker_;
+  HatScreen* hats_ = nullptr;
+  const world::ScriptData* maps_ = nullptr;
+  bool hatting_ = false;
   bool picking_ = false;     // the picker is open, or has just closed
   bool drawings_ = false;    // there is more than one to pick from
   static constexpr int kWrapLines = 6, kWrapChars = 64;

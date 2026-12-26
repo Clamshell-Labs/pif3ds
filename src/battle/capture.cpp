@@ -255,6 +255,8 @@ void Battle::throw_poke_ball(int idx, uint32_t ball) {
     }
   } else if (ball == "FRIENDBALL"_h) {
     caught.happiness = 200;
+  } else if (ball == "TRADEBALL"_h) {
+    caught.memo.method = mon::Memo::Traded;
   } else if (ball == "GENDERBALL"_h) {
     if (caught.gender < 2) caught.gender ^= 1;
   } else if (ball == "ABILITYBALL"_h) {

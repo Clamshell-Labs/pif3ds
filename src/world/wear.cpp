@@ -160,6 +160,14 @@ const Picture* LookPainter::layer(uint32_t name, int dye) {
   return oldest->pic.rgba ? &oldest->pic : nullptr;
 }
 
+const Picture* LookPainter::hat(uint32_t id) {
+  WearData::Item it;
+  if (!ok() || !wear_ || !wear_->find(WearKind::Hat, id, &it)) return nullptr;
+  char name[96];
+  std::snprintf(name, sizeof name, "hat_trainer_%s", it.key);
+  return layer(symbol_hash(name), 0);
+}
+
 bool LookPainter::compose(const Look& look, Action a, uint8_t* out) {
   static const char* const kNames[] = {"walk", "run", "bike", "surf", "dive", "trainer"};
   if (!ok()) return false;

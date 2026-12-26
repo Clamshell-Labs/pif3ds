@@ -683,5 +683,6 @@ PIF_TEST(eggs_come_from_the_parents_and_hatch) {
   hatch(d, &party.mons[0], 7, 78, false, rng);
   PIF_EXPECT_EQ(party.able_count(), 2);
   PIF_EXPECT_EQ(party.mons[0].nickname[0], 0);
-  PIF_EXPECT_EQ(party.mons[0].obtain_map, 78);
+  PIF_EXPECT_EQ(party.mons[0].memo.hatched_map, 78);
+  PIF_EXPECT_EQ(party.mons[0].memo.method == Memo::Egg, true);
 }

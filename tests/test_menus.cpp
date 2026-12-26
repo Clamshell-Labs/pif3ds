@@ -186,7 +186,7 @@ PIF_TEST(party_changes_to_forgotten_moves) {
   dr.tap(screens::PartyScreen::card_rect(0));
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Change moves"), true);
-  dr.tap(screens::PartyScreen::change_rect(1));
+  dr.tap(screens::PartyScreen::change_rect(0, 1));
   PIF_EXPECT_EQ(dr.stack.size(), 2);
   dr.step();
   PIF_EXPECT_EQ(dr.p.has("Remember which move?"), true);

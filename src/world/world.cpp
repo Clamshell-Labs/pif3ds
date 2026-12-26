@@ -568,6 +568,7 @@ void World::step_eggs() {
   if (ready < 0 || main_.running() || msg_.active || transferring() || player_.route.forcing) return;
   mon::Pokemon& p = gs.party.mons[ready];
   mon::hatch(*mons_, &p, gs.trainer_id, gs.map_id, gs.map_id == gs.variable(kVarHiddenMap), gs.mon_rng);
+  p.memo.hatched = gs.real_time();
   const uint32_t species = p.species_id(mons_->nb_pokemon());
   game_req_ = GameRequest{};
   game_req_.kind = GameRequest::Kind::Hatch;

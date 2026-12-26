@@ -384,6 +384,18 @@ class GameState {
   int hour = 12, minute = 0, day_of_month = 1, year = 2026;
   int32_t days = 0;
   int64_t unix_time = 0;
+  // Time.now: without the hours that a rest has added (UnrealTime, variable 79).
+  uint32_t real_time() const {
+    const int64_t t = unix_time - variable(79);
+    return t > 0 ? static_cast<uint32_t>(t) : 0;
+  }
+  // Pokemon#initialize: where and when the player got it.
+  void stamp_obtained(mon::Pokemon* p, int map) const {
+    p->obtain_map = static_cast<uint16_t>(map > 0 ? map : 0);
+    p->memo = mon::Memo{};
+    p->memo.received = real_time();
+    if (switch_on(32)) p->memo.method = mon::Memo::Fateful;  // FATEFUL_ENCOUNTER_SWITCH
+  }
 
   // $PokemonGlobal.eventvars: when an event last ran pbSetEventTime.
   static constexpr int kEventTimes = 256;
@@ -437,6 +449,18 @@ class GameState {
       for (int i = 0; i < team->count; ++i) f(team->mons[i]);
     for (mon::Pokemon& p : pc) f(p);
     for (DayCareSlot& d : daycare) f(d.mon);
+  }
+  // Every Pokémon of the player's with a number for its place, for data that is
+  // saved apart from them (MEMO). Never renumber these.
+  template <class F>
+  void each_place(F f) {
+    for (int i = 0; i < party.count; ++i) f(i, party.mons[i]);
+    for (int i = 0; i < trip_party.count; ++i) f(8 + i, trip_party.mons[i]);
+    for (int i = 0; frontier.in_progress && i < frontier.own.count; ++i) f(16 + i, frontier.own.mons[i]);
+    for (int i = 0; i < 2; ++i) f(24 + i, daycare[i].mon);
+    f(28, kept);
+    for (int i = 0; i < kDoors; ++i) f(32 + i, door_mons[i]);
+    for (int i = 0; i < kBoxSize * kBoxes; ++i) f(100 + i, pc[i]);
   }
   // False for saves from before Pokémon kept the moves they forgot: call
   // seed_learned_moves then.

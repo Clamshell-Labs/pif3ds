@@ -39,6 +39,12 @@ inline const char* status_tag(mon::Status s) {
   }
 }
 
+// A Pokémon's picture as it is now: its egg, its drawing, its colours, its hat.
+inline int mon_picture(ui::SpriteSource* sprites, const mon::Pokemon& m) {
+  if (!sprites) return -1;
+  return sprites->battler_in_hat(mon::art_body(m), mon::art_head(m), mon::art_pick(m), mon::art_shiny(m), m.egg() ? mon::Hat{} : m.hat);
+}
+
 // A battler in a small w x h slot at (x, y): a 1x crop around the top of its
 // opaque area (the face), never a shrink, so the art keeps its pixels.
 inline void draw_battler_icon(ui::Painter& p, ui::SpriteSource* sprites, int handle, int x, int y, int w, int h,

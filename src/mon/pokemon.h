@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "mon/fusion.h"
+#include "mon/hat.h"
 #include "mon/mon_data.h"
 
 // One Pokémon, as stored in the party and in saves. Plain data with fixed
@@ -19,6 +20,16 @@ constexpr int kMaxLearned = 32;
 constexpr uint8_t kShiny = 1, kShinyBody = 2, kShinyHead = 4;
 
 enum class Status : uint8_t { None, Sleep, Poison, Burn, Paralysis, Frozen };
+
+// How the player got a Pokémon, for its Trainer Memo.
+struct Memo {
+  enum Method : uint8_t { Met, Egg, Traded, None, Fateful };  // Pokemon#obtain_method
+  uint32_t received = 0;     // seconds since 1970, 0 = not known (older saves)
+  uint32_t hatched = 0;
+  uint16_t hatched_map = 0;
+  uint8_t method = Met;
+  bool day_care = false;     // obtain_text "Day-Care Couple"
+};
 
 struct Pokemon {
   uint16_t body = 0;  // base species id; with head == 0 this is the species
@@ -56,6 +67,8 @@ struct Pokemon {
   // know some of them again; remembered_moves sorts that out.
   uint16_t learned[kMaxLearned] = {};
   uint8_t learned_n = 0;
+  Hat hat;
+  Memo memo;
 
   bool exists() const { return body != 0; }
   bool egg() const { return egg_steps != 0; }

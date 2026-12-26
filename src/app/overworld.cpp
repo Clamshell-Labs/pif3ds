@@ -232,6 +232,11 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   pc_scr_.connect(links);
   bag_scr_.set_pc(&pc_scr_);
   bag_scr_.set_quest_log(&quest_scr_);
+  hat_scr_.connect(&state_, &scripts_.wear());
+  party_scr_.set_hats(&hat_scr_);
+  summary_.set_hats(&hat_scr_);
+  party_scr_.set_maps(&scripts_);
+  summary_.set_maps(&scripts_);
   ok_ = true;
   // The launch screen's logo and the game's credits (D-061); both optional.
   game_art_ = data.find(fourcc("GART"));
@@ -241,6 +246,7 @@ bool Overworld::init(void* world_mem, Arena& data_arena) {
   std::snprintf(path, sizeof path, "%s/wear.pak", pack_dir);
   std::printf("wear.pak: %s\n", looks_.init(path, &scripts_.wear(), data_arena) ? "ok" : "unavailable");
   painter_.set_looks(&looks_);
+  battlers_.set_hats(&looks_);
   std::snprintf(path, sizeof path, "%s/dex.pak", pack_dir);
   std::printf("dex.pak: %s\n", dex_pack_.open(path) ? "ok" : "unavailable");
   battle_screen_.set_dex(&caught_page, this);
@@ -707,6 +713,7 @@ bool Overworld::make_wild(uint32_t species, int level, mon::Pokemon* out) {
   const mon::Pokemon* lead = state_.party.first() >= 0 ? &state_.party.mons[state_.party.first()] : nullptr;
   mon::give_wild_item(mons_, lead && mons_.ability_hash(lead->ability) == symbol_hash("COMPOUNDEYES"), state_.mon_rng, out);
   if (world_.hidden_ability_map()) mon::random_ability(mons_, out, state_.mon_rng);
+  state_.stamp_obtained(out, state_.map_id);
   return true;
 }
 
